@@ -1,0 +1,55 @@
+name: Juniper Luanti recording
+on:
+  push:
+    branches: [studio/juniper]
+    paths: [luanti/request.txt, .github/workflows/juniper.yml]
+  workflow_dispatch:
+    inputs:
+      build:
+        description: Luanti build idea or check
+        required: true
+        default: cove
+permissions:
+  contents: read
+jobs:
+  capture:
+    if: github.repository == 'ysr-hameed/minecraft-build-studio' && !github.event.repository.private
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    container: debian:trixie
+    steps:
+      - name: Install game and recording dependencies
+        run: |
+          apt-get update -qq
+          apt-get install -y --no-install-recommends ca-certificates curl git luanti xvfb xauth x11-xkb-utils fonts-dejavu-core libgl1-mesa-dri ffmpeg nodejs python3-numpy
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Build a fresh world and record the client
+        working-directory: luanti
+        env:
+          IDEA: ${{ inputs.build }}
+          LIBGL_ALWAYS_SOFTWARE: '1'
+        run: |
+          set -eu
+          node art.cjs
+          if [ -z "$IDEA" ]; then IDEA=$(head -n 1 request.txt); fi
+          if [ "$IDEA" = check ]; then
+            python3 build.py --plan Practice.json --out result
+          else
+            python3 build.py --out result -- "$IDEA"
+          fi
+          test -s result/Play/map.sqlite
+          ffprobe -v error -show_entries stream=codec_name,width,height,nb_frames result/World/Movie.mp4
+          ffmpeg -v error -xerror -i result/World/Movie.mp4 -f null -
+          cp -r .runtime/games/minetest_game/LICENSE.txt result/ || true
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Juniper-${{ github.run_id }}
+          path: |
+            luanti/result/World/Movie.mp4
+            luanti/result/World/edit.json
+            luanti/result/World/timeline.log
+            luanti/result/LICENSE.txt
+          retention-days: 3
+          if-no-files-found: error

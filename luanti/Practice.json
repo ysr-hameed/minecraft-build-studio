@@ -1,0 +1,8 @@
+{
+ "title":"Eight-block camera check",
+ "chapters":[
+  {"phase":"foundation","guide":"Lay a row of four blocks.","view":"rear","side":-15,"ops":[["oak_planks",-2,0,0,4,1,1]]},
+  {"phase":"shell","guide":"Add a four-block glass screen.","view":"first","side":12,"ops":[["glass",-2,1,0,4,1,1]]}
+ ],
+ "social":{"youtubeShorts":{"title":"Creative placement test","description":"An eight-block camera check."},"instagram":{"caption":"Checking the camera angles on a small glass wall."},"youtubeLong":{"title":"Luanti recording test","description":"A rehearsal for an automated Creative build.","tags":["Creative","Luanti","test"]}}
+}

@@ -1,0 +1,334 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Block Director 5 • creative building video",
+  "description": "Creative building plan. Run node prepare.cjs MyBuild.json to check support, body clearance, reach, item names and order. This format is compatible with the Suncrest plan.",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "title": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 90
+    },
+    "chapters": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 64,
+      "items": {
+        "$ref": "#/$defs/chapter"
+      }
+    },
+    "tour": {
+      "type": "array",
+      "minItems": 0,
+      "maxItems": 8,
+      "items": {
+        "$ref": "#/$defs/path"
+      }
+    },
+    "social": {
+      "$ref": "#/$defs/social"
+    }
+  },
+  "required": [
+    "title",
+    "chapters",
+    "social"
+  ],
+  "$defs": {
+    "block": {
+      "type": "string",
+      "enum": [
+        "white_concrete",
+        "black_concrete",
+        "gray_concrete",
+        "light_gray_concrete",
+        "cyan_concrete",
+        "red_concrete",
+        "yellow_concrete",
+        "smooth_quartz",
+        "quartz_block",
+        "sandstone",
+        "oak_planks",
+        "birch_planks",
+        "spruce_planks",
+        "dark_oak_planks",
+        "acacia_planks",
+        "glass",
+        "light_blue_stained_glass",
+        "sea_lantern",
+        "glowstone",
+        "oak_leaves",
+        "birch_leaves",
+        "iron_block",
+        "bookshelf",
+        "white_wool",
+        "blue_wool",
+        "red_wool",
+        "green_wool",
+        "orange_wool",
+        "stone",
+        "stone_bricks",
+        "cobblestone",
+        "bricks",
+        "polished_blackstone",
+        "prismarine_bricks",
+        "gold_block",
+        "moss_block",
+        "cut_copper",
+        "water_bucket",
+        "air"
+      ]
+    },
+    "box": {
+      "type": "array",
+      "prefixItems": [
+        {
+          "$ref": "#/$defs/block"
+        },
+        {
+          "type": "integer",
+          "minimum": -32,
+          "maximum": 32
+        },
+        {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 39
+        },
+        {
+          "type": "integer",
+          "minimum": -32,
+          "maximum": 32
+        },
+        {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 65
+        },
+        {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 40
+        },
+        {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 65
+        }
+      ],
+      "minItems": 7,
+      "maxItems": 7,
+      "items": false,
+      "description": "[block_id,x,y,z,width,height,depth]. The start is inclusive. Dimensions count whole blocks toward positive X, Y, Z. Air only carves operations in this same chapter. Later boxes within a chapter win. An enclosed one-cell-deep water_bucket box instructs the engine to pour an L along two edges."
+    },
+    "chapter": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "phase": {
+          "type": "string",
+          "enum": [
+            "foundation",
+            "shell",
+            "access",
+            "upper",
+            "roof",
+            "interior",
+            "exterior",
+            "water"
+          ]
+        },
+        "guide": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 150,
+          "pattern": "^[^\\r\\n]+$"
+        },
+        "view": {
+          "type": "string",
+          "enum": [
+            "rear",
+            "first",
+            "front",
+            "observer"
+          ]
+        },
+        "side": {
+          "type": "number",
+          "minimum": -360,
+          "maximum": 360,
+          "description": "Preferred approach in degrees. 0 from +Z, 90 from +X, 180 from -Z, -90 from -X. The planner can move to a reachable side."
+        },
+        "ops": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 180,
+          "items": {
+            "$ref": "#/$defs/box"
+          }
+        }
+      },
+      "required": [
+        "phase",
+        "guide",
+        "view",
+        "side",
+        "ops"
+      ],
+      "description": "A continuous task on a single section of the structure. Repeat stages as needed in enum order. Start with foundation. Interiors require a shell and roof. Guide becomes one optional tutorial subtitle."
+    },
+    "path": {
+      "type": "array",
+      "prefixItems": [
+        {
+          "type": "number",
+          "minimum": -360,
+          "maximum": 360
+        },
+        {
+          "type": "number",
+          "minimum": -360,
+          "maximum": 360
+        },
+        {
+          "type": "number",
+          "minimum": -360,
+          "maximum": 360
+        },
+        {
+          "type": "number",
+          "minimum": -360,
+          "maximum": 360
+        },
+        {
+          "type": "number",
+          "minimum": -360,
+          "maximum": 360
+        },
+        {
+          "type": "number",
+          "minimum": -360,
+          "maximum": 360
+        },
+        {
+          "type": "number",
+          "minimum": -360,
+          "maximum": 360
+        },
+        {
+          "type": "number",
+          "minimum": -360,
+          "maximum": 360
+        },
+        {
+          "type": "number",
+          "minimum": -360,
+          "maximum": 360
+        },
+        {
+          "type": "number",
+          "minimum": -360,
+          "maximum": 360
+        }
+      ],
+      "minItems": 10,
+      "maxItems": 10,
+      "items": false,
+      "description": "Optional walkthrough [x1,y1,z1,yaw1,pitch1,x2,y2,z2,yaw2,pitch2]. Yaw 0 faces -Z, positive pitch looks down. Keep this entire line inside clear space. Omit on the first attempt."
+    },
+    "social": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "youtubeShorts": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "title": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 90
+            },
+            "description": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 550
+            }
+          },
+          "required": [
+            "title",
+            "description"
+          ]
+        },
+        "instagram": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "caption": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 1000
+            }
+          },
+          "required": [
+            "caption"
+          ]
+        },
+        "youtubeLong": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "title": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 95
+            },
+            "description": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 3500
+            },
+            "tags": {
+              "type": "array",
+              "minItems": 3,
+              "maxItems": 10,
+              "items": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 44
+              }
+            }
+          },
+          "required": [
+            "title",
+            "description",
+            "tags"
+          ]
+        }
+      },
+      "required": [
+        "youtubeShorts",
+        "instagram",
+        "youtubeLong"
+      ]
+    }
+  },
+  "x-usage": [
+    "Use the last prompt with this schema. Save the returned object as a new plan.",
+    "node prepare.cjs MyBuild.json",
+    "Copy the new take.json into the Minescript folder alongside director.py. Use a new empty plot and mark it."
+  ],
+  "x-planning-rules": [
+    "Coordinates count block centres. +Y is up. The front looks toward +Z. Flat ground supports every Y=0 cell. X and Z must stay between -32 and 32, Y between 0 and 39 including each far edge. End = start + size - 1. Stay near the origin.",
+    "Plan the footprint, front door, stair run, upstairs landing, floor heights and wall openings before writing boxes. Keep the walkable routes two blocks tall or more. For each level, reserve openings with air in the SAME chapter before filling the rest. Never overlap previous chapters. A cut cannot remove completed work.",
+    "Each box grows from an exposed face. The planner can postpone cells within one chapter. No floating starts. Build supports first. Cover the foundation before walls. Build ground floor shell, stairs or access, upper floors and walls, final roof, furnishings, landscaping, water. Use enum order. Skip unused phases, repeat phases for separate tasks. No furniture before the roof.",
+    "Use only listed IDs. All placement items are full cubes except the water bucket. Do not ask for falling blocks, entities, doors, slabs, actual bed items, circuitry or other unsupported physics. Model a platform bed with wool. Make functional openings by leaving air. Use stable full block stairs with one-block rises.",
+    "Water needs a solid base and all four sides closed with solid blocks in previous chapters. The water box is one high. Do not fill the same basin twice. Use one water chapter at the end. For an 11 by 5 pool the L method takes 15 pours with one reusable bucket.",
+    "Keep connected runs in one chapter. Show one building operation at a time. Alternate rear shoulder shots, front views, first-person close-ups and observer overviews. Prefer first for interiors and observer for planes. Each guide is one practical instruction with counts or dimensions, maximum 150 characters.",
+    "For small models plan 6–12 chapters with 1–8 boxes each. Use fewer than 2500 final cells. Total engine limits are 12000 clicks, 150000 box writes and 64 chapters. Do not include camera paths unless the user requests a tour and there is room. Never include generated character coordinates, camera keyframes for clicks, timing or inventory totals."
+  ],
+  "x-social-prompt": "Write social using only the actual design and the requested language. youtubeShorts needs a short searchable title with the main build and a visual payoff, and a one or two sentence description with 2–3 relevant hashtags. instagram needs a lively caption, one specific build detail, a natural save or comment invitation and relevant hashtags. youtubeLong needs a keyword-led title, an original description that opens with what viewers will build, accurate materials, useful steps and a question, plus 3–10 distinct tags. Describe the recording as automated Creative building in Java Edition. Mention that a script drives the player. Do not claim the build was done by hand. Avoid guaranteed virality, misleading measurements, fake download links, unverified timestamps and keyword stuffing.",
+  "x-repair-prompt": "I ran the engine check and got [ERROR]. Here is the plan [JSON]. Return a complete corrected JSON object. Preserve earlier valid work, resolve the indicated coordinates or unsupported cell and recheck the remaining chapters. Update the social text if the build changed. No Markdown or explanations.",
+  "x-prompt": "Design an original block build for this brief: [BRIEF]. Return one JSON object matching this schema, with title, chapters, optional tour and social. Follow x-planning-rules and x-social-prompt. Think through coordinates and supports before answering. Start with an empty plot. Work from structure to details. Use exact IDs and seven-value boxes. Check every box end, passage and stair opening. Vary the four views and keep the player actions to the engine. Omit tour if uncertain. Respond with JSON only, without fences, commentary, prompts or schema keys."
+}

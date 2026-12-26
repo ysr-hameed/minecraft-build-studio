@@ -1,0 +1,40 @@
+import os,sys,subprocess,time,json,shutil
+from pathlib import Path
+from shots import compose
+def capture(world,take,engine):
+    here=Path(__file__).parent.resolve()
+    world=world.resolve()
+    world.mkdir(exist_ok=False,parents=True)
+    shutil.copytree(here/'film',world/'worldmods/film')
+    shutil.copytree(here/"juniper",world/"worldmods/juniper")
+    shutil.copyfile(here/'run.conf',world/'view.conf')
+    shutil.copyfile(take,world/'take.json')
+    shots=compose(json.loads(take.read_bytes()))
+    (world/'shot.json').write_text(json.dumps(shots,indent=1))
+    (world/'world.mt').write_text('gameid = minetest\nbackend = sqlite3\nplayer_backend = sqlite3\nauth_backend = sqlite3\nmod_storage_backend = sqlite3\ncreative_mode = true\nenable_damage = false\n')
+    log=(world/'server.log').open('w')
+    game=subprocess.Popen([engine,'--world',world,'--go','--config',world/'view.conf','--logfile',world/'debug.txt'],stdout=log,stderr=log)
+    tl=world/'timeline.log'
+    ff=None
+    try:
+        start=time.monotonic()
+        while not tl.exists():
+            if game.poll()!=None or time.monotonic()-start>75:raise RuntimeError('Check server.log')
+            time.sleep(.06)
+        args=['ffmpeg','-nostdin','-v','fatal','-f','x11grab','-framerate','25','-draw_mouse','0','-video_size','1280x720','-i',os.environ['DISPLAY'],'-c:v','libx264','-preset','ultrafast','-threads','3','-pix_fmt','yuv420p','-crf','16','-fps_mode','cfr',world/'raw.mkv']
+        zero=time.monotonic()
+        ff=subprocess.Popen(args)
+        (world/'zero').write_text(str(zero))
+        while game.poll()==None:
+            if ff.poll()!=None:raise RuntimeError('Video recorder stopped')
+            if 'DONE' in tl.read_text():break
+            if time.monotonic()-zero>2200:raise TimeoutError('Game timeout')
+            time.sleep(.25)
+        if 'DONE' not in tl.read_text():raise RuntimeError('Game exited. Check server.log')
+        time.sleep(.28)
+    finally:
+        if ff and ff.poll() is None:ff.terminate();ff.wait(timeout=10)
+        if game.poll() is None:game.terminate();game.wait(timeout=10)
+        log.close()
+    print('Recorded',world,flush=True)
+if __name__=='__main__':capture(Path(sys.argv[1]),Path(sys.argv[2]),os.environ['BIN'])

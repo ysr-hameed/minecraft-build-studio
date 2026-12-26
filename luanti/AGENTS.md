@@ -1,0 +1,1 @@
+This directory is the user's independent Luanti project. For a requested Luanti video use the Juniper pipeline here. Label the footage as Luanti. Review the recording and never commit generated takes, maps, account data or audio. Leave the Java project alone.
