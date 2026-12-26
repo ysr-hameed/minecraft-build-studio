@@ -79,3 +79,36 @@ for(let [n,c] of Object.entries({diamond:0x29cfcb,mese_crystal:0xffb831,obsidian
 for(let [n,c] of Object.entries({diamond:0x33d6d4,mese:0xffdc60,coal:0x313543,iron:0xc4a399,copper:0xd48358,gold:0xf3b344,tin:0xc1d1d0}))tile('ore_'+n,0x7f8088,(p,b)=>{
  for(let [x,y] of [[2,2],[6,5],[12,2],[2,11],[12,10],[7,12]]){b(x-1,y-1,4,4,0x5e6267);b(x,y,3,2,c,-31);b(x,y,2,1,c,37);p(x+1,y+1,c)}
 },15)
+// Quarry finish. Staggered joints, knots, mineral flecks and hand-cut rims.
+for(const [name,c] of Object.entries({oak:0xc9965b,pine:0x9b6138,birch:0xe0c08b,cedar:0xaa5632,walnut:0x693922})){
+ tile(name,c,(p,b)=>{
+  for(let j=0;j<4;j++){
+   const x=(j*7+2)%16,y=j*4,u=R(13)-6
+   b(0,y,16,1,c,-48); b(0,y+1,16,1,c,12+u);b(0,y+3,16,1,c,-12+u)
+   for(let k=0;k<7;k++)b(R(16),y+1+R(3),1+R(4),1,c,R(34)-19)
+   b(x,y,1,4,c,-41);b(x+1,y+1,1,2,c,21);p((x+13)%16,y+2,c,-34)
+  }
+ },12)
+}
+for(const [name,c] of Object.entries({chalk:0xedeade,linen:0xf4f4ef,slate:0x253345})){
+ tile(name,c,(p,b)=>{b(0,0,16,1,c,7);b(0,0,1,16,c,4);b(15,0,1,16,c,-10);b(0,15,16,1,c,-15)
+  for(let j=0;j<12;j++)p(1+R(14),1+R(14),c,R(18)-9)
+ },4)
+}
+tile('meadow',0x6eac43,(p,b)=>{for(let i=0;i<88;i++){let x=R(16),y=R(16);p(x,y,0x619936,R(30)-13);p(x+1,y-1,0x85be4b,R(22)-6)}},16)
+tile('edge',0x92603c,(p,b)=>{for(let x=0;x<16;x++){let d=3+R(4);b(x,0,1,d+1,0x5b542b);b(x,0,1,d,0x609733,R(32)-14);b(x,0,1,2,0x82b84c,R(30)-12)}},22)
+for(let [name,c] of [['glass',0xb3e4eb],['lagoon',0x6ecbd7]])img(name,16,16,(p,b)=>{
+ b(0,0,16,16,c,0,name=='glass'?30:78)
+ for(let i=0;i<16;i++){p(i,0,c,23,210);p(0,i,c,11,178);p(i,15,c,-28,186);p(15,i,c,-24,156)}
+ for(let i=2;i<6;i++){p(i,7-i,0xf0ffff,0,170);p(i+7,14-i,0xf0ffff,0,113)}
+})
+tile('lantern',0xffdda0,(p,b)=>{
+ for(let j=0;j<3;j++){let c=[0x6a4835,0xcc8848,0xffcf79][j];b(j,j,16-j*2,16-j*2,c)}
+ b(3,3,10,10,0xfff5cc)
+ for(let i of [2,12])for(let j of [2,12])b(i,j,2,2,0xa56632)
+ for(let x=4;x<12;x++){p(x,7,0xffce77);p(7,x,0xffce77)}b(6,6,4,4,0xffeaac)
+})
+img('belt',540,62,(p,b)=>{b(0,0,540,62,0x201f20,0,200);for(let i=0;i<9;i++){
+ let x=i*60;b(x+1,1,58,59,0xbbbab0);b(x+2,3,56,56,0x514c46);b(x+5,6,50,50,0x333230,0,223);b(x+5,55,50,2,0x827b70)}})
+img('focus',64,64,(p,b)=>{for(let j=0;j<5;j++){let c=[0x342b21,0xfff6cd,0xffffff,0xe9ce90,0x81674b][j]
+ for(let k of [j,63-j]){b(k,j,1,64-2*j,c);b(j,k,64-2*j,1,c)}}})

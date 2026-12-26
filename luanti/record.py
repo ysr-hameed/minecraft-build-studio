@@ -1,6 +1,8 @@
 import os,sys,subprocess,time,json,shutil
 from pathlib import Path
 from shots import compose
+PORTRAIT=os.getenv('JUNIPER_LAYOUT')=='portrait'
+SIZE='720x1280' if PORTRAIT else '1280x720'
 def capture(world,take,engine):
     here=Path(__file__).parent.resolve()
     world=world.resolve()
@@ -8,6 +10,9 @@ def capture(world,take,engine):
     shutil.copytree(here/'film',world/'worldmods/film')
     shutil.copytree(here/"juniper",world/"worldmods/juniper")
     shutil.copyfile(here/'run.conf',world/'view.conf')
+    if PORTRAIT:
+        view=world/'view.conf'
+        view.write_text(view.read_text().replace('screen_w = 1280','screen_w = 720').replace('screen_h = 720','screen_h = 1280').replace('fov = 54','fov = 65'))
     shutil.copyfile(take,world/'take.json')
     shots=compose(json.loads(take.read_bytes()))
     (world/'shot.json').write_text(json.dumps(shots,indent=1))
@@ -21,7 +26,7 @@ def capture(world,take,engine):
         while not tl.exists():
             if game.poll()!=None or time.monotonic()-start>75:raise RuntimeError('Check server.log')
             time.sleep(.06)
-        args=['ffmpeg','-nostdin','-v','fatal','-f','x11grab','-framerate','25','-draw_mouse','0','-video_size','1280x720','-i',os.environ['DISPLAY'],'-c:v','libx264','-preset','ultrafast','-threads','3','-pix_fmt','yuv420p','-crf','16','-fps_mode','cfr',world/'raw.mkv']
+        args=['ffmpeg','-nostdin','-v','fatal','-f','x11grab','-framerate','25','-draw_mouse','0','-video_size',SIZE,'-i',os.environ['DISPLAY'],'-c:v','libx264','-preset','ultrafast','-threads','3','-pix_fmt','yuv420p','-crf','16','-fps_mode','cfr',world/'raw.mkv']
         zero=time.monotonic()
         ff=subprocess.Popen(args)
         (world/'zero').write_text(str(zero))

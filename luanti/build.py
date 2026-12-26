@@ -18,7 +18,8 @@ def run():
     out.mkdir(exist_ok=False,parents=True)
     if not a.plan and brief.lower() in ('solstice','solstice house','full modern house'):
         from solstice import plan
-        doc=plan()
+        from direction import direct
+        doc=direct(plan(),os.getenv("JUNIPER_LAYOUT")=="portrait")
         (out/'minescript').mkdir()
         (out/'minescript/take.json').write_text(json.dumps(doc))
         print(doc['title'],len(doc['clicks']),'placements,',len(doc['direction']['shots']),'views',flush=True)
@@ -39,7 +40,7 @@ def run():
         display=f'127.0.0.1:{num}'
         os.environ.update(HOME=str(cache/'home'),DISPLAY=display,XAUTHORITY=str(auth),MINETEST_GAME_PATH=str(cache/'games'),LUANTI_GAME_PATH=str(cache/'games'),LD_LIBRARY_PATH=str(root/'usr/lib/x86_64-linux-gnu'))
         subprocess.run(['xauth','-f',auth,'add',display,'MIT-MAGIC-COOKIE-1',secrets.token_hex(16)],check=True)
-        server=subprocess.Popen([root/'usr/bin/Xvfb',':'+str(num),'-screen','0','1280x720x24','-nolisten','local','-nolisten','unix','-listen','tcp','-auth',auth])
+        server=subprocess.Popen([root/'usr/bin/Xvfb',':'+str(num),'-screen','0',('720x1280x24' if os.getenv('JUNIPER_LAYOUT')=='portrait' else '1280x720x24'),'-nolisten','local','-nolisten','unix','-listen','tcp','-auth',auth])
         try:
             time.sleep(1.2)
             if server.poll() is not None:raise RuntimeError('Private display failed to start.')

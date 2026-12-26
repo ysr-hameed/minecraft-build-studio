@@ -55,7 +55,7 @@ local function site()
    set(x,y+1,z,flora[rng:next(1,#flora)])
   end
   if not field and not shore and y>=-1 then
-   if (dist>25 and rng:next(1,32)==1) or (dist<=4 and z> -7 and rng:next(1,29)==1) then
+   if (dist>25 and rng:next(1,32)==1) or (dist<=4 and z> -7 and not config.grounded and rng:next(1,29)==1) then
     table.insert(trees,{x=x,y=y,z=z})
    elseif rng:next(1,9)==1 then set(x,y+1,z,flora[rng:next(1,#flora)])
    elseif rng:next(1,4)==1 then set(x,y+1,z,'default:grass_'..rng:next(1,4)) end

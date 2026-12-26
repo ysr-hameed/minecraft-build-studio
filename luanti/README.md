@@ -2,7 +2,7 @@
 
 Run **Juniper Luanti recording** from Actions on main with the build input `solstice` for the complete modern house. To start a take on studio/juniper, commit a change to luanti/request.txt. The first line is a build idea. Use a second line for a take number to repeat an idea. Actions logs and artifacts are public. Keep personal data out of requests. The workflow uploads a gameplay clip with synchronized construction sounds, the camera edit, media notices and the placement log for three days. No game login is needed.
 
-Solstice House uses 733 logged placement actions and 42 camera setups. The builder follows predefined walking paths at ground, floor and roof height. Each view is staged independently. The game uses the built-in walking and mining animations. The editor cuts between work areas, shortens the build and mixes steps and placement sounds from Minetest Game. The footage is scripted Luanti gameplay.
+Solstice House uses 728 logged placement actions and 69 camera setups. The builder follows predefined walking paths at ground, floor and roof height. Each view is staged independently. The game uses the built-in walking and mining animations. The editor cuts between work areas, shortens the build and mixes steps and placement sounds from Minetest Game. The footage is scripted Luanti gameplay.
 
 Other options include `cove`, `tall red lighthouse with a garden`, `small stone castle`, or `check` for an eight-block diagnostic. These use the earlier Creative flight controller. The local planner recognizes selected keywords.
 

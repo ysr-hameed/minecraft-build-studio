@@ -1,9 +1,11 @@
 """Synchronize shots against actual scene changes, then cut the recorded game window."""
-import sys,subprocess,json,math,tempfile,shutil
+import os,sys,subprocess,json,math,tempfile,shutil
 from pathlib import Path
 import numpy as np
 HERE=Path(__file__).parent.resolve()
 FPS=25
+PORTRAIT=os.getenv('JUNIPER_LAYOUT')=='portrait'
+SIZE='720x1280' if PORTRAIT else '1280x720'
 def sections(world,partial=False):
     zero=float((world/'zero').read_text())
     data=json.loads((world/'shot.json').read_text())['shots']
@@ -74,11 +76,14 @@ def movie(world):
     end=[s for s in data if 'hero' in s]
     ordered=[end[-1]]+main+end[:-1]
     directed='label' in end[-1]
+    if directed:
+        from direction import select
+        ordered=select(data,PORTRAIT)
     if not directed:
         end[0]['weight']=2.6
         end[-1]['weight']=2.15
         if len(end)>2:end[1]['weight']=3.2
-    duration=128 if directed and len(main)>30 else min(60,round(sum(s['src_end']-s['src_start'] for s in ordered)))
+    duration=(56 if PORTRAIT else 184) if directed and len(main)>30 else min(60,round(sum(s['src_end']-s['src_start'] for s in ordered)))
     total=sum(s['weight'] for s in ordered)
     accum=0;elapsed=0;events=[];steps=[]
     for s in ordered:
@@ -104,16 +109,18 @@ def movie(world):
         fx=Path(tmp)/'effects.wav'
         mix(events,steps,duration,fx)
         title=json.loads((world/"take.json").read_text())["title"]
-        args=['ffmpeg','-v','error','-nostdin','-y','-f','rawvideo','-pix_fmt','yuv420p','-s','1280x720','-framerate',str(FPS),'-i','pipe:0','-i',fx,'-map','0:v','-map','1:a','-vf','eq=gamma=1.13:saturation=1.045:contrast=1.03','-c:v','libx264','-preset','veryfast','-crf','19','-maxrate','3100k','-bufsize','5500k','-threads','4','-c:a','aac','-b:a','192k','-movflags','+faststart','-t',str(duration),'-metadata','title='+title+' | Luanti • Minetest Game','-metadata','comment=Scripted gameplay capture. Minetest Game media by Perttu Ahola, MirceaKitsune, Jordach, and Minetest Game contributors. https://github.com/luanti-org/minetest_game | https://creativecommons.org/licenses/by-sa/3.0/ | Juniper build recorder.',world/'Movie.mp4']
+        args=['ffmpeg','-v','error','-nostdin','-y','-f','rawvideo','-pix_fmt','yuv420p','-s',SIZE,'-framerate',str(FPS),'-i','pipe:0','-i',fx,'-map','0:v','-map','1:a','-vf','eq=gamma=1.13:saturation=1.045:contrast=1.03','-c:v','libx264','-preset','veryfast','-crf','19','-maxrate','2600k','-bufsize','5500k','-threads','4','-c:a','aac','-b:a','192k','-movflags','+faststart','-t',str(duration),'-metadata','title='+title+' | Luanti • Minetest Game','-metadata','comment=Scripted gameplay capture. Minetest Game media by Perttu Ahola, MirceaKitsune, Jordach, and Minetest Game contributors. https://github.com/luanti-org/minetest_game | https://creativecommons.org/licenses/by-sa/3.0/ | Juniper build recorder.',world/'Movie.mp4']
         with subprocess.Popen(args,stdin=subprocess.PIPE) as encode:
             for s in ordered:
                 src=world/'retake/raw.mkv' if s.get('alternate') else world/'raw.mkv'
                 n=s['frames'];span=s['src_end']-s['src_start']
                 vf=f'setpts=(PTS-STARTPTS)*{n/(FPS*span):.7f},fps={FPS},tpad=stop_mode=clone:stop_duration=0.4'
-                if directed and 'first' in s:
+                if directed and not PORTRAIT and 'first' in s:
                     # A restrained lateral slide follows the direction of work.
                     sign=1 if s['index']%2 else -1
-                    vf+=f',crop=1216:684:32+{sign}*30*(2*n/{n}-1):18,scale=1280:720:flags=bicubic'
+                    vf+=f',scale=1600:900:flags=bilinear,crop=1520:856:40+{sign}*38*(2*n/{n}-1):22:exact=1,scale=1280:720:flags=bicubic'
+                if directed and PORTRAIT:
+                    vf+=f',crop=692:1230:14:24+21*(1-2*n/{n}):exact=1,scale=720:1280:flags=bicubic'
                 cmd=['ffmpeg','-v','error','-nostdin','-threads','2','-ss',str(s['src_start']),'-t',str(span),'-i',src,'-vf',vf,'-frames:v',str(n),'-pix_fmt','yuv420p','-f','rawvideo','pipe:1']
                 subprocess.run(cmd,stdout=encode.stdin,check=True)
             encode.stdin.close()

@@ -15,6 +15,13 @@ jobs:
   capture:
     if: github.repository == 'ysr-hameed/minecraft-build-studio' && !github.event.repository.private
     runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        layout: [landscape, portrait]
+    env:
+      JUNIPER_LAYOUT: ${{ matrix.layout }}
+      LP_NUM_THREADS: 3
     timeout-minutes: 20
     container: debian:trixie
     steps:
@@ -41,17 +48,19 @@ jobs:
             python3 build.py --out result -- "$IDEA"
           fi
           test -s result/Play/map.sqlite
+          cp result/World/take.json result/Plan.json
           ffprobe -v error -show_entries stream=codec_name,width,height,nb_frames result/World/Movie.mp4
           ffmpeg -v error -xerror -i result/World/Movie.mp4 -f null -
           cp .runtime/games/minetest_game/LICENSE.txt result/
           cp .runtime/games/minetest_game/mods/default/license.txt result/media-license.txt
       - uses: actions/upload-artifact@v4
         with:
-          name: Juniper-${{ github.run_id }}
+          name: Juniper-${{ matrix.layout }}-${{ github.run_id }}
           path: |
             luanti/result/World/Movie.mp4
             luanti/result/World/edit.json
             luanti/result/World/timeline.log
+            luanti/result/Plan.json
             luanti/result/LICENSE.txt
             luanti/result/media-license.txt
           retention-days: 3
