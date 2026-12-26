@@ -8,14 +8,14 @@ on:
       build:
         description: Luanti build idea or check
         required: true
-        default: cove
+        default: solstice
 permissions:
   contents: read
 jobs:
   capture:
     if: github.repository == 'ysr-hameed/minecraft-build-studio' && !github.event.repository.private
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 20
     container: debian:trixie
     steps:
       - name: Install game and recording dependencies
@@ -32,6 +32,7 @@ jobs:
           LIBGL_ALWAYS_SOFTWARE: '1'
         run: |
           set -eu
+          trap 'if [ -f result/World/server.log ]; then tail -25 result/World/server.log; fi' EXIT
           node art.cjs
           if [ -z "$IDEA" ]; then IDEA=$(head -n 1 request.txt); fi
           if [ "$IDEA" = check ]; then
@@ -42,7 +43,8 @@ jobs:
           test -s result/Play/map.sqlite
           ffprobe -v error -show_entries stream=codec_name,width,height,nb_frames result/World/Movie.mp4
           ffmpeg -v error -xerror -i result/World/Movie.mp4 -f null -
-          cp -r .runtime/games/minetest_game/LICENSE.txt result/ || true
+          cp .runtime/games/minetest_game/LICENSE.txt result/
+          cp .runtime/games/minetest_game/mods/default/license.txt result/media-license.txt
       - uses: actions/upload-artifact@v4
         with:
           name: Juniper-${{ github.run_id }}
@@ -51,5 +53,6 @@ jobs:
             luanti/result/World/edit.json
             luanti/result/World/timeline.log
             luanti/result/LICENSE.txt
+            luanti/result/media-license.txt
           retention-days: 3
           if-no-files-found: error

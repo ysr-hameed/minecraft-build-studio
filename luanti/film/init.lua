@@ -87,8 +87,26 @@ local function camera(eye,center)
  player:set_look_horizontal(core.dir_to_yaw(dir))
  player:set_look_vertical(-math.asin(dir.y))
 end
-local drift
+local drift,travel,shutter
+-- Cover the unsynchronised client position/rotation changes. The editor
+-- detects the black slates in the captured frames, including on slow runners.
+local function cover()
+ if not config.grounded or shutter then return end
+ player:hud_set_flags({hotbar=false,healthbar=false,crosshair=false,wielditem=false,breathbar=false,minimap=false,basic_debug=false,chat=false,hud=true})
+ shutter=player:hud_add({type="image",position={x=.5,y=.5},scale={x=-110,y=-110},
+     alignment={x=0,y=0},text="jun_slate.png^[colorize:#000000:255",z_index=200})
+end
+local function uncover()
+ if shutter then player:hud_remove(shutter);shutter=nil end
+end
 core.register_globalstep(function(dt)
+ if travel then
+  local m=travel
+  m.elapsed=math.min(m.elapsed+dt,m.span)
+  local k=m.elapsed/m.span
+  worker:move_to(m.a+(m.b-m.a)*k,true)
+  if k>=1 then travel=nil end
+ end
  if not drift or not player or not player:is_player() then return end
  drift.t=math.min(drift.t+dt/drift.hold,1)
  local k=drift.t*drift.t*(3-2*drift.t)
@@ -103,6 +121,25 @@ local function equip(id)
 end
 local function act(i,immediate)
  local c=plan.clicks[i]
+ if c.stride then
+  local dest=loc(c.stride)
+  local prev=immediate and dest or loc(plan.clicks[i-1].stride)
+  if immediate then
+   worker:set_pos(dest)
+   worker:set_animation({x=0,y=79},25,0,true)
+   travel=nil
+  else
+   travel={a=prev,b=dest,span=c.delay,elapsed=0}
+  end
+  local face=loc(c.place)-dest
+  if math.abs(face.x)+math.abs(face.z)>.45 then
+   worker:set_yaw(core.dir_to_yaw(face))
+  end
+  local tilt=math.atan2(face.y-1.48,math.max(1,math.sqrt(face.x^2+face.z^2)))
+  worker:set_bone_override("Head",{rotation={vec=V(tilt*.62,0,0),absolute=false,interpolation=.13}})
+  equip(c.item)
+  return
+ end
  local pos=loc(c.eye)-V(0,1.62,0)
  local target=loc(c.place)
  if target.y==0 and pos.y>0 then
@@ -141,18 +178,30 @@ local function shoot()
    return
   end
   drift=nil
+  travel=nil
+  if shot.sun then core.set_timeofday(shot.sun) end
   camera(loc(shot.eye),loc(shot.target))
+  local function advance()
+   mark("END "..index)
+   index=index+1
+   if config.shots[index] and config.grounded then
+    cover()
+    core.after(.25,take)
+   else take() end
+  end
   local i=shot.first
   if not i then
+   if config.grounded then worker:set_bone_override('Head',{}) end
    worker:set_animation({x=0,y=79},30,0,true)
    local hero=loc(shot.hero)
    worker:set_pos(hero)
    worker:set_yaw(core.dir_to_yaw(loc(shot.eye)-hero))
    equip('oak_planks')
-   core.after(.75,function()
+   core.after(config.grounded and 1.12 or .75,function()
+    uncover()
     drift={t=0,hold=shot.hold,eye=loc(shot.eye),center=loc(shot.target)}
     mark('SHOT '..index)
-    core.after(shot.hold,function()mark("END "..index);index=index+1;take()end)
+    core.after(shot.hold,advance)
    end)
    return
   end
@@ -161,16 +210,28 @@ local function shoot()
    place(i)
    mark("BLOCK "..i)
    if i>=shot.last then
-    core.after(.32,function() mark("END "..index);index=index+1;take()end)
+    if config.grounded then
+     worker:set_animation({x=189,y=198},27,0,true)
+     core.after(.24,function() worker:set_animation({x=0,y=79},25,0,true) end)
+    end
+    core.after(config.grounded and .57 or .32,advance)
     return
    end
    i=i+1
    act(i,false)
-   core.after(shot.dt,step)
+   core.after(plan.clicks[i].delay or shot.dt,step)
   end
-  core.after(.65,function()
+  core.after(config.grounded and 1.03 or .65,function()
+   uncover()
+   if config.grounded then
+    local starting=loc(plan.clicks[i].stride)
+    local stop=loc(plan.clicks[shot.last].stride)
+    local speed=vector.distance(starting,stop)/((shot.last-i+1)*shot.dt)
+    if speed<.01 then worker:set_animation({x=189,y=198},22,0,true)
+    else worker:set_animation({x=200,y=219},math.min(42,21+speed*6),0,true) end
+   end
    mark('SHOT '..index)
-   core.after(.18,step)
+   core.after(config.grounded and .38 or .18,step)
   end)
  end
  act(1,true)

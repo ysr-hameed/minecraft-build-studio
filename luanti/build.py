@@ -14,12 +14,19 @@ def run():
     a=p.parse_args()
     brief=' '.join(a.idea).strip() or (a.plan.stem if a.plan else input('What should the character build? ').strip())
     if not brief:raise ValueError('Enter a building idea.')
-    obj=json.loads(a.plan.read_bytes()) if a.plan else design(brief)[0]
     out=(a.out or HERE/'Movies'/datetime.datetime.now().strftime('%Y%m%d-%H%M%S-%f')).resolve()
     out.mkdir(exist_ok=False,parents=True)
-    for name in ['prepare.cjs','Build.schema.json']:shutil.copy(HERE/name,out/name)
-    (out/'Design.json').write_text(json.dumps(obj,indent=2))
-    subprocess.run(['node','prepare.cjs','Design.json'],cwd=out,check=True)
+    if not a.plan and brief.lower() in ('solstice','solstice house','full modern house'):
+        from solstice import plan
+        doc=plan()
+        (out/'minescript').mkdir()
+        (out/'minescript/take.json').write_text(json.dumps(doc))
+        print(doc['title'],len(doc['clicks']),'placements,',len(doc['direction']['shots']),'views',flush=True)
+    else:
+        obj=json.loads(a.plan.read_bytes()) if a.plan else design(brief)[0]
+        for name in ['prepare.cjs','Build.schema.json']:shutil.copy(HERE/name,out/name)
+        (out/'Design.json').write_text(json.dumps(obj,indent=2))
+        subprocess.run(['node','prepare.cjs','Design.json'],cwd=out,check=True)
     if a.prepare_only:return
     cache=HERE/'.runtime'
     root=stage(cache)

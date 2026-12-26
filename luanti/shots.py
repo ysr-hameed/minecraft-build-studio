@@ -3,6 +3,7 @@ import json,sys,math
 from pathlib import Path
 
 def compose(data):
+    if 'direction' in data:return data['direction']
     clicks=data['clicks']
     radius=max(13,2+max(max(abs(c['place'][i]) for i in (0,2)) for c in clicks))
     shots=[]
