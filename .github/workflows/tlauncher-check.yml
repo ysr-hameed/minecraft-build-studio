@@ -1,0 +1,88 @@
+name: Studio - TLauncher startup diagnostic
+on:
+  push:
+    branches: [test/tlauncher-startup-3f07492]
+    paths: ['.github/workflows/tlauncher-check.yml']
+permissions:
+  contents: read
+jobs:
+  compatibility:
+    if: github.repository == 'ysr-hameed/minecraft-build-studio' && !github.event.repository.private
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Verify Studio files and reject recording without a fresh world
+        run: |
+          set -euo pipefail
+          sha256sum --quiet -c SHA256SUMS
+          for mode in portrait landscape; do
+            python3 stage.py "$mode"
+            cmp "mods/$mode.jar" "$mode/mods/studio.jar"
+            if python3 stage.py "$mode" --go 2> "$RUNNER_TEMP/guard"; then exit 1; fi
+            grep -F 'Load a new disposable StudioTake world' "$RUNNER_TEMP/guard"
+            test ! -e "$mode/go"
+          done
+          echo "Both mods staged. World guard worked. No game recorded."
+      - name: Test download connectivity from this runner
+        working-directory: ${{ runner.temp }}
+        run: |
+          set -eu
+          for url in https://repo.tlauncher.org/check.bin https://resource.tlauncher.org/check.bin https://piston-meta.mojang.com/mc/game/version_manifest_v2.json; do
+            curl -sSL --proto '=https' --max-time 15 -o /dev/null -w "$url HTTP %{http_code} in %{time_total}s\n" "$url" || echo "Request failed"
+          done
+          mkdir -p probe
+          curl -fsSL --proto '=https' --retry 2 --max-time 60 https://tlauncher.org/jar -o vendor.zip
+          unzip -p vendor.zip TLauncher.jar > probe/launcher.jar
+          echo '77a85ddcf6b24ef72524d8615761f52a7970ce1a8b9db7302d91ad78cb66fe87  probe/launcher.jar' | sha256sum -c -
+          "$JAVA_HOME_21_X64/bin/jarsigner" -verify probe/launcher.jar > verify.txt
+          grep -F 'jar verified.' verify.txt
+      - name: Start the launcher in an empty container with no account or repository mount
+        working-directory: ${{ runner.temp }}/probe
+        run: |
+          set -eu
+          cat > Dockerfile <<'EOF'
+          FROM ubuntu:24.04
+          RUN apt-get update -qq && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends openjdk-21-jre xvfb xauth x11-utils mesa-utils libgl1-mesa-dri ffmpeg fonts-dejavu-core ca-certificates
+          COPY launcher.jar check.sh /opt/
+          USER 65534:65534
+          ENV HOME=/tmp/profile LIBGL_ALWAYS_SOFTWARE=1 LANG=C.UTF-8
+          WORKDIR /tmp
+          CMD ["xvfb-run","-a","-s","-screen 0 1280x720x24 -nolisten tcp","bash","/opt/check.sh"]
+          EOF
+          cat > check.sh <<'EOF'
+          set -eu
+          mkdir -p "$HOME"
+          cd "$HOME"
+          glxinfo -B | grep 'OpenGL core profile version'
+          ffmpeg -hide_banner -encoders 2>/dev/null | grep -w libx264
+          java -Duser.home="$HOME" -Xmx1g -jar /opt/launcher.jar >boot.log 2>&1 &
+          pid=$!
+          window=no
+          for i in $(seq 1 45); do
+            sleep 2
+            xwininfo -root -tree > windows
+            if grep -qi tlauncher windows; then window=yes; fi
+            if grep -qi 'No Internet connection' boot.log; then
+              echo "Starter reported no internet. TLauncher window observed: $window"
+              exit 2
+            fi
+            if ! kill -0 "$pid" 2>/dev/null && ! grep -qi tlauncher windows; then break; fi
+          done
+          echo "TLauncher window observed: $window"
+          echo "Network checks reporting failure: $(grep -c 'failed .* within' boot.log || true)"
+          if grep -Eqi 'SSLHandshakeException|UnknownHostException|ConnectException' boot.log; then echo "Connection exception logged"; fi
+          if grep -Eqi 'error|exception' boot.log; then echo "Startup logged errors"; fi
+          if grep -qi tlauncher windows; then echo "Launcher window still present"; fi
+          if grep -qi 'Starting integrated minecraft server' boot.log; then echo "Integrated server marker present"; fi
+          test "$window" = yes
+          EOF
+          docker build --quiet -t studio-launcher-test .
+          timeout 135 docker run --rm --read-only --tmpfs /tmp:rw,exec,nosuid,size=2g --cap-drop ALL --security-opt no-new-privileges --pids-limit 384 --memory 4g --cpus 2 studio-launcher-test
+      - name: Report capture status
+        if: always()
+        run: |
+          echo "Startup check only. No signed-in Java session. No verified Minecraft world or Studio video." >> "$GITHUB_STEP_SUMMARY"
+          echo "::warning::Gameplay capture unavailable. A launcher window alone cannot establish a successful take."

@@ -71,3 +71,4 @@ b937f50b430f770ea404d8e58ffc4955c089bfb7da5d606cdbf4336ee18b3bca  ./src/Studio.j
 02f1dd60da0209b3789e87a3e50d333227d682a0849fdafd2e56e637db7b25ce  ./studio_export.py
 fc459a43e7e5aa9d5327a44fd014eba2c0f6d7850226960b1bffb22869fdf96d  ./terrain.py
 cae67e12437ce2d02b7cd415b6f27494db2d9107226eb3cd9242f8dbe88e1270  ./vertical.py
+240e977448bb55dc0f5f0c9e39692b54ca2c7a808fe13a1852909ef253a51de8  ./.github/workflows/tlauncher-check.yml
