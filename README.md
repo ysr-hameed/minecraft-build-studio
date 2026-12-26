@@ -1,3 +1,5 @@
+**Begin with [00-START-HERE.md](00-START-HERE.md) for the video request.**
+
 # Minecraft Build Studio
 
 Create a vertical build film and a separate landscape tutorial. The example shows a 9 × 5 modern pool house with a deck and sunken pool. The player movement, placements and camera paths are scripted.
