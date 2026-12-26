@@ -1,0 +1,68 @@
+name: Minecraft Java compatibility check
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/minecraft-check.yml']
+permissions: {}
+jobs:
+  test:
+    if: github.event.repository.private == false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    env:
+      LIBGL_ALWAYS_SOFTWARE: '1'
+    steps:
+      - name: Verify Java 21 and download official Java Edition 1.21.1 client
+        working-directory: ${{ runner.temp }}
+        run: |
+          export PATH="$JAVA_HOME_21_X64/bin:$PATH"
+          java -version
+          python3 - <<'PY'
+          import concurrent.futures, hashlib, json, pathlib, subprocess, urllib.parse
+          def fetch(url):
+              u = urllib.parse.urlparse(url)
+              assert u.scheme == 'https' and u.hostname in {'piston-meta.mojang.com','piston-data.mojang.com','libraries.minecraft.net'}
+              return subprocess.check_output(['curl','-fsS','--retry','2','--max-time','90',url])
+          def checked(item):
+              data = fetch(item['url'])
+              if hashlib.sha1(data).hexdigest() != item['sha1']: raise ValueError(item['url'])
+              return data
+          versions = json.loads(fetch('https://piston-meta.mojang.com/mc/game/version_manifest_v2.json'))
+          meta = json.loads(checked(next(v for v in versions['versions'] if v['id']=='1.21.1')))
+          out = pathlib.Path('mc-test')
+          out.mkdir()
+          client = checked(meta['downloads']['client'])
+          (out/'client.jar').write_bytes(client)
+          print('Verified Mojang client bytes',len(client),flush=True)
+          libs = [a['downloads']['artifact'] for a in meta['libraries'] if 'artifact' in a['downloads'] and ('natives-' not in a['name'] or 'natives-linux' in a['name'])]
+          def save(pair):
+              i,item = pair
+              (out/f'lib{i}.jar').write_bytes(checked(item))
+          with concurrent.futures.ThreadPoolExecutor(6) as pool: list(pool.map(save,enumerate(libs)))
+          print('Verified libraries',len(libs))
+          PY
+      - name: Run real client entry point up to required account arguments
+        working-directory: ${{ runner.temp }}
+        run: |
+          cd mc-test
+          if timeout 40 "$JAVA_HOME_21_X64/bin/java" -cp '*' net.minecraft.client.main.Main --version 1.21.1 >client.log 2>&1; then
+            echo "Unexpected unauthenticated exit"; exit 1
+          fi
+          head -10 client.log
+          grep -F 'MissingRequiredOptionsException' client.log | grep -F accessToken
+          echo 'Client entry point reached. Missing account argument as expected. Gameplay untested.' >> "$GITHUB_STEP_SUMMARY"
+      - name: Check Fabric endpoints
+        if: always()
+        run: |
+          curl -fsS --retry 2 --max-time 30 https://maven.fabricmc.net/net/fabricmc/fabric-loader/0.16.14/fabric-loader-0.16.14.jar -o /dev/null
+          curl -fsS --retry 2 --max-time 30 https://api.modrinth.com/v2/project/fabric-api -o /dev/null
+      - name: Check virtual display, OpenGL and video encoding
+        if: always()
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends xvfb xauth mesa-utils libgl1-mesa-dri ffmpeg
+          xvfb-run -a -s '-screen 0 1920x1080x24' glxinfo -B | tee gl.txt
+          grep -F 'OpenGL core profile version' gl.txt
+          ffmpeg -v error -f lavfi -i color=size=1280x720:rate=24 -t 1 -c:v libx264 -f null -
+          echo 'Virtual display, OpenGL and H.264 encode passed.' >> "$GITHUB_STEP_SUMMARY"
