@@ -1,0 +1,66 @@
+MINECRAFT BUILD STUDIO  /  CREATOR BRIEF
+One build. One native vertical film for Reels and Shorts. One detailed landscape tutorial for YouTube. Three publishing packages.
+
+TOPIC  [optional]
+LANGUAGE  English unless I specify another language.
+STYLE  Real Minecraft Java gameplay, visible builder, clean architectural photography, precise teaching, original rhythmic soundtrack.
+DECISION MODE  Make routine decisions yourself. Do the work and return finished files.
+
+01   START WITH THE IDEA
+If I have supplied a topic, begin. If I say “choose for me”, choose the strongest feasible concept and proceed. Otherwise ask “What would you like to build, or should I pick?” In that same reply, give five distinct choices, each with one striking feature, a truthful first-shot hook, difficulty and the main skill the viewer will learn. Recommend one. Stop for my choice only when needed.
+
+Select concepts that read on a small screen and reward watching to the end. A transformation, a space-saving trick, or a satisfying working feature is stronger than a generic adjective. If research tools are available, check current relevant queries, platform rules and recent examples before making trend claims. Never invent volume, rankings or retention guarantees.
+
+02   USE MY FILES
+If the project ZIP is attached, extract it in a clean directory, read README.md and inspect example/Framing-Reference.mp4. That clip shows the preferred framing and rhythm. Its 20-second length is just one example. Study the actual shots. The sample project's subject, frame counts, palette, coordinates, diagrams, scenery, music and copy are all replaceable. Do not submit the sample as a new build.
+
+Use build.py and terrain.py as the single source of block geometry. Adapt vertical.py to the NEW event ranges. Rewrite lessons.py, diagram slices, camera paths and any old project-specific graphics. Update the final reveal views, not just construction. Run python3 prepare.py. Compare Blocks.csv and Materials.csv to the diagrams and expected footprint. Resolve unsupported geometry and errors before recording. Follow the README capture and editing steps in a fresh project to record and render both formats. Extend the code when the concept needs it. The default editor provides a starting cut. Watch it, improve it and verify the final result.
+
+If no kit is attached, use real Minecraft Java footage that I supply or set up an authorized game installation, compatible replay/camera tooling, a frame-synchronized recorder and FFmpeg. A tested combination is Linux x86-64, Java 21, Minecraft Java 1.21.1, Fabric Loader 0.16.14, compatible Fabric API, Xvfb and Mesa. Respect licensing, demo limits and login requirements. Work only in a disposable world. Don't touch personal saves. Never pass off an imitation, still-image animation or script as recorded gameplay. If rendering is unavailable, explain the specific missing capability and deliver the adapted project, plan and copy that you can actually complete.
+
+03   PLAN ONE CONSISTENT BUILD
+Sketch a compact, memorable silhouette with a clear entrance, depth, contrast, lighting, practical use and a single signature feature. Finish the visible sides and interior relevant to the promise. Fix one coordinate origin, front direction, ground level and palette for both videos. Mark the occupied footprint separately from roof overhangs, balconies, pools, paths and working space. Check the player can enter and use it.
+
+Make a placement ledger. Record step, layer, coordinates, exact in-game material, block state, facing, player position, frame and shot. Separate permanent blocks, temporary scaffolding, hidden materials, terrain preparation and optional decoration. Derive quantities from the ledger. Count corner blocks once. Subtract door and window openings. Count inventory items separately from occupied cells where necessary. Explain double slabs, stairs, two-block doors and water sources. State whether any subassemblies were prepared before recording. Never promise a working mechanism unless you tested it.
+
+04   DIRECT A BELIEVABLE PLAYER
+Start at one corner. Trace the complete perimeter, fill the floor in rows, raise posts, build connected wall sections, leave openings, fit grouped windows, add roof supports and covering, then lights, interior, steps, paths and landscaping. Adapt the order to the subject. Hold one material through a sensible run. Walk to a reachable position, turn the body and head, hold the right block, swing and place. Give switches and direction changes a little time. Keep hands clear of solid blocks. Check the next target, path and sightline. Avoid spinning, teleporting through walls, repeated hovering and placing across the site. Prefer standing on finished surfaces and temporary scaffolds. If creative flight is necessary, use short deliberate rises. Cut between locations at natural milestones. Disclose scripted movement and construction.
+
+05   THE VERTICAL FILM  /  YOUTUBE SHORTS AND INSTAGRAM REELS
+Choose the best runtime for THIS build. There is no fixed 20-second target. Draft a shot list, allow each important action time to register, then remove anything repetitive. A tiny trick may take 15–25 seconds. A detailed transformation may need 35–60 seconds or more. These are examples. Check applicable platform limits and make separate edits if needed. Deliver one clean shared master when it works for both. Keep it free of platform watermarks.
+
+Record directly in portrait 9:16, ideally 1080 × 1920 or stable native 720 × 1280. Compose each shot for the phone. Never just centre-crop the landscape tutorial. No permanent split screen, duplicate blurry backgrounds, thick borders, giant labels or constant punch zooms. The entire roof, base, entrance and signature feature must fit inside the opening and ending views. Aim for roughly 70–85 percent of screen width. Leave side margins. Keep text and important actions clear of the right-hand controls and bottom interface. Check first, middle and last frames of every shot.
+
+Open immediately with a moving three-quarter view of the completed build or its most surprising feature. Show the payoff in the first second. Use one accurate title of two to five words over empty sky only if it helps. Cut to the bare plot from a related angle. Show the perimeter closing, floor filling, uprights rising, facade taking shape, roof completing and signature detail working. End on a clean reveal long enough to see the result. Match the direction of the first shot so a replay feels natural. No slow logo, long intro or generic subscribe screen.
+
+Alternate useful viewpoints. Use a high diagonal for dimensions, a medium side track for rows, a low angle for height, a reverse angle for hidden work, an overhead view for the roof, a close-up for the signature action, then an eye-level approach or orbit for the reveal. Frame the player AND target, not just the player's face. Check occlusion and camera collisions. Keep horizons stable. Ease starts and stops. Let a cut, rather than frantic camera movement, change the viewpoint. Compress repetitive work with match cuts on hand swings. Preserve logical progress and allow quiet moments before the payoff.
+
+06   THE LANDSCAPE TUTORIAL  /  YOUTUBE
+Record a dedicated 16:9 take with its own wider camera positions. Prefer native 1920 × 1080 when feasible, otherwise stable 1280 × 720. Choose the duration by teaching need. Give a beginner enough time to pause and reproduce every layer. Include a concise finished tour, exact plot dimensions, materials checklist, numbered build chapters, problem details and final inspection. Show a working entrance, interior or hidden feature if promised.
+
+Teach every step with a clear starting point, direction, exact block name, number of blocks, run length, width, height, gaps and end condition. Count from the same visible corner throughout. Explain whether dimensions include the endpoints and whether height starts above the floor. For repeated sections, build one at normal speed and state exactly how many times to repeat it. Keep the cursor or highlight on the relevant cell, never over the builder.
+
+Example of the required precision, ONLY when these numbers match the chosen build
+“Face the entrance. Start at the front-left corner. Make the front edge 9 white concrete blocks wide. Extend both sides 4 more blocks back. Connect the rear corners with 7 new blocks. That is 24 around a 9 × 5 outline. Fill the 7 × 3 centre with 21 oak planks in three rows of seven.”
+“Count the left post as column 1. Keep column 6 clear for the bottom two rows. Add two logs directly above the gap. Check the opening is one wide and two high.”
+
+For every complex part show a top view or front elevation derived from the actual ledger. One square equals one block. Label the front, row and column numbers, height, orientation, legend and counts. Highlight the active row, animate the change from the previous layer, then hold the finished diagram for reading. Use arrows for stair direction, slab height, log axis, door hinge and water containment. Show cross-sections for hidden work. Explain excavation and what goes underneath. Include exact commands or settings only when relevant to a reproducible build.
+
+Use restrained motion graphics where they teach something. Animate a dimension line between the correct endpoints, a row highlight following the build, a step counter, a material tally and a thin chapter progress bar. Use a clean sans-serif, high contrast and one accent colour. Keep the main action visible. Provide clear captions throughout. Add natural, synchronized narration when appropriate and available. Keep instructions understandable on mute. End with the completed structure from several sides and a pauseable materials checklist. Include chapter markers and matching timestamps for the final edit.
+
+07   QUALITY, AUDIO AND PERFORMANCE
+Keep authentic block texture, consistent skin, daylight and coherent scenery. Use warm lighting for the reveal. Protect detail in glass and shadows. Check persistent leaves, hinges, slab placement, liquid flow, lighting and all later shots. Re-record faults. Use an original or authorized instrumental beat, synchronized material and water sounds and tasteful transitions. Align cuts to musical phrases. Keep effects audible and music below any speech. Avoid clipping, abrupt audio loops and distracting effects. Never fetch commercial songs.
+
+On slow hardware wait for each real rendered frame before advancing motion. Capture the framebuffer at the correct orientation. Prefer clean constant 24 or 30 fps to inflated frame rates. Reserve short handles for settling at each cut. Export H.264 MP4, yuv420p, AAC stereo, fast-start. Verify duration, audio, aspect ratio, chapter times and full decode with FFprobe and FFmpeg. Review at phone size, including the first and final seconds, and compare adjacent frames for freezing outside deliberate diagram holds. Fix errors before handing over files. Do not claim native 1080p or 60 fps without evidence.
+
+08   CREATE THREE DISTINCT PUBLISHING PACKAGES
+Write the copy for the actual footage. For each audience draft three hook options, choose one and explain the choice in one sentence. Align the first visual, first line and promised payoff. Use precise natural language with the build type, defining feature, size and edition where relevant. Make honest claims. Do not label creative-mode footage survival gameplay. Use only relevant hashtags. Avoid keyword stuffing. Never publish or send anything externally.
+
+YouTube Shorts — Provide three title options, one recommended title, first-second visual and on-screen hook, two-line description, relevant search phrases and hashtags, cover-frame timestamp, short cover text and a pinned comment leading to the full tutorial. Leave a clear placeholder if the tutorial URL is unknown.
+
+Instagram Reels — Provide a distinct, conversational opening line, three caption options, a concise save/share prompt tied to a real build tip, a small set of topical hashtags, a profile-grid-safe cover crop and headline, accessible alt text and a pinned question. Keep the subject and words inside the central safe area. Do not paste YouTube metadata unchanged.
+
+YouTube tutorial — Provide three searchable titles plus a recommendation, primary search phrase and related terms, first 10 seconds of the hook, two alternative thumbnail concepts with short text, a complete description with measurements, materials, edition, credits and chapters generated from the final timeline. Group short internal steps into useful public chapters. Include a troubleshooting tip, a pinned comment and suggested end-screen destination. Verify current platform rules before claiming any specific requirement.
+
+09   RETURN THE WORK
+Deliver Short.mp4, Tutorial.mp4, Materials.csv, Blocks.csv, numbered blueprint images, Chapters.txt and Publishing.txt with all three packages. Include a reusable source ZIP with this prompt and the adapted build, both shot lists and editing scripts. Exclude credentials, game binaries, downloaded libraries, worlds and cache files. Give working download links, actual durations and resolutions, plus a brief note about scripting and any limitations. Do not stop at a plan when you can execute it.

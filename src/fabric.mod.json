@@ -1,0 +1,1 @@
+{"schemaVersion":1,"id":"studio","version":"1.0.0","name":"Build Studio","environment":"client","entrypoints":{"main":["studio.Studio"]},"mixins":["studio.mixins.json"]}

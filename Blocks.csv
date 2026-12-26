@@ -1,0 +1,268 @@
+Step,X,Y,Z,Block,ID
+0,-4,-2,5,Blue concrete,10011
+0,-3,-2,5,Blue concrete,10011
+0,-2,-2,5,Blue concrete,10011
+0,-1,-2,5,Blue concrete,10011
+0,-4,-2,6,Sea lantern,10174
+0,-3,-2,6,Blue concrete,10011
+0,-2,-2,6,Blue concrete,10011
+0,-1,-2,6,Sea lantern,10174
+0,-4,-2,7,Blue concrete,10011
+0,-3,-2,7,Blue concrete,10011
+0,-2,-2,7,Blue concrete,10011
+0,-1,-2,7,Blue concrete,10011
+1,-4,0,-2,White concrete,10107
+1,-3,0,-2,White concrete,10107
+1,-2,0,-2,White concrete,10107
+1,-1,0,-2,White concrete,10107
+1,0,0,-2,White concrete,10107
+1,1,0,-2,White concrete,10107
+1,2,0,-2,White concrete,10107
+1,3,0,-2,White concrete,10107
+1,4,0,-2,White concrete,10107
+1,4,0,-1,White concrete,10107
+1,4,0,0,White concrete,10107
+1,4,0,1,White concrete,10107
+1,4,0,2,White concrete,10107
+1,3,0,2,White concrete,10107
+1,2,0,2,White concrete,10107
+1,1,0,2,White concrete,10107
+1,0,0,2,White concrete,10107
+1,-1,0,2,White concrete,10107
+1,-2,0,2,White concrete,10107
+1,-3,0,2,White concrete,10107
+1,-4,0,2,White concrete,10107
+1,-4,0,1,White concrete,10107
+1,-4,0,0,White concrete,10107
+1,-4,0,-1,White concrete,10107
+2,-3,0,-1,Oak planks,10161
+2,-2,0,-1,Oak planks,10161
+2,-1,0,-1,Oak planks,10161
+2,0,0,-1,Oak planks,10161
+2,1,0,-1,Oak planks,10161
+2,2,0,-1,Oak planks,10161
+2,3,0,-1,Oak planks,10161
+2,3,0,0,Oak planks,10161
+2,2,0,0,Oak planks,10161
+2,1,0,0,Oak planks,10161
+2,0,0,0,Oak planks,10161
+2,-1,0,0,Oak planks,10161
+2,-2,0,0,Oak planks,10161
+2,-3,0,0,Oak planks,10161
+2,-3,0,1,Oak planks,10161
+2,-2,0,1,Oak planks,10161
+2,-1,0,1,Oak planks,10161
+2,0,0,1,Oak planks,10161
+2,1,0,1,Oak planks,10161
+2,2,0,1,Oak planks,10161
+2,3,0,1,Oak planks,10161
+3,4,1,2,White concrete,10107
+3,4,2,2,White concrete,10107
+3,4,3,2,White concrete,10107
+3,4,4,2,White concrete,10107
+3,4,1,-2,White concrete,10107
+3,4,2,-2,White concrete,10107
+3,4,3,-2,White concrete,10107
+3,4,4,-2,White concrete,10107
+4,-4,1,-2,White concrete,10107
+4,-4,2,-2,White concrete,10107
+4,-4,3,-2,White concrete,10107
+4,-4,4,-2,White concrete,10107
+4,-4,1,2,White concrete,10107
+4,-4,2,2,White concrete,10107
+4,-4,3,2,White concrete,10107
+4,-4,4,2,White concrete,10107
+5,-3,1,-2,Stripped oak log,10519
+5,-2,1,-2,Stripped oak log,10519
+5,-1,1,-2,Stripped oak log,10519
+5,0,1,-2,Stripped oak log,10519
+5,1,1,-2,Stripped oak log,10519
+5,2,1,-2,Stripped oak log,10519
+5,3,1,-2,Stripped oak log,10519
+5,3,2,-2,Stripped oak log,10519
+5,2,2,-2,Stripped oak log,10519
+5,1,2,-2,Stripped oak log,10519
+5,0,2,-2,Stripped oak log,10519
+5,-1,2,-2,Stripped oak log,10519
+5,-2,2,-2,Stripped oak log,10519
+5,-3,2,-2,Stripped oak log,10519
+5,-3,3,-2,Stripped oak log,10519
+5,-2,3,-2,Stripped oak log,10519
+5,-1,3,-2,Stripped oak log,10519
+5,0,3,-2,Stripped oak log,10519
+5,1,3,-2,Stripped oak log,10519
+5,2,3,-2,Stripped oak log,10519
+5,3,3,-2,Stripped oak log,10519
+5,3,4,-2,Stripped oak log,10519
+5,2,4,-2,Stripped oak log,10519
+5,1,4,-2,Stripped oak log,10519
+5,0,4,-2,Stripped oak log,10519
+5,-1,4,-2,Stripped oak log,10519
+5,-2,4,-2,Stripped oak log,10519
+5,-3,4,-2,Stripped oak log,10519
+6,-4,1,-1,Gray stained glass,10555
+6,-4,1,0,Gray stained glass,10555
+6,-4,1,1,Gray stained glass,10555
+6,-4,2,1,Gray stained glass,10555
+6,-4,2,0,Gray stained glass,10555
+6,-4,2,-1,Gray stained glass,10555
+6,-4,3,-1,Gray stained glass,10555
+6,-4,3,0,Gray stained glass,10555
+6,-4,3,1,Gray stained glass,10555
+6,-4,4,1,Gray stained glass,10555
+6,-4,4,0,Gray stained glass,10555
+6,-4,4,-1,Gray stained glass,10555
+7,4,1,-1,Gray stained glass,10555
+7,4,1,0,Gray stained glass,10555
+7,4,1,1,Gray stained glass,10555
+7,4,2,1,Gray stained glass,10555
+7,4,2,0,Gray stained glass,10555
+7,4,2,-1,Gray stained glass,10555
+7,4,3,-1,Gray stained glass,10555
+7,4,3,0,Gray stained glass,10555
+7,4,3,1,Gray stained glass,10555
+7,4,4,1,Gray stained glass,10555
+7,4,4,0,Gray stained glass,10555
+7,4,4,-1,Gray stained glass,10555
+8,3,1,2,Stripped oak log,10519
+8,3,2,2,Stripped oak log,10519
+8,3,3,2,Stripped oak log,10519
+8,3,4,2,Stripped oak log,10519
+8,2,1,2,Stripped oak log,10519
+8,2,2,2,Stripped oak log,10519
+8,2,3,2,Stripped oak log,10519
+8,2,4,2,Stripped oak log,10519
+8,0,1,2,Stripped oak log,10519
+8,0,2,2,Stripped oak log,10519
+8,0,3,2,Stripped oak log,10519
+8,0,4,2,Stripped oak log,10519
+8,1,3,2,Stripped oak log,10519
+8,1,4,2,Stripped oak log,10519
+9,-1,1,2,Gray stained glass,10555
+9,-2,1,2,Gray stained glass,10555
+9,-3,1,2,Gray stained glass,10555
+9,-3,2,2,Gray stained glass,10555
+9,-2,2,2,Gray stained glass,10555
+9,-1,2,2,Gray stained glass,10555
+9,-1,3,2,Gray stained glass,10555
+9,-2,3,2,Gray stained glass,10555
+9,-3,3,2,Gray stained glass,10555
+9,-3,4,2,Gray stained glass,10555
+9,-2,4,2,Gray stained glass,10555
+9,-1,4,2,Gray stained glass,10555
+10,-4,5,2,Black concrete,10458
+10,-3,5,2,Black concrete,10458
+10,-2,5,2,Black concrete,10458
+10,-1,5,2,Black concrete,10458
+10,0,5,2,Black concrete,10458
+10,1,5,2,Black concrete,10458
+10,2,5,2,Black concrete,10458
+10,3,5,2,Black concrete,10458
+10,4,5,2,Black concrete,10458
+11,4,5,-2,White concrete,10107
+11,3,5,-2,White concrete,10107
+11,2,5,-2,White concrete,10107
+11,1,5,-2,White concrete,10107
+11,0,5,-2,White concrete,10107
+11,-1,5,-2,White concrete,10107
+11,-2,5,-2,White concrete,10107
+11,-3,5,-2,White concrete,10107
+11,-4,5,-2,White concrete,10107
+11,-4,5,-1,White concrete,10107
+11,-3,5,-1,White concrete,10107
+11,-2,5,-1,White concrete,10107
+11,-1,5,-1,White concrete,10107
+11,0,5,-1,White concrete,10107
+11,1,5,-1,White concrete,10107
+11,2,5,-1,White concrete,10107
+11,3,5,-1,White concrete,10107
+11,4,5,-1,White concrete,10107
+11,4,5,0,White concrete,10107
+11,3,5,0,White concrete,10107
+11,1,5,0,White concrete,10107
+11,0,5,0,White concrete,10107
+11,-1,5,0,White concrete,10107
+11,-3,5,0,White concrete,10107
+11,-4,5,0,White concrete,10107
+11,-4,5,1,White concrete,10107
+11,-3,5,1,White concrete,10107
+11,-2,5,1,White concrete,10107
+11,-1,5,1,White concrete,10107
+11,0,5,1,White concrete,10107
+11,1,5,1,White concrete,10107
+11,2,5,1,White concrete,10107
+11,3,5,1,White concrete,10107
+11,4,5,1,White concrete,10107
+11,2,5,0,Sea lantern,10174
+11,-2,5,0,Sea lantern,10174
+12,-5,6,2,Quartz slab,10237
+12,-4,6,2,Quartz slab,10237
+12,-3,6,2,Quartz slab,10237
+12,-2,6,2,Quartz slab,10237
+12,-1,6,2,Quartz slab,10237
+12,0,6,2,Quartz slab,10237
+12,1,6,2,Quartz slab,10237
+12,2,6,2,Quartz slab,10237
+12,3,6,2,Quartz slab,10237
+12,4,6,2,Quartz slab,10237
+12,5,6,2,Quartz slab,10237
+12,5,6,3,Quartz slab,10237
+12,4,6,3,Quartz slab,10237
+12,3,6,3,Quartz slab,10237
+12,2,6,3,Quartz slab,10237
+12,1,6,3,Quartz slab,10237
+12,0,6,3,Quartz slab,10237
+12,-1,6,3,Quartz slab,10237
+12,-2,6,3,Quartz slab,10237
+12,-3,6,3,Quartz slab,10237
+12,-4,6,3,Quartz slab,10237
+12,-5,6,3,Quartz slab,10237
+13,-5,6,1,Quartz slab,10237
+13,-5,6,0,Quartz slab,10237
+13,-5,6,-1,Quartz slab,10237
+13,-5,6,-2,Quartz slab,10237
+13,5,6,1,Quartz slab,10237
+13,5,6,0,Quartz slab,10237
+13,5,6,-1,Quartz slab,10237
+13,5,6,-2,Quartz slab,10237
+14,4,0,3,Spruce planks,9975
+14,3,0,3,Spruce planks,9975
+14,2,0,3,Spruce planks,9975
+14,1,0,3,Spruce planks,9975
+14,0,0,3,Spruce planks,9975
+14,-1,0,3,Spruce planks,9975
+14,-2,0,3,Spruce planks,9975
+14,-3,0,3,Spruce planks,9975
+14,-4,0,3,Spruce planks,9975
+14,-4,0,4,Spruce planks,9975
+14,-3,0,4,Spruce planks,9975
+14,-2,0,4,Spruce planks,9975
+14,-1,0,4,Spruce planks,9975
+14,0,0,4,Spruce planks,9975
+14,1,0,4,Spruce planks,9975
+14,2,0,4,Spruce planks,9975
+14,3,0,4,Spruce planks,9975
+14,4,0,4,Spruce planks,9975
+14,3,0,5,Quartz slab,10237
+14,2,0,5,Quartz slab,10237
+14,1,0,5,Quartz slab,10237
+15,-1,1,3,Azalea leaves,28673
+15,-2,1,3,Azalea leaves,28673
+15,-3,1,3,Azalea leaves,28673
+15,-4,1,3,Azalea leaves,28673
+15,-4,2,3,Flowering azalea leaves,28674
+15,-3,2,3,Flowering azalea leaves,28674
+15,-1,1,4,Lantern,16541
+15,4,1,4,Lantern,16541
+16,-4,-1,5,Water source,10382
+16,-3,-1,5,Water source,10382
+16,-2,-1,5,Water source,10382
+16,-1,-1,5,Water source,10382
+16,-1,-1,6,Water source,10382
+16,-2,-1,6,Water source,10382
+16,-3,-1,6,Water source,10382
+16,-4,-1,6,Water source,10382
+16,-4,-1,7,Water source,10382
+16,-3,-1,7,Water source,10382
+16,-2,-1,7,Water source,10382
+16,-1,-1,7,Water source,10382
