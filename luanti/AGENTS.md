@@ -1,0 +1,1 @@
+For Luanti videos read MASTER-PROMPT.md and README.md in this directory. Use main and the Juniper workflow. Label the footage as scripted Luanti gameplay. Keep Java tools separate. Review both outputs before delivery. Never commit recordings, generated worlds or account data.

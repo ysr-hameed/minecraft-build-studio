@@ -1,0 +1,114 @@
+// Original pixel tiles and sprites for Juniper. Node 22.2+.
+if(!require("node:zlib").crc32) require("node:zlib").crc32=buf=>{let c=-1;for(const b of buf){c^=b;for(let i=0;i<8;i++)c=(c>>>1)^((c&1)?0xedb88320:0)}return (c^-1)>>>0}
+const fs=require('fs'), z=require('zlib')
+const dir=__dirname+'/juniper/textures/'
+fs.mkdirSync(dir,{recursive:true})
+let seed=73
+function R(n){seed=(Math.imul(seed,1664525)+1013904223)>>>0;return Math.floor(seed*n/4294967296)}
+function img(n,w,h,fn){
+ let stride=1+w*4,raw=Buffer.alloc(h*stride)
+ function px(x,y,c,d=0,a=255){
+  if(x<0||x>=w||y<0||y>=h)return
+  let t=y*stride+x*4+1
+  for(let i=0;i<3;i++)raw[t+i]=Math.max(0,Math.min(255,((c>>(16-i*8))&255)+d))
+  raw[t+3]=a
+ }
+ function rect(x,y,l,m,c,d=0,a=255){for(let i=x;i<x+l;i++)for(let j=y;j<y+m;j++)px(i,j,c,d,a)}
+ fn(px,rect)
+ const int=v=>{let b=Buffer.alloc(4);b.writeUInt32BE(v);return b}
+ function chunk(name,b){let r=Buffer.concat([Buffer.from(name),b]);return Buffer.concat([int(b.length),r,int(z.crc32(r))])}
+ fs.writeFileSync(dir+'jun_'+n+'.png',Buffer.concat([Buffer.from('89504e470d0a1a0a','hex'),chunk('IHDR',Buffer.concat([int(w),int(h),Buffer.from([8,6,0,0,0])])),chunk('IDAT',z.deflateSync(raw)),chunk('IEND',Buffer.alloc(0))]))
+}
+function tile(n,c,fn,grain=8){img(n,16,16,(p,b)=>{b(0,0,16,16,c);for(let i=0;i<95;i++)b(R(16),R(16),1+R(3),1+R(2),c,R(grain*2)-grain);if(fn)fn(p,b)})}
+for(let [n,c] of Object.entries({chalk:0xf2eee0,linen:0xfff9ed,slate:0x27323e,zinc:0x8998a4,clay:0xb95d47,basalt:0x404756,sand:0xefcd93,rock:0x80828a,earth:0x926047,mint:0x2a969a,copper:0xd07c50,frost:0xc1d3d9}))tile(n,c,(p,b)=>{b(0,0,16,1,c,5);b(0,15,16,1,c,-7);b(15,1,1,14,c,-4)},n==='earth'||n==='rock'?17:6)
+for(let [n,c] of Object.entries({cedar:0xba7141,oak:0xd1995e,pine:0xa7693e,birch:0xeac690,walnut:0x6b4130}))tile(n,c,(p,b)=>{
+ for(let y=0;y<16;y+=4){b(0,y,16,1,c,-29);b(0,y+1,16,1,c,12);b(y*2%16,y,1,4,c,-30);for(let i=0;i<7;i++)b(R(16),y+1+R(3),2+R(6),1,c,R(36)-18)}
+})
+for(let [n,c] of Object.entries({brick:0xbb6043,stonebrick:0x94989a,cobble:0x77787c}))tile(n,c,(p,b)=>{
+ for(let y=0;y<16;y+=4)for(let x=y%8?-4:0;x<16;x+=8){b(x,y,8,1,c,-36);b(x,y,1,4,c,-34);b(x+1,y+1,7,1,c,17);b(x+1,y+2,1,2,c,7);b(x+2,y+2,6,2,c,R(27)-14)}
+})
+for(let [n,c] of Object.entries({leaf:0x4a934c,leaf2:0x80b243,meadow:0x78b649,needle:0x33775b})){
+ tile(n,c,(p,b)=>{for(let i=0;i<52;i++){let x=R(16),y=R(16);b(x,y,R(3)+1,1,c,R(44)-20);if(n!='meadow'){p(x,y+1,c,-24);p(x+1,y,c,18)}}},15)
+}
+tile('edge',0x936348,(p,b)=>{for(let x=0;x<16;x++){let h=3+R(4);b(x,0,1,h+1,0x774930);b(x,0,1,h,0x74ad43,R(24)-12);b(x,0,1,2,0x91c553,R(14)-7)}},20)
+for(let [n,c] of [['glass',0x9bdfef],['lagoon',0x52b9d6]])img(n,16,16,(p,b)=>{
+ b(0,0,16,16,c,0,n=='glass'?40:100)
+ for(let j=0;j<16;j++){p(j,0,c,24,219);p(0,j,c,6,205);p(j,15,c,-20,198);p(15,j,c,-25,180)}
+ for(let i=2;i<6;i++){p(i,7-i,0xedffff,0,173);p(i+9,22-i-3,0xedffff,0,122)}
+})
+tile('lantern',0xf7a947,(p,b)=>{for(let [i,c] of [[0,0x6b402b],[1,0xd98936],[2,0xffdc77],[3,0xfff5bd]])b(i,i,16-i*2,16-i*2,c)
+ for(let i of [1,13])for(let j of [1,13])b(i,j,2,2,0x8b492b)
+ for(let i=0;i<4;i++)b(7-i,4+i,2+i*2,8-i*2,0xffcc52)
+ b(7,6,2,4,0xffffff)
+})
+img('scout',64,32,(p,b)=>{
+ const hair=0x432a2b,skin=0xc98357,coat=0x106b78,navy=0x20344a,orange=0xf58625
+ b(0,0,32,16,hair);b(8,8,8,8,skin);b(8,8,8,2,hair);b(8,10,1,2,hair);b(15,10,1,2,hair)
+ for(let x of [9,13]){b(x,11,2,1,0xfff2d5);p(x+1,11,0x142637);b(x,13,2,1,0xae5641)}
+ b(11,14,2,1,hair);b(0,0,32,9,orange);b(0,8,32,1,0xffb52c);b(11,8,2,1,0xffedac);b(40,9,8,1,0xffb834)
+ b(0,16,16,16,navy);b(0,28,16,1,0xb97139);b(0,29,16,3,0x382936);b(0,31,16,1,0x191e2b);b(4,22,3,3,0x355270)
+ b(16,16,24,16,coat);b(40,16,16,16,coat);b(40,24,16,2,orange);b(40,26,16,3,skin);b(40,29,16,3,0x5c3329)
+ b(16,29,24,3,navy);b(21,20,1,6,navy);b(26,20,1,6,navy);b(21,24,6,5,0x284660);b(22,25,4,2,0x3e5e78);b(23,20,2,1,skin)
+ b(32,21,8,8,navy);b(33,22,6,6,0xb45c2e);b(34,23,4,2,0xe48739);b(35,24,2,2,0xffda73);b(16,29,24,1,0x814325);b(23,29,2,1,0xffbe53)
+})
+let tools={pick:["....aaaaa...","...abbbbba..","..abbccccba.",".abc....cbb.","..c....hcbb.","......hh.ab.",".....hh..ab.","....hh....a.","...hh.....a.","..hh........",".hh.........",".h.........."],
+ axe:[".....aa.....","....abbaa...","...abbcbba..","..abbcccbaa.",".abbccb.hh..","..abcb.hh...","...ab.hh....",".....hh.....","....hh......","...hh.......","..hh........",".hh........."],
+ sword:["..........aa",".........aba","........abca",".......abca.","......abca..","..g..abca...","..ggabca....","...ggca.....","...hgg......","..hh.gg.....",".hh...g.....",".g.........."],
+ shovel:["........aaaa",".......abbba","......abbcca","......abccca","......accca.",".....hhaaa..","....hh......","...hh.......","..hh........",".hhh........",".hh.........","............"]}
+for(let [n,c] of Object.entries({wood:0xb67949,stone:0x898b99,steel:0xd5e0e0,bronze:0xe58942,mese:0xffce32,diamond:0x47ded7}))for(let [id,rows] of Object.entries(tools))img(id+'_'+n,16,16,(p,b)=>{
+ for(let pass of [0,1])rows.forEach((row,y)=>[...row].forEach((m,x)=>{if(m=='.')return;if(!pass)b(x+1,y+1,3,3,0x152238);else p(x+2,y+2,m=='h'?0xad5c34:m=='g'?0xf7ac3e:c,({a:-47,b:32,c:-5,h:(x%2)*22,g:0})[m])}))
+})
+img('belt',540,62,(p,b)=>{b(0,0,540,62,0x0b1926,0,233);for(let i=0;i<9;i++){let x=i*60;b(x+2,2,56,57,0x456073);b(x+3,4,54,54,0x1c303e);b(x+3,55,54,3,0x102330)}})
+img('focus',64,64,(p,b)=>{for(let i=0;i<4;i++){let c=i==0?0x302b27:i==1?0xffed99:0xffb538
+ for(let j of [i,63-i]){b(j,i,1,64-2*i,c);b(i,j,64-2*i,1,c)}}b(26,0,12,5,0xffe9a4)})
+img('mark',24,24,(p,b)=>{b(2,5,20,16,0xf4a63e);b(4,3,16,3,0xffdd82);b(5,8,14,10,0x123443);b(7,12,2,4,0x68d6bd);b(11,9,2,7,0x68d6bd);b(15,12,2,4,0x68d6bd)})
+for(let [n,c] of Object.entries({tree:0x795036,pine_tree:0x634132,aspen_tree:0xebe7d8,acacia_tree:0x82584b,jungletree:0x694736})){
+ tile(n,c,(p,b)=>{for(let i=0;i<42;i++)b(R(16),R(16),1+R(2),1+R(8),c,R(48)-24)
+ if(n=='aspen_tree')for(let j=0;j<8;j++)b(R(16),R(16),R(4)+1,1,0x503b35)})
+ tile(n+'_top',c,(p,b)=>{for(let i=2;i<=7;i++)b(i,i,16-i*2,16-i*2,0xc9955d,i%2?7:27)})
+}
+for(let [n,c] of Object.entries({steel_ingot:0xb5c5cf,gold_ingot:0xffc12b,copper_ingot:0xd77d4b,bronze_ingot:0xe8a351,tin_ingot:0x8299a9,clay_brick:0xba593a})){
+ img(n,16,16,(p,b)=>{for(let i=0;i<4;i++){b(1+i,7-i,11,6,0x1e2c36);b(2+i,8-i,9,4,c,-50);b(2+i,8-i,9,1,c,15)}b(5,5,8,1,c,66);b(2,9,8,2,c,-16);b(3,8,2,1,0xfffbdb)})
+}
+for(let [n,c] of Object.entries({diamond:0x29cfcb,mese_crystal:0xffb831,obsidian_shard:0x7764bd,coal_lump:0x374355,gold_lump:0xe49e2d,copper_lump:0xc0704a,tin_lump:0x8297a5,iron_lump:0xae9389,clay_lump:0xa6a6ae,flint:0x69778e})){
+ img(n,16,16,(p,b)=>{for(let y=1;y<15;y++){let k=n.includes('lump')?Math.floor(Math.sqrt(43-(y-8)**2)+R(2)):(y<5?y:y<9?5:14-y)
+ if(!Number.isFinite(k))continue
+ let x=7+(y<6?1:0);b(x-k-1,y,2*k+3,1,0x14253a)
+ if(y>1&&y<14){b(x-k,y,2*k+1,1,c,-35);b(x-k,y,k+2,1,c,20);b(x-k,y,1,1,c,48)}}b(5,5,2,2,0xfffcce)})
+}
+for(let [n,c] of Object.entries({diamond:0x33d6d4,mese:0xffdc60,coal:0x313543,iron:0xc4a399,copper:0xd48358,gold:0xf3b344,tin:0xc1d1d0}))tile('ore_'+n,0x7f8088,(p,b)=>{
+ for(let [x,y] of [[2,2],[6,5],[12,2],[2,11],[12,10],[7,12]]){b(x-1,y-1,4,4,0x5e6267);b(x,y,3,2,c,-31);b(x,y,2,1,c,37);p(x+1,y+1,c)}
+},15)
+// Quarry finish. Staggered joints, knots, mineral flecks and hand-cut rims.
+for(const [name,c] of Object.entries({oak:0xc9965b,pine:0x9b6138,birch:0xe0c08b,cedar:0xaa5632,walnut:0x693922})){
+ tile(name,c,(p,b)=>{
+  for(let j=0;j<4;j++){
+   const x=(j*7+2)%16,y=j*4,u=R(13)-6
+   b(0,y,16,1,c,-48); b(0,y+1,16,1,c,12+u);b(0,y+3,16,1,c,-12+u)
+   for(let k=0;k<7;k++)b(R(16),y+1+R(3),1+R(4),1,c,R(34)-19)
+   b(x,y,1,4,c,-41);b(x+1,y+1,1,2,c,21);p((x+13)%16,y+2,c,-34)
+  }
+ },12)
+}
+for(const [name,c] of Object.entries({chalk:0xedeade,linen:0xf4f4ef,slate:0x253345})){
+ tile(name,c,(p,b)=>{b(0,0,16,1,c,7);b(0,0,1,16,c,4);b(15,0,1,16,c,-10);b(0,15,16,1,c,-15)
+  for(let j=0;j<12;j++)p(1+R(14),1+R(14),c,R(18)-9)
+ },4)
+}
+tile('meadow',0x6eac43,(p,b)=>{for(let i=0;i<88;i++){let x=R(16),y=R(16);p(x,y,0x619936,R(30)-13);p(x+1,y-1,0x85be4b,R(22)-6)}},16)
+tile('edge',0x92603c,(p,b)=>{for(let x=0;x<16;x++){let d=3+R(4);b(x,0,1,d+1,0x5b542b);b(x,0,1,d,0x609733,R(32)-14);b(x,0,1,2,0x82b84c,R(30)-12)}},22)
+for(let [name,c] of [['glass',0xb3e4eb],['lagoon',0x6ecbd7]])img(name,16,16,(p,b)=>{
+ b(0,0,16,16,c,0,name=='glass'?30:78)
+ for(let i=0;i<16;i++){p(i,0,c,23,210);p(0,i,c,11,178);p(i,15,c,-28,186);p(15,i,c,-24,156)}
+ for(let i=2;i<6;i++){p(i,7-i,0xf0ffff,0,170);p(i+7,14-i,0xf0ffff,0,113)}
+})
+tile('lantern',0xffdda0,(p,b)=>{
+ for(let j=0;j<3;j++){let c=[0x6a4835,0xcc8848,0xffcf79][j];b(j,j,16-j*2,16-j*2,c)}
+ b(3,3,10,10,0xfff5cc)
+ for(let i of [2,12])for(let j of [2,12])b(i,j,2,2,0xa56632)
+ for(let x=4;x<12;x++){p(x,7,0xffce77);p(7,x,0xffce77)}b(6,6,4,4,0xffeaac)
+})
+img('belt',540,62,(p,b)=>{b(0,0,540,62,0x201f20,0,200);for(let i=0;i<9;i++){
+ let x=i*60;b(x+1,1,58,59,0xbbbab0);b(x+2,3,56,56,0x514c46);b(x+5,6,50,50,0x333230,0,223);b(x+5,55,50,2,0x827b70)}})
+img('focus',64,64,(p,b)=>{for(let j=0;j<5;j++){let c=[0x342b21,0xfff6cd,0xffffff,0xe9ce90,0x81674b][j]
+ for(let k of [j,63-j]){b(k,j,1,64-2*j,c);b(j,k,64-2*j,1,c)}}})

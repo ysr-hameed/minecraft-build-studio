@@ -1,3 +1,7 @@
+## Luanti recording on main
+
+For a Luanti request or the free automated studio, follow [Juniper's production brief](luanti/MASTER-PROMPT.md) and [recording guide](luanti/README.md). Use **Juniper Luanti recording** for the two independent videos. The Java capture instructions below apply to Minecraft Java requests only.
+
 ## Real Minecraft capture required
 
 For every new build, use fresh gameplay captured in an authorized Minecraft Java session of the approved build. Check access before production. A downloaded client, a launcher error, an older recording or a successful editing test cannot establish that capture works. If the game cannot enter a playable world and record, STOP. State the exact blocker briefly. Do not render, offer a substitute, generate plans or SEO as a replacement, or run the example workflows. Never request passwords or tokens. Never simulate gameplay, reuse old takes, recover deleted examples from history or present test footage as the approved project.

@@ -1,3 +1,7 @@
+## Luanti recording on main
+
+For a Luanti request or the free automated studio, follow [Juniper's production brief](luanti/MASTER-PROMPT.md) and [recording guide](luanti/README.md). Use **Juniper Luanti recording** for the two independent videos. The Java capture instructions below apply to Minecraft Java requests only.
+
 # Minecraft Build Studio
 
 Give the agent this repository and say **Start**. Follow [the start instructions](00-START-HERE.md) and [master prompt](MASTER-PROMPT.txt). Check capture first. When available, offer five topics or take the creator’s idea, wait for approval and produce both videos.

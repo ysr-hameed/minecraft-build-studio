@@ -1,0 +1,69 @@
+name: Juniper Luanti recording
+on:
+  push:
+    branches: [main]
+    paths: [luanti/request.txt]
+  workflow_dispatch:
+    inputs:
+      build:
+        description: Luanti build idea or check
+        required: true
+        default: solstice
+permissions:
+  contents: read
+jobs:
+  capture:
+    if: github.repository == 'ysr-hameed/minecraft-build-studio' && !github.event.repository.private && !contains(github.event.head_commit.message, '[setup-only]')
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        layout: [landscape, portrait]
+    env:
+      JUNIPER_LAYOUT: ${{ matrix.layout }}
+      LP_NUM_THREADS: 3
+    timeout-minutes: 20
+    container: debian:trixie
+    steps:
+      - name: Install game and recording dependencies
+        run: |
+          apt-get update -qq
+          apt-get install -y --no-install-recommends ca-certificates curl git luanti xvfb xauth x11-xkb-utils fonts-dejavu-core libgl1-mesa-dri ffmpeg nodejs python3-numpy python3-pil
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Build a fresh world and record the client
+        working-directory: luanti
+        env:
+          IDEA: ${{ inputs.build }}
+          LIBGL_ALWAYS_SOFTWARE: '1'
+        run: |
+          set -eu
+          trap 'if [ -f result/World/server.log ]; then tail -25 result/World/server.log; fi' EXIT
+          node art.cjs
+          if [ -z "$IDEA" ]; then IDEA=$(head -n 1 request.txt); fi
+          if [ "$IDEA" = check ]; then
+            python3 build.py --plan Practice.json --out result
+          else
+            python3 build.py --out result -- "$IDEA"
+          fi
+          test -s result/Play/map.sqlite
+          python3 finish.py result
+          cp result/World/take.json result/Plan.json
+          ffprobe -v error -show_entries stream=codec_name,width,height,nb_frames result/World/Movie.mp4
+          ffmpeg -v error -xerror -i result/World/Movie.mp4 -f null -
+          cp .runtime/games/minetest_game/LICENSE.txt result/
+          cp .runtime/games/minetest_game/mods/default/license.txt result/media-license.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Juniper-${{ matrix.layout }}-${{ github.run_id }}
+          path: |
+            luanti/result/*.mp4
+            luanti/result/Guide/
+            luanti/result/World/edit.json
+            luanti/result/World/timeline.log
+            luanti/result/Plan.json
+            luanti/result/LICENSE.txt
+            luanti/result/media-license.txt
+          retention-days: 3
+          if-no-files-found: error
