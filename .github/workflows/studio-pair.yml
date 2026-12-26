@@ -1,9 +1,6 @@
-name: Verify both studio exports
+name: Reference only - Verify both studio exports
 on:
   workflow_dispatch:
-  push:
-    branches: [main]
-    paths: ['.github/workflows/studio-pair.yml']
 permissions: {}
 concurrency:
   group: studio-pair-main
@@ -27,16 +24,16 @@ jobs:
           sudo apt-get install -y --no-install-recommends ffmpeg python3-pil python3-numpy fonts-dejavu-core
       - name: Render both views of the pool house test project
         run: |
-          /usr/bin/python3 example.py
-          (cd pool-edit && /usr/bin/python3 render.py portrait && /usr/bin/python3 render.py landscape)
+          /usr/bin/python3 example.py --reference-test
+          (cd pool-edit && /usr/bin/python3 render.py portrait --reference-test && /usr/bin/python3 render.py landscape --reference-test)
           cp -r Blueprints Steps.txt pool-edit/
           cat example/Publishing.txt pool-edit/Materials.csv pool-edit/Chapters.txt > pool-edit/Publishing.txt
-          /usr/bin/python3 studio_export.py pool-edit
+          /usr/bin/python3 studio_export.py pool-edit --reference-test
       - id: bundle
         uses: actions/upload-artifact@v4
         with:
           name: studio-pair-${{ github.run_id }}-${{ github.run_attempt }}
-          path: exports/Latest.zip
+          path: exports/Reference-Test.zip
           compression-level: 0
           retention-days: 7
           if-no-files-found: error

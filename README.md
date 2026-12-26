@@ -1,38 +1,28 @@
 # Minecraft Build Studio
 
-**Give an agent this repository and say “Start”.** Read [the start instructions](00-START-HERE.md) and [master prompt](MASTER-PROMPT.txt). Pitch five ideas or accept the creator’s own topic. Wait for approval, then plan and produce both videos immediately when matching real footage is available.
+Give the agent this repository and say **Start**. Follow [the start instructions](00-START-HERE.md) and [master prompt](MASTER-PROMPT.txt). Check capture first. When available, offer five topics or take the creator’s idea, wait for approval and produce both videos.
 
-| Source | Portrait Short | Landscape tutorial |
-|---|---|---|
-| Bundled pool house | Yes | Yes |
-| Forest hut or jhopra | Run `python3 hut/render.py` | Needs a matching full build take |
-| A new design | Requires matching footage or authorized Minecraft capture | Requires matching footage or authorized Minecraft capture |
+## Real Minecraft capture required
 
-The hut uses 15 shots of previously recorded scripted gameplay, portrait reframing, extended sky and grass and synthesized block sounds. The legacy recipe test is unrelated to building Shorts. Skip it.
+For every new build, use fresh gameplay captured in an authorized Minecraft Java session of the approved build. Check access before production. A downloaded client, a launcher error, an older recording or a successful editing test cannot establish that capture works. If the game cannot enter a playable world and record, STOP. State the exact blocker briefly. Do not render, offer a substitute, generate plans or SEO as a replacement, or run the example workflows. Never request passwords or tokens. Never simulate gameplay, reuse old takes, recover deleted examples from history or present test footage as the approved project.
+
+## Camera review for both videos
+
+Plan a camera change before the builder rounds each corner. Use a rear three-quarter view for back work, separate left and right views for those walls, an overhead diagonal for the outline and roof, and a close angle for recesses. Choose the side that keeps the builder and active block visible together, including from inside when walls would hide them. Use smooth short tracks and purposeful cuts. Avoid a stationary wide shot for the whole sequence. Keep the completed roof, base and entrance inside the frame on the opening and closing reveal.
+
+Review both recordings through each placement and corner transition at normal speed and frame by frame wherever the player or target approaches an edge or obstruction. Check for hidden work, missed walls, sudden jumps, clipping, frozen shots and wrong block order. Reposition and recapture failed sections in Minecraft. Withhold the affected output if recapture is impossible. Never fake a missing viewpoint with a zoom or mirrored edges.
 
 ## Keep the latest export
 
-Run `python3 studio_export.py work/approved` with the finished project folder. Include Short.mp4, Tutorial.mp4, Chapters.txt (MM:SS), Publishing.txt with three platform headings, Steps.txt, Blocks.csv, Materials.csv and Blueprints/*.png. The script checks both files and replaces only its own exports/Latest.zip after the new archive passes. Keep raw files and new exports out of Git. Remove your own temporary render directory after delivery. Git history retains any large files already committed.
+Run `python3 studio_export.py work/approved` from the kit root with the entire finished project, including the local portrait and landscape capture directories. When working directly in the kit, use python3 studio_export.py . instead. Include Short.mp4, Tutorial.mp4, Chapters.txt (MM:SS), Publishing.txt with three platform headings, Steps.txt, Blocks.csv, Materials.csv and Blueprints/*.png. The script checks both files and replaces only its own exports/Latest.zip after the new archive passes. Keep raw files and new exports out of Git. Remove your own temporary render directory after delivery. Git history retains any large files already committed.
 
-[Verify both studio exports](https://github.com/ysr-hameed/minecraft-build-studio/actions/workflows/studio-pair.yml) tests the bundled pool house on main. It keeps the last uploaded pair from this workflow for up to seven days. Save the ZIP before running the next pair. There is no download detection. Both copies can coexist briefly. If cleanup fails, the old copy expires automatically. Separate legacy test artifacts expire independently. Never treat a test run as a new recording.
+## Capture checks and test data
 
-Create a vertical build film and a separate landscape tutorial. The example shows a 9 × 5 modern pool house with a deck and sunken pool. The player movement, placements and camera paths are scripted.
+Both production takes require the local Studio recorder's go marker, raw video, matching plan, site, timeline and logs/latest.log. After DONE, close Minecraft and render before reopening the world. The editor records local hashes in each mode's capture.json. Keep both mode directories until packaging. This checks consistency and catches accidental reuse. It cannot verify authorization or replace visual review. Never publish logs or game profiles.
 
-[Download the full kit](https://github.com/ysr-hameed/minecraft-build-studio/archive/refs/heads/main.zip) · [Creator brief](MASTER-PROMPT.txt) · [Agent instructions](CLAUDE.md) · [Framing sample](example/Framing-Reference.mp4)
+The bundled pool-house data and offline workflows are manual software tests only. They cannot create fresh gameplay. Test packages are named Reference-Test.zip and expire on GitHub after seven days. Production agents must skip them. The existing cameras and dimensions are examples, never defaults for another build.
 
-## Edit the included gameplay offline
-
-Download the whole ZIP and extract it. A single prompt file lacks the video parts. Run from the extracted project root in a fresh copy. Linux prerequisites are Python 3.10+, NumPy, Pillow, DejaVu Sans Bold, FFmpeg with libx264 and ffprobe. Install missing Python packages with python3 -m pip install -r requirements.txt if package access is available. Check integrity before editing.
-
-~~~sh
-sha256sum -c SHA256SUMS
-python3 example.py
-cd pool-edit
-python3 render.py portrait
-python3 render.py landscape
-~~~
-
-The script rejoins compressed recordings from example/takes, restores the original portrait timing and creates an isolated pool-edit folder. It refuses to overwrite an existing folder. Outputs are Short.mp4, Tutorial.mp4 and tutorial Chapters.txt. The editor adds generated placement sounds. Optional music.wav must be rights-cleared. The 20-second example edit illustrates one possible pace. Review the final results for framing, chapter timing and block visibility. The example source recordings predate the bundled recorder revision.
+Run sha256sum -c SHA256SUMS in a fresh extraction before changing project files. Linux prerequisites include Python 3.10+, NumPy, Pillow, DejaVu Sans Bold, FFmpeg with libx264 and ffprobe.
 
 ## Plan a different build
 

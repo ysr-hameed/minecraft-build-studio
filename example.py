@@ -1,8 +1,11 @@
 """Restore pool-house takes into a separate editing project."""
 from pathlib import Path
 import shutil,sys
+if sys.argv[1:]!=['--reference-test']:
+    sys.exit('STOP: sample editing is disabled for production.')
 dest=Path('pool-edit')
 dest.mkdir(exist_ok=False)
+(dest/'.reference-only').touch()
 for name in ['render.py','lessons.py','diagrams.py','terrain.py','plan','shots.json','Materials.csv','Blocks.csv','cameras']:
     shutil.copy(name,dest)
 for mode in ('portrait','landscape'):
@@ -15,4 +18,4 @@ for mode in ('portrait','landscape'):
     with (d/'raw.mkv').open('xb') as f:
         for part in parts:
             with part.open('rb') as inp: shutil.copyfileobj(inp,f)
-print('cd pool-edit && python3 render.py portrait && python3 render.py landscape')
+print('Reference test only. Do not deliver these clips as a new production.')

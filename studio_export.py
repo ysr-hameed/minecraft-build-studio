@@ -13,6 +13,11 @@ def verify(p, portrait):
     return duration
 
 def package(folder):
+    if (folder/'.reference-only').exists():
+        if sys.argv[2:]!=['--reference-test']: sys.exit('Reference output refused.')
+    else:
+        from capture_check import pair
+        pair(folder)
     short=verify(folder/'Short.mp4',True)
     long=verify(folder/'Tutorial.mp4',False)
     if long<=short: raise ValueError('Expected a detailed longer tutorial')
@@ -30,7 +35,7 @@ def package(folder):
         raise ValueError('Missing, external or empty project file')
     dest=Path('exports')
     dest.mkdir(exist_ok=True)
-    target=dest/'Latest.zip'
+    target=dest/('Reference-Test.zip' if (folder/'.reference-only').exists() else 'Latest.zip')
     marker=b'Minecraft Build Studio v1'
     if target.exists():
         with zipfile.ZipFile(target) as old:
@@ -46,5 +51,5 @@ def package(folder):
     print(target)
 
 if __name__=='__main__':
-    if len(sys.argv)!=2: sys.exit('Usage: python3 studio_export.py FINISHED_PROJECT_FOLDER')
+    if len(sys.argv)!=2 and sys.argv[2:]!=['--reference-test']: sys.exit('Usage: python3 studio_export.py FINISHED_PROJECT_FOLDER')
     package(Path(sys.argv[1]))

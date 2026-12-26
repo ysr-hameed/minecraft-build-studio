@@ -1,9 +1,6 @@
-name: Test crafting guide export
+name: Reference only - Test crafting guide export
 on:
   workflow_dispatch:
-  push:
-    branches: [main]
-    paths: ['.github/workflows/crafting-test.yml']
 permissions:
   contents: read
 jobs:
@@ -22,8 +19,8 @@ jobs:
       - name: Test recipe graphics on previously recorded gameplay
         run: |
           sha256sum -c SHA256SUMS
-          /usr/bin/python3 example.py
-          (cd pool-edit && /usr/bin/python3 render.py portrait)
+          /usr/bin/python3 example.py --reference-test
+          (cd pool-edit && /usr/bin/python3 render.py portrait --reference-test)
           /usr/bin/python3 crafting.py
           ffprobe -v error -show_entries stream=width,height,duration,nb_frames Crafting-Table.mp4
       - uses: actions/upload-artifact@v4

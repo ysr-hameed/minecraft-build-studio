@@ -9,6 +9,12 @@ mode=sys.argv[1]; assert mode in ('portrait','landscape')
 folder=Path(mode); short=mode=='portrait'
 W,H=(720,1280) if short else (1280,720)
 fps=24
+reference=Path('.reference-only').exists()
+if reference:
+ if sys.argv[2:]!=['--reference-test']: sys.exit('Reference project. Production export refused.')
+else:
+ from capture_check import capture,receipt
+ evidence=capture(folder)
 T=np.loadtxt(folder/'timeline'); plan=np.loadtxt('plan')
 source=folder/'raw.mkv';result='Short' if short else 'Tutorial'
 def probe(file):
@@ -135,3 +141,5 @@ else:cmd+=['-map','0:v','-map','1:a']
 sp.run(cmd+['-map_chapters','2','-c:v','copy','-ac','2','-c:a','aac','-b:a','192k','-movflags','+faststart',result+'.mp4'],check=True)
 v=probe(result+'.mp4')['streams'][0];assert int(v['nb_frames'])==clock
 sp.run(['ffmpeg','-v','error','-xerror','-i',result+'.mp4','-f','null','-'],check=True)
+
+if not reference: receipt(folder,Path(result+'.mp4'),evidence)
