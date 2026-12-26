@@ -1,12 +1,20 @@
-## Clean building Shorts
-
-For a hut, jhopra or forest cottage Short, run `python3 hut/render.py` from the repository root. Return Forest-Hut.mp4 after checking playback. Requires FFmpeg, Python 3, Pillow and NumPy. The included take is an edited recording of a scripted 7 × 5 Minecraft hut build. It has 15 shots, portrait reframing with extended sky and ground edges, and synthesized placement sounds. No game login or network is needed for this edit.
-
-For all building Shorts, show uninterrupted full-screen gameplay with a visible builder and a finished reveal. Omit inventory, recipe cards, crafting diagrams, labels and split screens. Skip crafting.py and the legacy recipe test. Use the pool-house project only for the pool house. New designs need matching footage or a separate authorized capture. Do not describe a re-edit as a fresh recording.
-
-**Begin with [00-START-HERE.md](00-START-HERE.md) for the video request.**
-
 # Minecraft Build Studio
+
+**Give an agent this repository and say “Start”.** Read [the start instructions](00-START-HERE.md) and [master prompt](MASTER-PROMPT.txt). Pitch five ideas or accept the creator’s own topic. Wait for approval, then plan and produce both videos immediately when matching real footage is available.
+
+| Source | Portrait Short | Landscape tutorial |
+|---|---|---|
+| Bundled pool house | Yes | Yes |
+| Forest hut or jhopra | Run `python3 hut/render.py` | Needs a matching full build take |
+| A new design | Requires matching footage or authorized Minecraft capture | Requires matching footage or authorized Minecraft capture |
+
+The hut uses 15 shots of previously recorded scripted gameplay, portrait reframing, extended sky and grass and synthesized block sounds. The legacy recipe test is unrelated to building Shorts. Skip it.
+
+## Keep the latest export
+
+Run `python3 studio_export.py work/approved` with the finished project folder. Include Short.mp4, Tutorial.mp4, Chapters.txt (MM:SS), Publishing.txt with three platform headings, Steps.txt, Blocks.csv, Materials.csv and Blueprints/*.png. The script checks both files and replaces only its own exports/Latest.zip after the new archive passes. Keep raw files and new exports out of Git. Remove your own temporary render directory after delivery. Git history retains any large files already committed.
+
+[Verify both studio exports](https://github.com/ysr-hameed/minecraft-build-studio/actions/workflows/studio-pair.yml) tests the bundled pool house on main. It keeps the last uploaded pair from this workflow for up to seven days. Save the ZIP before running the next pair. There is no download detection. Both copies can coexist briefly. If cleanup fails, the old copy expires automatically. Separate legacy test artifacts expire independently. Never treat a test run as a new recording.
 
 Create a vertical build film and a separate landscape tutorial. The example shows a 9 × 5 modern pool house with a deck and sunken pool. The player movement, placements and camera paths are scripted.
 

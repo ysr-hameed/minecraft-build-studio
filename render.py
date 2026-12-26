@@ -56,7 +56,7 @@ def clip(start,end,hook=False,lesson=None):
  for i in range(start,end):
   im=Image.frombytes('RGB',(W,H),proc.stdout.read(W*H*3))
   d=ImageDraw.Draw(im,'RGBA')
-  if hook:
+  if hook and not short:
    text(im,W//2,210 if short else 570,title,63,round(W*.86),'white','mm',3)
    if not short:text(im,640,643,subtitle,26,1150,mint,'mm',2)
   if lesson is not None:

@@ -12,3 +12,9 @@ __pycache__/
 !/*/plan
 !/portrait/cuts
 /pool-edit/
+
+/exports/
+/work/
+*.zip
+*.mov
+*.webm

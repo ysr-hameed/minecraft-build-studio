@@ -1,0 +1,66 @@
+name: Verify both studio exports
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/studio-pair.yml']
+permissions: {}
+concurrency:
+  group: studio-pair-main
+  cancel-in-progress: false
+jobs:
+  verify:
+    if: github.event.repository.private == false && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    permissions:
+      contents: read
+    outputs:
+      artifact: ${{ steps.bundle.outputs.artifact-id }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: |
+          sha256sum -c SHA256SUMS
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends ffmpeg python3-pil python3-numpy fonts-dejavu-core
+      - name: Render both views of the pool house test project
+        run: |
+          /usr/bin/python3 example.py
+          (cd pool-edit && /usr/bin/python3 render.py portrait && /usr/bin/python3 render.py landscape)
+          cp -r Blueprints Steps.txt pool-edit/
+          cat example/Publishing.txt pool-edit/Materials.csv pool-edit/Chapters.txt > pool-edit/Publishing.txt
+          /usr/bin/python3 studio_export.py pool-edit
+      - id: bundle
+        uses: actions/upload-artifact@v4
+        with:
+          name: studio-pair-${{ github.run_id }}-${{ github.run_attempt }}
+          path: exports/Latest.zip
+          compression-level: 0
+          retention-days: 7
+          if-no-files-found: error
+  rotate:
+    needs: verify
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    permissions:
+      actions: write
+    steps:
+      - name: Keep the newest verified pair in this workflow only
+        env:
+          GH_TOKEN: ${{ github.token }}
+          KEEP: ${{ needs.verify.outputs.artifact }}
+        run: |
+          set -euo pipefail
+          api="repos/$GITHUB_REPOSITORY/actions"
+          expected="studio-pair-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+          gh api "$api/artifacts/$KEEP" | jq -e --arg n "$expected" '.name==$n and .expired==false and .size_in_bytes>0'
+          workflow=$(gh api "$api/runs/$GITHUB_RUN_ID" --jq .workflow_id)
+          gh api --paginate "$api/artifacts?per_page=100" --jq '.artifacts[] | select(.expired==false) | [.id,.name,.workflow_run.id] | @tsv' > "$RUNNER_TEMP/list"
+          while IFS=$'\t' read -r id name run; do
+            [[ "$id" =~ ^[0-9]+$ && "$run" =~ ^[0-9]+$ && "$name" =~ ^studio-pair-${run}-[0-9]+$ ]] || continue
+            (( id < KEEP )) || continue
+            [[ "$(gh api "$api/runs/$run" --jq .workflow_id)" == "$workflow" ]] || continue
+            gh api -X DELETE "$api/artifacts/$id"
+          done < "$RUNNER_TEMP/list"

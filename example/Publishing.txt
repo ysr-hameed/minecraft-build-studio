@@ -1,31 +1,41 @@
-EXAMPLE ONLY   /   Pool house
-Replace every claim, timestamp, number and keyword with details of the new edit. These are creative suggestions, not measured search trends.
-
 YOUTUBE SHORTS
-First frame   Show the complete house with the blue pool in the foreground.
-Hook   “How much house fits on a 9 × 5 foundation?”
-Title pick   Minecraft 9×5 Modern House With a Pool
-Alternates   From a White Rectangle to a Minecraft Pool House  •  Two Hidden Lights Make This Minecraft Pool Glow
-Description   The shell is just 9 blocks wide. Watch the flat roof, deck and sunken pool come together. The full tutorial shows every row.
-Cover   Choose the first clear three-quarter view. Keep the pool inside the frame.
-Pinned comment   Want the exact roof light positions? The full guide is here [insert tutorial link].
-Search ideas   Minecraft modern house, pool house build, 9x5 Minecraft house
-Hashtags   #Minecraft #MinecraftBuilds #ModernHouse
+
+Lead title and hook   Can a 9×5 Minecraft House Fit a Pool Outside?
+The question makes the small foundation meaningful. Open on the finished pool, then cut to the empty clearing.
+Alternatives   Minecraft Pool House in 20 Seconds  /  Watch This Minecraft Deck Become a Poolside Patio
+Description
+A 9×5 house, a spruce deck and a sunken pool in an 11×10 footprint.
+The full Minecraft Java tutorial covers the roof, pool lining and hidden lights. Scripted gameplay.
+Search phrases   Minecraft modern pool house, small house with pool, Minecraft Java build
+Cover   00:00.5 • HOUSE + POOL • Keep the roof and pool visible. Cover text only.
+Pinned comment   Which detail would you build first? The block counts and pool layout are in the full guide [tutorial URL].
+#Minecraft #MinecraftBuilds #PoolHouse
 
 INSTAGRAM REELS
-Opening line   A tiny floor plan with room for a pool outside.
-Caption   A 9 × 5 shell, a two-row spruce deck and a 4 × 3 pool. Save the overhead shot for the roof layout. What would you put inside?
-Alternate first lines   “The pool lights are hiding under the water.”  •  “Start with 24 blocks around the edge.”
-Cover   POOL HOUSE, centred above the roofline with the entrance and pool clearly visible.
-Alt text   A Minecraft player builds a white and oak house with glass walls, a timber deck and a small blue swimming pool in a forest clearing.
-Hashtags   #MinecraftArchitecture #MinecraftHouse #MinecraftInspiration
+
+Lead caption   Count the corners once. That 9×5 outline takes just 24 blocks. Save this for your next build.
+The count gives viewers a useful detail to look for on replay.
+Alternative captions
+• Would you trade two rows of garden for a spruce deck? Here’s my tiny pool house.
+• Two lights hide under the water. Can you spot them before the pool fills?
+Cover   Centre the roof and pool in a square-safe crop. Headline for the cover only • SMALL HOUSE, BIG SWIM
+Alt text   A builder in a forest clearing places a white frame, oak floor and glass walls, adds a flat roof, then fills a small pool beside the deck.
+Pinned question   What would you put under the roof overhang?
+#MinecraftArchitecture #MinecraftHouse #MinecraftInspiration
+Minecraft Java Edition • Scripted gameplay
 
 YOUTUBE TUTORIAL
-Title pick   Minecraft Modern Pool House Tutorial | 9×5 Foundation, Step by Step
-Alternates   How to Build a Modern Minecraft House and 4×3 Pool  •  Minecraft Java Pool House With a Complete Block List
-Opening   Show the finished pool. Cut to the blueprint. “The house starts with 24 white concrete blocks. The full build, including the pool and overhang, needs an 11 × 10 space.”
-Thumbnail A   Front-left view with blue water in the foreground. Text “9 × 5 HOUSE”.
-Thumbnail B   Cutaway of the pool lining beside the finished facade. Text “HIDDEN LIGHTS”.
-Description   Build a modern Minecraft Java pool house, from the first corner to the two sea lanterns below the water. This walkthrough includes a counted materials list, floor plan, roof plan and front elevation. The 9 × 5 measurement describes the house foundation. Reserve 11 × 10 for the entire design. Gameplay uses scripted building and camera movement.
-Before upload   Insert the final materials list, audio credits and the final chapter times. Group short sections into public chapters. Check that the visible actions line up after edits.
-Pinned comment   If the doorway looks off, count the left corner post as column 1. Leave the bottom two blocks of column 6 open.
+
+Recommended   How to Build a Modern Minecraft Pool House | 9×5 Foundation, Step by Step
+Alternatives   Minecraft Java Pool House Tutorial With Exact Block Counts  /  Build a Small Minecraft House With a 4×3 Pool
+Search   Minecraft pool house tutorial, modern Minecraft house, 9x5 house, pool lighting
+Opening   Show the finished pool and explain the 11×10 site before counting the 9×5 shell.
+Alternate hooks   Where do the two underwater lights go?  /  What can you build on 24 foundation blocks?
+The footprint hook helps viewers choose a site before placing anything.
+Thumbnail A   Three-quarter pool view • 9×5 HOUSE
+Thumbnail B   Pool lining close-up • HIDDEN LIGHTS
+Pinned comment   Count the left post as column one. Leave the first two blocks of column six open for the entrance.
+End screen   Link a related small-house tutorial when available.
+Description
+Build a 9×5 modern house with a 4×3 pool in Minecraft Java 1.21.1. Reserve 11×10 for the complete footprint. Follow the counted foundation, glass walls, roof lights, deck and pool. Check openings before closing the facade.
+Recorded with scripted building and camera movement. Generated placement sounds. Materials include the preinstalled lining. Optional surroundings are listed separately.

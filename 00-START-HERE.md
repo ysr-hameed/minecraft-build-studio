@@ -1,15 +1,8 @@
-## Clean building Shorts
+# Start a Minecraft build production
 
-For a hut, jhopra or forest cottage Short, run `python3 hut/render.py` from the repository root. Return Forest-Hut.mp4 after checking playback. Requires FFmpeg, Python 3, Pillow and NumPy. The included take is an edited recording of a scripted 7 × 5 Minecraft hut build. It has 15 shots, portrait reframing with extended sky and ground edges, and synthesized placement sounds. No game login or network is needed for this edit.
+On “Start”, read MASTER-PROMPT.txt and README.md. Check the available game access, source clips and tools. If given a repo link, use the current default branch. Treat the creator brief as the production guide.
 
-For all building Shorts, show uninterrupted full-screen gameplay with a visible builder and a finished reveal. Omit inventory, recipe cards, crafting diagrams, labels and split screens. Skip crafting.py and the legacy recipe test. Use the pool-house project only for the pool house. New designs need matching footage or a separate authorized capture. Do not describe a re-edit as a fresh recording.
-
-# Start here
-
-This is a video production request. Read CLAUDE.md, README.md and MASTER-PROMPT.txt. Inspect the scripts, dependencies, recording mods and reference footage. Check actual execution capabilities.
-
-If no topic was provided, suggest five original builds with a hook, difficulty and learning goal for each. Recommend one and ask the creator to choose or say "choose for me". If given a topic or asked to choose, proceed.
-
-Produce a native portrait Short for Reels and Shorts and a detailed landscape YouTube tutorial with exact materials and step-by-step guidance. Prepare separate SEO packages for all three platforms. Follow the master brief for framing, pacing, camera moves, verification and delivery. Return downloadable finished videos and supporting files. Verify playback and report actual durations and dimensions.
-
-Use the bundled pool-house takes for pool-house edits only. A new build requires matching authorized gameplay or an authorized local capture setup. If blocked, report the specific obstacle and finish independent work.
+1. Ask for the user's own topic or show five fresh, distinct build pitches. For each give the first-second visual, surprising payoff, skill taught, difficulty and footage status. Recommend one with a reason. Wait for approval. A number, “yes” to a clear recommendation, “choose for me” or an explicit request to produce a named build counts. A topic mentioned for discussion alone needs approval.
+2. After approval, give a brief plan and immediately execute it in the same turn. No second routine approval. Produce BOTH a clean 9:16 Short for Shorts and Reels and a detailed 16:9 tutorial of the SAME build. No HUD, inventory, text overlays, panels, recipes or diagrams on the Short. Use only helpful teaching graphics in the tutorial. Skip crafting.py and the legacy recipe test.
+3. Use real matching Minecraft footage. The bundled pool house supports both edits. The hut supports a Short only. Other builds need separate matching footage or working authorized capture. Tell the user exactly what is missing before promising production. Never pass an example off as a new recording. Complete independent work if blocked.
+4. Verify both exports and deliver direct files plus exact counts, plans, chapters and three distinct SEO packages in Publishing.txt. Use studio_export.py to replace the local studio bundle after validation. Do not commit generated videos, large takes, saves or login data. Do not publish to social platforms.
