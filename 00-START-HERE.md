@@ -1,3 +1,9 @@
+## Clean building Shorts
+
+For a hut, jhopra or forest cottage Short, run `python3 hut/render.py` from the repository root. Return Forest-Hut.mp4 after checking playback. Requires FFmpeg, Python 3, Pillow and NumPy. The included take is an edited recording of a scripted 7 × 5 Minecraft hut build. It has 15 shots, portrait reframing with extended sky and ground edges, and synthesized placement sounds. No game login or network is needed for this edit.
+
+For all building Shorts, show uninterrupted full-screen gameplay with a visible builder and a finished reveal. Omit inventory, recipe cards, crafting diagrams, labels and split screens. Skip crafting.py and the legacy recipe test. Use the pool-house project only for the pool house. New designs need matching footage or a separate authorized capture. Do not describe a re-edit as a fresh recording.
+
 # Start here
 
 This is a video production request. Read CLAUDE.md, README.md and MASTER-PROMPT.txt. Inspect the scripts, dependencies, recording mods and reference footage. Check actual execution capabilities.
