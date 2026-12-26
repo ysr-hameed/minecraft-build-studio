@@ -1,0 +1,13 @@
+__pycache__/
+*.mkv
+*.wav
+*.log
+*.mp4
+!example/Framing-Reference.mp4
+.env*
+/portrait/*
+/landscape/*
+!/*/site
+!/*/timeline
+!/*/plan
+!/portrait/cuts
