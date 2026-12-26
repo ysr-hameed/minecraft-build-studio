@@ -1,5 +1,5 @@
 ed777544e017cea79de46ebb02e5fe8705a8a430122d10c10ad5c7b2f583a4ee  ./.github/workflows/crafting-test.yml
-fdc33891247b9349d9a8d0755f9d84e416836750f56de0a4f5114e8c8a25cde1  ./.github/workflows/minecraft-check.yml
+cde02e3b0dc37c22d64caa58485d3fd65687b117a5a11b5d29a9d6b19f2f331c  ./.github/workflows/minecraft-check.yml
 d52bcee6bb606eb8902af3efe108eede3a3f73ad43c420e74b1c509e5a1aa298  ./.github/workflows/studio-pair.yml
 95273fe644ae546d7baeafe50ae5588d69ca0a8a8e3a10cb859a2f8677698303  ./.gitignore
 8835fb49bb580367b590a34e3436ea3f59a8980e48a4470ae566719377e3613a  ./00-START-HERE.md

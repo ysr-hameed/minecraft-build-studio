@@ -42,16 +42,17 @@ jobs:
           with concurrent.futures.ThreadPoolExecutor(6) as pool: list(pool.map(save,enumerate(libs)))
           print('Verified libraries',len(libs))
           PY
-      - name: Run real client entry point up to required account arguments
+      - name: Check whether Java demo mode permits startup without sign-in
         working-directory: ${{ runner.temp }}
         run: |
           cd mc-test
-          if timeout 40 "$JAVA_HOME_21_X64/bin/java" -cp '*' net.minecraft.client.main.Main --version 1.21.1 >client.log 2>&1; then
+          if timeout 40 "$JAVA_HOME_21_X64/bin/java" -cp '*' net.minecraft.client.main.Main --demo --version 1.21.1 >client.log 2>&1; then
             echo "Unexpected unauthenticated exit"; exit 1
           fi
           head -10 client.log
           grep -F 'MissingRequiredOptionsException' client.log | grep -F accessToken
-          echo 'Client entry point reached. Missing account argument as expected. Gameplay untested.' >> "$GITHUB_STEP_SUMMARY"
+          echo '::warning::Demo startup blocked. Client requires an account argument. No world or recording.'
+          echo 'Demo startup blocked at account argument check. A passing diagnostic does not mean gameplay started.' >> "$GITHUB_STEP_SUMMARY"
       - name: Check Fabric endpoints
         if: always()
         run: |
