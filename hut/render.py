@@ -32,7 +32,7 @@ with tempfile.TemporaryDirectory() as temp:
         wav.writeframes((np.tanh(mix*1.55)*31000).astype('<i2').tobytes())
     dec=sp.Popen(['ffmpeg','-v','error','-i',str(src),'-f','rawvideo','-pix_fmt','rgb24','-'],stdout=sp.PIPE)
     enc=sp.Popen(['ffmpeg','-y','-v','error','-f','rawvideo','-s','720x1280','-r','24','-pix_fmt','rgb24','-i','-','-i',str(audio),'-vf','eq=gamma=1.07:saturation=1.12:contrast=1.04,unsharp=5:5:0.45:3:3:0,format=yuv420p','-threads','4','-c:v','libx264','-crf','17','-preset','veryfast','-c:a','aac','-b:a','128k','-movflags','+faststart','Forest-Hut.mp4'],stdin=sp.PIPE)
-    from PIL import Image
+    from PIL import Image,ImageFilter
     for i,w in enumerate(widths):
         frame=np.frombuffer(dec.stdout.read(640*720*3),np.uint8).reshape(720,640,3)
         h=round(w*16/9)
@@ -40,10 +40,13 @@ with tempfile.TemporaryDirectory() as temp:
         if h>720:
             top=round((h-720)*.54)
             extra=h-720-top
-            sky=np.pad(frame[:18],((top,0),(0,0),(0,0)),mode='reflect')[:top]
-            sky=(sky*np.linspace(.88,1,top)[:,None,None]).astype(np.uint8)
-            grass=np.pad(frame[-20:],((0,extra),(0,0),(0,0)),mode='reflect')[20:]
-            grass=(grass*np.linspace(1,.66,extra)[:,None,None]).astype(np.uint8)
+            def extend(band,n,shade):
+                pic=Image.fromarray(band).resize((w,n),Image.Resampling.BILINEAR)
+                mask=Image.fromarray(np.broadcast_to(np.minimum(np.arange(n)*8,255).astype('uint8')[:,None],(n,w)))
+                soft=Image.composite(pic.filter(ImageFilter.GaussianBlur(17)),pic,mask)
+                return (np.asarray(soft)*np.linspace(1,shade,n)[:,None,None]).astype(np.uint8)
+            sky=extend(frame[:7],top,.87)[::-1]
+            grass=extend(frame[-18:][::-1],extra,.60)
             frame=np.concatenate([sky,frame,grass])
         else:frame=frame[(720-h)//2:(720-h)//2+h]
         enc.stdin.write(Image.fromarray(frame).resize((720,1280),Image.Resampling.LANCZOS).tobytes())
