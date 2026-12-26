@@ -2,17 +2,31 @@
 
 For every new build, use fresh gameplay captured in an authorized Minecraft Java session of the approved build. Check access before production. A downloaded client, a launcher error, an older recording or a successful editing test cannot establish that capture works. If the game cannot enter a playable world and record, STOP. State the exact blocker briefly. Do not render, offer a substitute, generate plans or SEO as a replacement, or run the example workflows. Never request passwords or tokens. Never simulate gameplay, reuse old takes, recover deleted examples from history or present test footage as the approved project.
 
-## Camera review for both videos
+## What the agent must do
+
+The agent directs the build, operates the tools and reviews the result. The kit requires a project-specific design and shot list for each new topic.
+
+1. Confirm the authorized client can enter a disposable world and capture real frames. If blocked, stop under the rule above.
+2. Confirm scope and topic. When asked to pick the best test yourself, choose one and proceed. Otherwise follow the approval instructions. Choose a visual payoff and pacing based on the build.
+3. Write the actual block sequence, player route and terrain in build.py and terrain.py. Adapt lessons.py, diagrams.py, camera targets in prepare.py, and every shot range and camera move in vertical.py and build.py. Check reach, openings, sightlines and block states. Replace all example-specific data. Never assume the mod invents a design or chooses good angles.
+4. Run prepare.py to calculate the ledger, counts and timelines. Inspect the results. Use stage.py and follow README.md to launch and arm the recorder in each requested format. The Fabric mod executes the scripted placements, player motion, camera and frame capture. The agent must monitor the capture and check the logs.
+5. Run render.py for the requested format. FFmpeg and Python encode the edits and audio. The agent watches every shot, corrects blocked views and pacing, recaptures as needed, verifies playback and returns working links. Write publishing copy only for requested platforms.
+
+## Short-only test overrides all paired delivery instructions
+
+If the user asks for just a Short or a vertical test, prepare the project and stage only portrait. Run python3 render.py portrait after capture. Verify the entire Short.mp4, confirm 9:16 and audio, and return the file with measured duration and resolution. Skip landscape capture, tutorial, studio_export.py, and SEO unless explicitly requested. Preserve the previous paired ZIP. No fixed runtime. All real gameplay and visibility checks still apply.
+
+## Camera review for every requested video
 
 Plan a camera change before the builder rounds each corner. Use a rear three-quarter view for back work, separate left and right views for those walls, an overhead diagonal for the outline and roof, and a close angle for recesses. Choose the side that keeps the builder and active block visible together, including from inside when walls would hide them. Use smooth short tracks and purposeful cuts. Avoid a stationary wide shot for the whole sequence. Keep the completed roof, base and entrance inside the frame on the opening and closing reveal.
 
-Review both recordings through each placement and corner transition at normal speed and frame by frame wherever the player or target approaches an edge or obstruction. Check for hidden work, missed walls, sudden jumps, clipping, frozen shots and wrong block order. Reposition and recapture failed sections in Minecraft. Withhold the affected output if recapture is impossible. Never fake a missing viewpoint with a zoom or mirrored edges.
+Review each requested recording through each placement and corner transition at normal speed and frame by frame wherever the player or target approaches an edge or obstruction. Check for hidden work, missed walls, sudden jumps, clipping, frozen shots and wrong block order. Reposition and recapture failed sections in Minecraft. Withhold the affected output if recapture is impossible. Never fake a missing viewpoint with a zoom or mirrored edges.
 
 # Start a Minecraft build production
 
 On “Start”, read MASTER-PROMPT.txt and README.md. Check authorized game access and recording capability before proposing production. If given a repo link, use the current default branch. Treat the creator brief as the production guide.
 
 1. Ask for the user's own topic or show five fresh, distinct build pitches. For each give the first-second visual, surprising payoff, skill taught, difficulty and footage status. Recommend one with a reason. Wait for approval. A number, “yes” to a clear recommendation, “choose for me” or an explicit request to produce a named build counts. A topic mentioned for discussion alone needs approval.
-2. After approval, give a brief plan and immediately execute it in the same turn if authorized game access is confirmed. No second routine approval. Produce BOTH a clean 9:16 Short for Shorts and Reels and a detailed 16:9 tutorial of the SAME build. No HUD, inventory, text overlays, panels, recipes or diagrams on the Short. Use only helpful teaching graphics in the tutorial. Skip crafting.py and the legacy recipe test.
+2. After approval, give a brief plan and immediately execute it in the same turn if authorized game access is confirmed. No second routine approval. By default produce BOTH a clean 9:16 Short for Shorts and Reels and a detailed 16:9 tutorial of the SAME build. No HUD, inventory, text overlays, panels, recipes or diagrams on the Short. Use only helpful teaching graphics in the tutorial. Skip crafting.py and the legacy recipe test.
 3. Apply the real capture and camera checks above before delivery.
-4. Verify both exports and deliver direct files plus exact counts, plans, chapters and three distinct SEO packages in Publishing.txt. Use studio_export.py to replace the local studio bundle after validation. Do not commit generated videos, large takes, saves or login data. Do not publish to social platforms.
+4. For a paired delivery, verify both exports and deliver direct files plus exact counts, plans, chapters and three distinct SEO packages in Publishing.txt. Use studio_export.py to replace the local studio bundle after validation. Do not commit generated videos, large takes, saves or login data. Do not publish to social platforms.
