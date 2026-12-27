@@ -79,7 +79,7 @@ def resolve(idea,model=None):
     if idea.startswith('{'):
         data=json.loads(idea)
         if 'steps' in data:
-            extra=set(data)-{'steps','title','architecture','excavation','social'}
+            extra=set(data)-{'steps','title','architecture','excavation','social','topics'}
             if extra:
                 raise Unsupported('Unknown plan fields: '+', '.join(sorted(extra)))
             return dict(title=data['title'],social=social(data['title']),chapters=[
@@ -183,7 +183,17 @@ def compile_plan(idea):
         for src in ('prepare.cjs','Build.schema.json'):shutil.copy(ROOT/src,temp)
         (Path(temp)/'Design.json').write_text(json.dumps(result,ensure_ascii=False))
         subprocess.run(['node','prepare.cjs','Design.json'],cwd=temp,check=True)
-        doc=stage(json.loads((Path(temp)/'minescript/take.json').read_text()),excavation)
+        doc=json.loads((Path(temp)/'minescript/take.json').read_text())
+        # Keep viewer-facing headings separate from the compiler's phase order.
+        if idea.startswith('{') and 'steps' in source and 'topics' in source:
+            topics=source['topics']
+            if (not isinstance(topics,list) or len(topics)!=len(doc['shots'])
+                    or any(not isinstance(t,str) or not 1<=len(t.strip())<=32
+                           or not t.isprintable() or any(char in t for char in '{}\\') for t in topics)):
+                raise ValueError('Give each step a short, plain topic (1–32 characters)')
+            for shot,topic in zip(doc['shots'],topics):
+                shot['label']=topic.strip()
+        doc=stage(doc,excavation)
         if design_review is not None:
             from architecture import verify
             verify(doc,design_review)

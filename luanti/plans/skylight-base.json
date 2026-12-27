@@ -241,6 +241,12 @@
       }
     ]
   },
+  "topics": [
+    "Floor border", "Pond border", "Floor", "Tree base", "Corner posts",
+    "Back wall", "Left wall", "Right wall", "Front wall", "Bed", "Bedside lamp",
+    "Bookshelves", "Desk and chair", "Hearth", "Tree trunk", "Leaves",
+    "Stairs", "Roof frame", "Roof", "Skylight", "Copper trim", "Hedges", "Pond"
+  ],
   "steps": [
     [
       "foundation",
@@ -252,7 +258,7 @@
     ],
     [
       "foundation",
-      "Outline a 3 × 3 pond on the left. Leave the middle empty.",
+      "Outline the pond on the left with a 5 × 5 border. Leave a 3 × 3 opening.",
       [
         ["stone_bricks", -5, 0, 0, 5, 1, 5],
         ["air", -4, 0, 1, 3, 1, 3]
@@ -269,7 +275,7 @@
     ],
     [
       "foundation",
-      "Put moss under the tree.",
+      "Place one mossy block where the tree will grow.",
       [
         ["moss_block", 0, 0, -1, 1, 1, 1]
       ]
@@ -357,7 +363,7 @@
     ],
     [
       "shell",
-      "Build a brick hearth on the front wall. Put a light in the middle.",
+      "Build a brick hearth. Add a lamp in the bottom row and copper on top.",
       [
         ["bricks", 1, 1, 4, 3, 3, 1],
         ["sea_lantern", 2, 1, 4, 1, 1, 1],
@@ -385,7 +391,7 @@
     ],
     [
       "access",
-      "Start beside the right wall. Go up one block at each step.",
+      "Start by the right wall. Build five steps, each one block higher.",
       [
         ["oak_planks", 5, 1, -2, 1, 1, 1],
         ["oak_planks", 5, 1, -1, 1, 2, 1],
@@ -395,7 +401,7 @@
       ]
     ],
     [
-      "upper",
+      "roof",
       "Join the walls with a stone frame at ground level.",
       [
         ["stone_bricks", -6, 5, -5, 13, 1, 1],
@@ -405,7 +411,7 @@
       ]
     ],
     [
-      "upper",
+      "roof",
       "Cover the room. Leave a 5 × 5 hole above the tree and a gap above the stairs.",
       [
         ["moss_block", -5, 5, -4, 10, 1, 9],

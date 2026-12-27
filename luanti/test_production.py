@@ -89,6 +89,18 @@ class ProductionTests(unittest.TestCase):
             self.assertEqual(start,round(digs[11*i]['at']*25))
             self.assertEqual(length,sum(s['frames'] for s in digs[11*i:11*i+11]))
 
+    def test_step_headings_are_independent_of_build_order(self):
+        shots=self.base['direction']['shots']
+        headings={s['chapter']:s.get('topic') for s in shots}
+        self.assertEqual(headings[11],'Bed')
+        self.assertEqual(headings[14],'Desk and chair')
+        self.assertEqual(headings[19],'Roof frame')
+        self.assertEqual(headings[24],'Pond')
+        bad={'title':'Bad headings','topics':['Wrong\nheading'],
+             'steps':[['foundation','Start here.',[['stone',0,0,0,2,1,2]]]]}
+        with self.assertRaisesRegex(ValueError,'topic'):
+            compile_plan(json.dumps(bad))
+
     def test_bad_geometry(self):
         from excavation import bounds
         for bad in (0,-1,13,True,2.3):
