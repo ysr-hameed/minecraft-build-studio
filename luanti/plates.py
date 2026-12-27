@@ -7,7 +7,7 @@ from supplies import NODES, name
 def insert(ordered,duration):
     groups={}
     for s in ordered:
-        if 'first' not in s:continue
+        if 'first' not in s or s['label']=='Dig':continue
         key=s.get('chapter') or max(i for i,_,_ in lessons if i<=s['index'])
         groups.setdefault(key,[]).append(s)
     if len(groups)<3:return duration

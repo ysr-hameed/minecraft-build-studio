@@ -79,6 +79,9 @@ def resolve(idea,model=None):
     if idea.startswith('{'):
         data=json.loads(idea)
         if 'steps' in data:
+            extra=set(data)-{'steps','title','architecture','excavation','social'}
+            if extra:
+                raise Unsupported('Unknown plan fields: '+', '.join(sorted(extra)))
             return dict(title=data['title'],social=social(data['title']),chapters=[
                 dict(phase=p,guide=g,ops=ops,view='observer',side=0) for p,g,ops in data['steps']])
         if 'chapters' in data:return data
@@ -119,6 +122,8 @@ def resolve(idea,model=None):
 
 def compile_plan(idea):
     idea=idea.strip()
+    if idea.lower() in ('underground skylight base','skylight base'):
+        idea='plan:skylight-base'
     if idea.startswith('plan:'):
         key=idea[5:].strip()
         if not re.fullmatch(r'[a-z0-9][a-z0-9_-]{0,63}',key):
@@ -130,9 +135,25 @@ def compile_plan(idea):
     if not idea or len(idea)>50000:raise ValueError('Empty or oversized request')
     ai=idea.lower().startswith('ai:')
     if ai:idea=idea[3:].strip()
-    result=None
-    try:result=resolve(idea)
-    except Unsupported:ai=True
+    if not idea.startswith('{'):
+        words=set(re.findall('[a-z]+',idea.lower()))
+        # Only named catalogue options may select an existing template. A
+        # compound brief must become a measured plan before it can be filmed.
+        options=set(KIT)|set(WOOD)|set(ROOF)|set(KIT.values())|set("""
+            a an the with and of on in at for to build make me roof dome lights
+            tiny mini small little medium large huge big giant tall mega garden
+            path pool swimming pond no without trees hedges forest dark gray
+            cyan yellow orange modern luxury full light white spruce blackstone
+            check moonrise inn japanese mountain house ryokan retreat solstice
+            home hut cabin bungalow ghar villa mansion lighthouse beacon castle
+            fortress fort keep tower watchtower kila pyramid ziggurat bridge
+            pagoda temple
+        """.split())
+        unknown=words-options
+        if not ai and (unknown or re.search(r'\d',idea)):
+            raise Unsupported('Custom plan required for '+idea+'. Write measured steps in luanti/plans.')
+        if words & {'underground','excavate','dig','basement','subterranean'}:
+            raise Unsupported('Use a measured plan with excavation for underground work.')
     if ai:
         if len(idea)>650:raise ValueError('Keep idea under 650 characters')
         with tempfile.TemporaryDirectory() as temp:
@@ -140,21 +161,29 @@ def compile_plan(idea):
                 subprocess.run(['bash',str(ROOT/'model.sh')],cwd=temp,
                     env=dict(os.environ,IDEA=idea),check=True,timeout=240)
                 result=resolve(idea,json.loads((Path(temp)/'proposal.json').read_text()))
-            except (subprocess.SubprocessError,OSError,ValueError,KeyError):
-                print('::warning::CPU planner unavailable. Trying the built-in catalogue.')
-                result=resolve(idea)
+            except (subprocess.SubprocessError,OSError,ValueError,KeyError) as exc:
+                raise Unsupported('Requested CPU planner failed. No alternate design was selected.') from exc
+    else:
+        result=resolve(idea)
     if result is None:
         from solstice import plan
         return plan()
+    excavation=None
     design_review=None
     if idea.startswith('{'):
-        design_review=json.loads(idea).get('architecture')
+        source=json.loads(idea)
+        design_review=source.get('architecture')
+        excavation=source.get('excavation')
+        if 'excavation' in source:
+            from excavation import bounds
+            bounds(excavation)
+            result.pop('excavation',None)
     from route import stage
     with tempfile.TemporaryDirectory() as temp:
         for src in ('prepare.cjs','Build.schema.json'):shutil.copy(ROOT/src,temp)
         (Path(temp)/'Design.json').write_text(json.dumps(result,ensure_ascii=False))
         subprocess.run(['node','prepare.cjs','Design.json'],cwd=temp,check=True)
-        doc=stage(json.loads((Path(temp)/'minescript/take.json').read_text()))
+        doc=stage(json.loads((Path(temp)/'minescript/take.json').read_text()),excavation)
         if design_review is not None:
             from architecture import verify
             verify(doc,design_review)
@@ -166,4 +195,4 @@ if __name__=='__main__':
     doc=compile_plan(idea)
     if len(doc['clicks'])>2800:raise ValueError('Split this project into smaller builds.')
     Path('Blueprint.json').write_text(json.dumps(doc))
-    print(doc['title'],len(doc['clicks']),'placements')
+    print(doc['title'],len(doc['clicks']),'actions')

@@ -34,7 +34,7 @@ def run():
         doc['guide_tiles'] = capture_tiles()
     (out/'minescript').mkdir()
     (out/'minescript/take.json').write_text(json.dumps(doc))
-    print(doc['title'],len(doc['clicks']),'placements,',len(doc['direction']['shots']),'views',flush=True)
+    print(doc['title'],len(doc['clicks']),'actions,',len(doc['direction']['shots']),'views',flush=True)
     if a.prepare_only:return
     cache=HERE/'.runtime'
     root=stage(cache)

@@ -16,9 +16,11 @@ def guide(doc,edit,dest):
     nodes=dict(re.findall(r'(\w+)="([\w:]+)"',lua))
     title=clean(doc['title'])
     actions=doc['clicks']
-    counts=Counter(c['item'] for c in actions)
+    depth=doc.get('excavation',{}).get('depth',0)
+    built=[c for c in actions if c['item']!='dig']
+    counts=Counter(c['item'] for c in built)
     codes=dict(zip(counts,'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789abcdefghi'))
-    positions={tuple(c['place']):c['item'] for c in actions}
+    positions={tuple(c['place']):c['item'] for c in built}
     for p in doc.get('water',[]):positions[tuple(p)]='water_bucket'
     xs,ys,zs=zip(*positions)
     cols,rows=max(xs)-min(xs)+1,max(zs)-min(zs)+1
@@ -35,7 +37,8 @@ def guide(doc,edit,dest):
             for i in range(shot['first'],shot['last']+1):
                 c=actions[i-1]
                 x,y,z=c['place']
-                out.writerow([i,c['chapter'],y,x-min(xs)+1,max(zs)-z+1,x,y,-z,nodes[c['item']],shot['at'],'platform' if shot.get('scaffold') else 'supported'])
+                if c['item']=='dig':continue
+                out.writerow([i,c['chapter'],y,x-min(xs)+1,max(zs)-z+1,x,y-depth,-z,nodes[c['item']],shot['at'],'platform' if shot.get('scaffold') else 'supported'])
     def font(size):
         return ImageFont.truetype('/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf',size)
     mint,ivory='#88efd0','#fff8e8'

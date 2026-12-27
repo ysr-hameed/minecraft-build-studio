@@ -3,15 +3,17 @@ import math
 from placement import station, walk, validate
 
 
-def stage(doc):
-    solid=set()
+def stage(doc, excavation=None):
+    from excavation import prepare, earth
+    shots=prepare(doc,excavation) if excavation is not None else []
+    solid=earth(doc)
     actions=doc['clicks']
     water=set(map(tuple,doc.get('water',[])))
     water.update(tuple(c['place']) for c in actions if c['item']=='water_bucket')
     counts={}
-    shots=[]
     large=len(actions)>=650
     for chap in doc['shots']:
+        if chap['phase']=='dig':continue
         start=chap['from']
         last=None
         props=[]
@@ -93,13 +95,19 @@ def frame(doc,portrait):
     cfg=doc['direction']
     shots=cfg['shots']
     clicks=doc['clicks']
-    masonry=set()
+    from excavation import earth
+    masonry=earth(doc)
+    glass=set()
     for j,s in enumerate(shots):
         cs=clicks[s['first']-1:s['last']]
         points=[p for c in cs for p in (c['place'],c['stride'],[c['stride'][0],c['stride'][1]+1.9,c['stride'][2]])]
         x,z=[sum(c['stride'][a]-c['place'][a] for c in cs) for a in (0,2)]
         az=math.degrees(math.atan2(x,z))
         pitch=[34,23,40,29][j%4]
+        if s['label']=='Dig':
+            # Look along each row from above the open cut, clear of the banks.
+            s.update(camera(points,90 if portrait else 0,86,portrait))
+            continue
         if s['label'] in ('Roof','Foundation','Upper'):pitch=52 if j%2 else 63
         if 'at the back' in s['guide']:pitch=68
         az+=[-24,25,-16,18][j%4]*(2 if portrait else 1)
@@ -122,23 +130,28 @@ def frame(doc,portrait):
             walls=masonry.union(map(tuple,s.get('scaffold',[])))
             def misses(cam):
                 eye=cam['eye']
+                if tuple(map(round,eye)) in walls or tuple(map(round,eye)) in glass:
+                    return 10000
                 return sum(3*blocked(eye,c['place'],walls)+
                     blocked(eye,[c['stride'][0],c['stride'][1]+1.6,c['stride'][2]],walls) for c in sample)
             score=misses(best)
-            for turn,tilt in [(0,68),(60,47),(-60,47),(140,56),(-120,38),(0,82)]:
+            for turn,tilt in [(0,68),(60,47),(-60,47),(140,56),(-120,38),(0,82),(0,89.8)]:
                 if not score:break
                 alt=camera(points,az+turn,tilt,portrait)
                 loss=misses(alt)
                 if loss<score:best,score=alt,loss
-            if score and s['label']=='Interior':
+            if score and (s['label']=='Interior' or 'excavation' in doc):
                 # A close view from inside the room avoids looking down through the roof.
                 middle=cs[len(cs)//2]
                 ex,ey,ez=middle['eye']
                 tx,ty,tz=middle['place']
-                for side in (1,-1):
+                for side in (1,-1,1.5,-1.5):
                     cam=dict(eye=[ex+side*(ez-tz),ey+.3,ez-side*(ex-tx)],target=middle['place'])
                     loss=misses(cam)
                     if loss<score:best,score=cam,loss
+            if score>=10000:
+                raise ValueError(f"Camera inside a block at action {s['first']}")
+        glass.update(tuple(c['place']) for c in cs if 'glass' in c['item'])
         masonry.update(tuple(c['place']) for c in cs if 'glass' not in c['item'])
         s.update(best)
     points=[c['place'] for c in clicks]
@@ -146,6 +159,16 @@ def frame(doc,portrait):
     for label,ang,el,sun,hold in [('Courtyard',-35,17,.43,3),('Lanterns',22,12,.785,4),('Preview',-24,24,.36,2.6)]:
         shots.append(dict(label=label,hero=[-1,-.49,front+1],sun=sun,hold=hold,weight=hold,
                           **camera(points,ang,el,portrait,True)))
+    if 'excavation' in doc:
+        spec=doc['excavation']
+        for s,angle,el in zip(shots[-3:],(-35,55,20),(64,72,66)):
+            s.update(camera(points,angle,el,portrait,True))
+            s['hero']=[spec['x']+spec['width']//2,spec['depth']-.49,front+1]
+    room=doc.get('architecture',{}).get('room_view')
+    if room:
+        from placement import feet
+        shots.insert(-2,dict(label='Inside',hero=feet(room['stand']),sun=.44,hold=4,weight=4,
+                            eye=room['eye'],target=room['target'],slide=room['slide']))
     if cfg.get('alpine'):
         # Keep both gables and the foreground pond inside the native frame.
         for s,angle,el in zip(shots[-3:],(-31,13,23),(17,8,13)):
@@ -189,7 +212,7 @@ def edit(shots,portrait):
     for s in ordered:
         span=s['src_end']-s['src_start']
         if 'hero' in s:
-            s['weight']={'Courtyard':2,'Builder':1.5,'Lanterns':3.5,'Preview':1.5}[s['label']] if portrait else s['hold']
+            s['weight']={'Courtyard':2,'Builder':1.5,'Inside':2,'Lanterns':3.5,'Preview':1.5}[s['label']] if portrait else s['hold']
         else:
             target=min(1.5,span*.76) if portrait else min(7.5,span*.96)
             s['weight']=max(1,round(2*target)/2)

@@ -17,7 +17,7 @@ def name(node):
     if mod=='wool':return n.replace('_',' ').capitalize()+' wool'
     return NAMES.get(n,n.replace('_',' ').capitalize())
 def tally(clicks):
-    return Counter(NODES[c['item']] for c in clicks)
+    return Counter(NODES[c['item']] for c in clicks if c['item']!='dig')
 def pages(doc):
     rows=tally(doc['clicks']).most_common()
     if not rows:return []
@@ -58,6 +58,8 @@ def cards(doc,edit,dest):
         w.writerow(['Step','Time (s)','Material','Luanti node','Count','Unit'])
         for i,(_,a,b) in enumerate(groups,1):
             materials=tally(doc['clicks'][a['first']-1:b['last']])
+            if a['label']=='Dig':
+                w.writerow([i,a['at'],'Ground removed','',b['last']-a['first']+1,'dug'])
             totals.update(materials)
             for node,n in materials.items():
                 w.writerow([i,a['at'],name(node),node,n,'pours' if node=='default:water_source' else 'blocks'])

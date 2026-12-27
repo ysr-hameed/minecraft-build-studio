@@ -1,0 +1,452 @@
+{
+  "title": "Underground Skylight Base",
+  "excavation": {
+    "x": -6,
+    "z": -5,
+    "width": 13,
+    "length": 11,
+    "depth": 6
+  },
+  "architecture": {
+    "concept": "A sunken garden with a glass roof. A flat ring keeps the whole tree visible from above. A tower would shade the glass and a split roof would cut the canopy in half.",
+    "approach": "Walk between the hedges and down the five steps on the right. The central aisle connects the pond, bed, shelves and hearth.",
+    "roof": "A stone rim supports a moss roof. Copper and four lamps mark the glass opening. The stairs stay open.",
+    "night": "Four lights mark the roof corners. Wall lamps light the desk and pond. The hearth uses a lamp inside brick.",
+    "room_view": {"eye": [-2, 2, 4], "target": [0, 2, 0], "stand": [1, 0, 0], "slide": [2, 0, 0]},
+    "entry": [
+      5,
+      5,
+      3
+    ],
+    "destinations": {
+      "Bedroom": [
+        -3,
+        0,
+        -2
+      ],
+      "Study": [
+        3,
+        0,
+        -2
+      ],
+      "Pond": [
+        0,
+        0,
+        2
+      ],
+      "Hearth": [
+        2,
+        0,
+        3
+      ],
+      "Garden": [
+        0,
+        0,
+        0
+      ]
+    },
+    "clear": [
+      [
+        5,
+        2,
+        -2
+      ],
+      [
+        5,
+        3,
+        -2
+      ],
+      [
+        5,
+        4,
+        -2
+      ],
+      [
+        5,
+        3,
+        -1
+      ],
+      [
+        5,
+        4,
+        -1
+      ],
+      [
+        5,
+        5,
+        -1
+      ],
+      [
+        5,
+        4,
+        0
+      ],
+      [
+        5,
+        5,
+        0
+      ],
+      [
+        5,
+        6,
+        0
+      ],
+      [
+        5,
+        5,
+        1
+      ],
+      [
+        5,
+        6,
+        1
+      ],
+      [
+        5,
+        7,
+        1
+      ],
+      [
+        5,
+        6,
+        2
+      ],
+      [
+        5,
+        7,
+        2
+      ],
+      [
+        5,
+        8,
+        2
+      ]
+    ],
+    "details": [
+      {
+        "name": "Skylight",
+        "min": [
+          -2,
+          5,
+          -3
+        ],
+        "max": [
+          2,
+          5,
+          1
+        ],
+        "counts": {
+          "light_blue_stained_glass": 25
+        }
+      },
+      {
+        "name": "Branches",
+        "min": [
+          -2,
+          3,
+          -2
+        ],
+        "max": [
+          2,
+          4,
+          0
+        ],
+        "counts": {
+          "oak_leaves": 12,
+          "dark_oak_planks": 3
+        }
+      },
+      {
+        "name": "Trunk",
+        "min": [
+          0,
+          1,
+          -1
+        ],
+        "max": [
+          0,
+          3,
+          -1
+        ],
+        "counts": {
+          "dark_oak_planks": 3
+        }
+      },
+      {
+        "name": "Staircase",
+        "min": [
+          5,
+          1,
+          -2
+        ],
+        "max": [
+          5,
+          5,
+          2
+        ],
+        "counts": {
+          "oak_planks": 15
+        }
+      },
+      {
+        "name": "Bed",
+        "min": [
+          -5,
+          1,
+          -4
+        ],
+        "max": [
+          -4,
+          1,
+          -2
+        ],
+        "counts": {
+          "white_wool": 2,
+          "blue_wool": 4
+        }
+      },
+      {
+        "name": "Desk shelves",
+        "min": [
+          1,
+          1,
+          -4
+        ],
+        "max": [
+          4,
+          2,
+          -4
+        ],
+        "counts": {
+          "bookshelf": 8
+        }
+      },
+      {
+        "name": "Hearth",
+        "min": [
+          1,
+          1,
+          4
+        ],
+        "max": [
+          3,
+          3,
+          4
+        ],
+        "counts": {
+          "bricks": 5,
+          "sea_lantern": 1,
+          "cut_copper": 3
+        }
+      }
+    ]
+  },
+  "steps": [
+    [
+      "foundation",
+      "Lay a 13 × 11 stone border along the bottom of the pit.",
+      [
+        ["stone_bricks", -6, 0, -5, 13, 1, 11],
+        ["air", -5, 0, -4, 11, 1, 9]
+      ]
+    ],
+    [
+      "foundation",
+      "Outline a 3 × 3 pond on the left. Leave the middle empty.",
+      [
+        ["stone_bricks", -5, 0, 0, 5, 1, 5],
+        ["air", -4, 0, 1, 3, 1, 3]
+      ]
+    ],
+    [
+      "foundation",
+      "Fill the floor with planks. Leave a square for the tree.",
+      [
+        ["spruce_planks", -5, 0, -4, 11, 1, 4],
+        ["spruce_planks", 0, 0, 0, 6, 1, 5],
+        ["air", 0, 0, -1, 1, 1, 1]
+      ]
+    ],
+    [
+      "foundation",
+      "Put moss under the tree.",
+      [
+        ["moss_block", 0, 0, -1, 1, 1, 1]
+      ]
+    ],
+    [
+      "shell",
+      "Build a post 4 blocks high in each corner.",
+      [
+        ["dark_oak_planks", -6, 1, -5, 1, 4, 1],
+        ["dark_oak_planks", -6, 1, 5, 1, 4, 1],
+        ["dark_oak_planks", 6, 1, -5, 1, 4, 1],
+        ["dark_oak_planks", 6, 1, 5, 1, 4, 1]
+      ]
+    ],
+    [
+      "shell",
+      "Build the back wall. Leave two spaces for the lamps.",
+      [
+        ["stone_bricks", -5, 1, -5, 11, 4, 1],
+        ["sea_lantern", -3, 3, -5, 1, 1, 1],
+        ["sea_lantern", 3, 3, -5, 1, 1, 1]
+      ]
+    ],
+    [
+      "shell",
+      "Build the left wall. Put a strip of wood between the stone rows.",
+      [
+        ["stone_bricks", -6, 1, -4, 1, 4, 9],
+        ["oak_planks", -6, 2, -4, 1, 2, 9],
+        ["sea_lantern", -6, 3, -3, 1, 1, 1],
+        ["sea_lantern", -6, 3, 0, 1, 1, 1],
+        ["sea_lantern", -6, 3, 3, 1, 1, 1]
+      ]
+    ],
+    [
+      "shell",
+      "Build the right wall. Put a strip of wood between the stone rows.",
+      [
+        ["stone_bricks", 6, 1, -4, 1, 4, 9],
+        ["oak_planks", 6, 2, -4, 1, 2, 9],
+        ["sea_lantern", 6, 3, -3, 1, 1, 1],
+        ["sea_lantern", 6, 3, 0, 1, 1, 1],
+        ["sea_lantern", 6, 3, 3, 1, 1, 1]
+      ]
+    ],
+    [
+      "shell",
+      "Line the front wall with planks and add two lamps.",
+      [
+        ["oak_planks", -5, 1, 5, 11, 4, 1],
+        ["sea_lantern", -3, 3, 5, 1, 1, 1],
+        ["sea_lantern", 3, 3, 5, 1, 1, 1]
+      ]
+    ],
+    [
+      "shell",
+      "Make a double bed in the back left corner. Add two white pillows.",
+      [
+        ["white_wool", -5, 1, -4, 2, 1, 1],
+        ["blue_wool", -5, 1, -3, 2, 1, 2]
+      ]
+    ],
+    [
+      "shell",
+      "Put a low table and lamp beside the bed.",
+      [
+        ["oak_planks", -3, 1, -4, 1, 1, 1],
+        ["sea_lantern", -3, 2, -4, 1, 1, 1]
+      ]
+    ],
+    [
+      "shell",
+      "Stack two rows of shelves along the back wall.",
+      [
+        ["bookshelf", 1, 1, -4, 4, 2, 1]
+      ]
+    ],
+    [
+      "shell",
+      "Add a desk by the shelves. Place a chair in front.",
+      [
+        ["oak_planks", 2, 1, -3, 2, 1, 1],
+        ["dark_oak_planks", 2, 1, -2, 1, 1, 1]
+      ]
+    ],
+    [
+      "shell",
+      "Build a brick hearth on the front wall. Put a light in the middle.",
+      [
+        ["bricks", 1, 1, 4, 3, 3, 1],
+        ["sea_lantern", 2, 1, 4, 1, 1, 1],
+        ["cut_copper", 1, 3, 4, 3, 1, 1]
+      ]
+    ],
+    [
+      "shell",
+      "Build the tree trunk 3 blocks high. Add a branch on each side.",
+      [
+        ["dark_oak_planks", 0, 1, -1, 1, 3, 1],
+        ["dark_oak_planks", -1, 3, -1, 1, 1, 1],
+        ["dark_oak_planks", 1, 3, -1, 1, 1, 1]
+      ]
+    ],
+    [
+      "shell",
+      "Add leaves around the branches and across the top.",
+      [
+        ["oak_leaves", -1, 4, -2, 3, 1, 3],
+        ["oak_leaves", -2, 3, -1, 1, 1, 1],
+        ["oak_leaves", 2, 3, -1, 1, 1, 1],
+        ["oak_leaves", 0, 3, 0, 1, 1, 1]
+      ]
+    ],
+    [
+      "access",
+      "Start beside the right wall. Go up one block at each step.",
+      [
+        ["oak_planks", 5, 1, -2, 1, 1, 1],
+        ["oak_planks", 5, 1, -1, 1, 2, 1],
+        ["oak_planks", 5, 1, 0, 1, 3, 1],
+        ["oak_planks", 5, 1, 1, 1, 4, 1],
+        ["oak_planks", 5, 1, 2, 1, 5, 1]
+      ]
+    ],
+    [
+      "upper",
+      "Join the walls with a stone frame at ground level.",
+      [
+        ["stone_bricks", -6, 5, -5, 13, 1, 1],
+        ["stone_bricks", -6, 5, 5, 13, 1, 1],
+        ["stone_bricks", -6, 5, -4, 1, 1, 9],
+        ["stone_bricks", 6, 5, -4, 1, 1, 9]
+      ]
+    ],
+    [
+      "upper",
+      "Cover the room. Leave a 5 × 5 hole above the tree and a gap above the stairs.",
+      [
+        ["moss_block", -5, 5, -4, 10, 1, 9],
+        ["moss_block", 5, 5, -4, 1, 1, 2],
+        ["moss_block", 5, 5, 3, 1, 1, 2],
+        ["air", -2, 5, -3, 5, 1, 5]
+      ]
+    ],
+    [
+      "roof",
+      "Fill the 5 × 5 skylight with glass.",
+      [
+        ["light_blue_stained_glass", -2, 5, -3, 5, 1, 5]
+      ]
+    ],
+    [
+      "exterior",
+      "Frame the skylight with copper and put a lamp at each corner.",
+      [
+        ["cut_copper", -3, 6, -4, 7, 1, 7],
+        ["air", -2, 6, -3, 5, 1, 5],
+        ["sea_lantern", -3, 6, -4, 1, 1, 1],
+        ["sea_lantern", -3, 6, 2, 1, 1, 1],
+        ["sea_lantern", 3, 6, -4, 1, 1, 1],
+        ["sea_lantern", 3, 6, 2, 1, 1, 1]
+      ]
+    ],
+    [
+      "exterior",
+      "Put a low hedge on both sides of the stairs. Keep the landing open.",
+      [
+        ["oak_leaves", 4, 6, -2, 1, 1, 5],
+        ["oak_leaves", 6, 6, -2, 1, 1, 5]
+      ]
+    ],
+    [
+      "water",
+      "Pour water along two sides of the pond. Start in the corner.",
+      [
+        ["water_bucket", -4, 0, 1, 3, 1, 3]
+      ]
+    ]
+  ]
+}

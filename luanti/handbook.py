@@ -165,6 +165,7 @@ def gameplay(art, idx, count, phase, note, items):
         write(im,50,82+j*30,t,23,INK,width-34)
 
     # One strip for the whole step. Each batch holds at most three materials.
+    if not items:return im
     entries = []
     for node,num in items:
         label,qty = name(node),f'× {num}'
@@ -205,7 +206,7 @@ def timeline(doc, edit):
         phase,note = (a.get('topic',a['label']),a['guide']) if 'guide' in a else descriptions[key]
         items = list(tally(doc['clicks'][a['first']-1:b['last']]).items())
         frames = at(b)+b['frames']-at(a)
-        parts = math.ceil(len(items)/3)
+        parts = max(1,math.ceil(len(items)/3))
         for j in range(parts):
             start = round(j*frames/parts)
             length = round((j+1)*frames/parts)-start

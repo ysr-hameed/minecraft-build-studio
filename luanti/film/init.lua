@@ -11,7 +11,8 @@ local function mark(text)
  f:write(core.get_us_time().." "..text.."\n");f:close()
 end
 local V=vector.new
-local function loc(q) return V(q[1],q[2],-q[3]) end
+local depth=plan.excavation and plan.excavation.depth or 0
+local function loc(q) return V(q[1],q[2]-depth,-q[3]) end
 local names={
  white_concrete="default:silver_sandstone_block",black_concrete="default:obsidian_block",gray_concrete="wool:dark_grey",light_gray_concrete="wool:grey",cyan_concrete="wool:cyan",red_concrete="wool:red",yellow_concrete="wool:yellow",
  smooth_quartz="default:tinblock",quartz_block="default:silver_sandstone_block",sandstone="default:sandstone",oak_planks="default:wood",birch_planks="default:aspen_wood",spruce_planks="default:pine_wood",dark_oak_planks="default:junglewood",acacia_planks="default:acacia_wood",
@@ -21,11 +22,18 @@ local names={
 }
 for id in pairs(plan.items) do assert(core.registered_nodes[names[id]],id) end
 -- Keep blocks pointable for the worker ray. The camera outline is off in view.conf.
+-- The recording worker has no inventory. Do not leave piles of dropped
+-- dirt in the build or the exported save. The Play world omits this mod.
+if depth>0 then
+ for _,name in ipairs({"default:dirt","default:dirt_with_grass","default:stone"}) do
+  core.override_item(name,{drop=""})
+ end
+end
 local scenery=config.radius
 local function site()
  local rng=PseudoRandom(6934)
  local vm=VoxelManip()
- local p1,p2=vm:read_from_map(V(-86,-8,-86),V(86,41,86))
+ local p1,p2=vm:read_from_map(V(-86,-8-depth,-86),V(86,41,86))
  local area=VoxelArea:new({MinEdge=p1,MaxEdge=p2})
  local v=vm:get_data()
  local ids={}
@@ -53,7 +61,7 @@ local function site()
    if peak>0 then y=math.max(y,peak) end
   end
   local shore=(not field and dist>5 and dist<=9)
-  for iy=-7,y-1 do set(x,iy,z,iy<y-3 and 'default:stone' or 'default:dirt') end
+  for iy=-7-depth,y-1 do set(x,iy,z,iy<y-3 and 'default:stone' or 'default:dirt') end
   set(x,y,z,(shore or y< -2) and 'default:sand' or 'default:dirt_with_grass')
   if peak>6 then
    set(x,y,z,peak>20+2*math.sin(x*.6) and 'default:snowblock' or 'default:stone')
@@ -89,7 +97,7 @@ local function site()
    core.place_schematic(pos,base..tnames[rng:next(1,#tnames)]..".mts","random",nil,false,"place_center_x,place_center_z")
   end
  end
- core.fix_light(V(-80,-7,-80),V(80,40,80))
+ core.fix_light(V(-80,-7-depth,-80),V(80,40,80))
 end
 core.register_entity('film:worker',{
  initial_properties={physical=false,collide_with_objects=false,pointable=false,static_save=false,
@@ -131,12 +139,14 @@ core.register_globalstep(function(dt)
  if not drift or not player or not player:is_player() then return end
  drift.t=math.min(drift.t+dt/drift.hold,1)
  local k=drift.t*drift.t*(3-2*drift.t)
- camera(drift.eye+V(2.4*k,-.55*k,0),drift.center)
+ camera(drift.eye+drift.slide*k,drift.center)
 end)
 local function equip(id)
  if lastitem==id then return end
  lastitem=id
  local n=names[id]
+ if id=="dig" then n="default:shovel_steel" end
+ if id=="mine" then n="default:pick_steel" end
  if id=="water_bucket" then n="bucket:bucket_water" end
  held:set_properties({wield_item=n,textures={n}})
 end
@@ -176,7 +186,9 @@ local function act(i,immediate)
  end
  local tilt=math.atan2(face.y,math.sqrt(face.x^2+face.z^2))
  worker:set_bone_override("Head",{rotation={vec=V(tilt*.8,0,0),absolute=false,interpolation=.1}})
- equip(c.item)
+ if c.item=="dig" and core.get_node(loc(c.place)).name=="default:stone" then
+  equip("mine")
+ else equip(c.item) end
 end
 
 local function check_pose(c,i)
@@ -189,14 +201,21 @@ local function check_pose(c,i)
  assert(vector.distance(eye,hit)<=4.51,"Out of reach at "..i)
  local ray=core.raycast(eye,hit+vector.direction(eye,hit)*.03,false,false)
  local pointed=ray:next()
- assert(pointed and vector.equals(pointed.under,loc(c.anchor)) and vector.equals(pointed.above,loc(c.place)),
+ local above=loc(c.place)
+ if c.item=="dig" then above.y=above.y+1 end
+ assert(pointed and vector.equals(pointed.under,loc(c.anchor)) and vector.equals(pointed.above,above),
         "Blocked face at "..i.." "..core.pos_to_string(loc(c.place)))
 end
 
 local function place(i)
  local c=plan.clicks[i];local p=loc(c.place)
  local n=names[c.item]
- if c.item=="water_bucket" then
+ if c.item=="dig" then
+  local old=core.get_node(p).name
+  assert(old=="default:dirt" or old=="default:dirt_with_grass" or old=="default:stone",
+         "Unexpected excavation target at "..i.." "..old)
+  assert(core.dig_node(p) and core.get_node(p).name=="air","Dig failed at "..i)
+ elseif c.item=="water_bucket" then
   core.set_node(p,{name=n})
  else
   local pointing={type='node',under=loc(c.anchor),above=p}
@@ -249,7 +268,9 @@ local function shoot()
    equip('oak_planks')
    core.after(config.grounded and 1.12 or .75,function()
     uncover()
-    drift={t=0,hold=shot.hold,eye=loc(shot.eye),center=loc(shot.target)}
+    local v=shot.slide
+    drift={t=0,hold=shot.hold,eye=loc(shot.eye),center=loc(shot.target),
+           slide=v and V(v[1],v[2],-v[3]) or V(2.4,-.55,0)}
     mark('SHOT '..index)
     core.after(shot.hold,advance)
    end)
@@ -306,7 +327,7 @@ core.register_on_joinplayer(function(p)
  player:set_physics_override({gravity=0,speed=0,jump=0})
  player:set_pos(V(0,12,-18))
  player:set_lighting({shadows={intensity=.46}})
- core.emerge_area(V(-86,-8,-86),V(86,41,86),function(_,_,remaining)
+ core.emerge_area(V(-86,-8-depth,-86),V(86,41,86),function(_,_,remaining)
   if remaining==0 then
    core.after(.2,function()site();mark("READY");core.after(2,shoot)end)
   end
