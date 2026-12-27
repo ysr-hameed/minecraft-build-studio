@@ -27,6 +27,9 @@ def run():
     else:doc=compile_plan(brief)
     director=frame if doc['direction'].get('mode')=='adaptive' else direct
     director(doc,os.getenv("JUNIPER_LAYOUT")=="portrait")
+    if not a.prepare_only and os.getenv('JUNIPER_LAYOUT') != 'portrait':
+        from inventory import capture_tiles
+        doc['guide_tiles'] = capture_tiles()
     (out/'minescript').mkdir()
     (out/'minescript/take.json').write_text(json.dumps(doc))
     print(doc['title'],len(doc['clicks']),'placements,',len(doc['direction']['shots']),'views',flush=True)

@@ -180,3 +180,42 @@ class Tests(unittest.TestCase):
             self.assertEqual(diagrams['Roof course'][2],(11,1,9))
             moon=diagrams['Feature detail'][1]
             self.assertEqual([sum(y==j for x,y in moon) for j in range(3)],[3,5,3])
+
+    def test_inventory_pages(self):
+        import supplies
+        items = list({v:k for k,v in supplies.NODES.items()}.values())
+        for n in range(1,len(items)+1):
+            doc = {'clicks':[{'item':k} for k in items[:n]]}
+            orders = supplies.pages(doc)
+            self.assertEqual(len(orders),math.ceil(n/12))
+            self.assertEqual([node for page in orders for node,q in page],
+                             [supplies.NODES[k] for k in items[:n]])
+        self.assertEqual([len(page) for page in supplies.pages(compile_plan('moonrise'))],[8,8])
+
+    def test_handbook_in_clean_editor(self):
+        import os, shutil, subprocess, tempfile, inventory, handbook
+        from pathlib import Path
+        from unittest.mock import patch
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            shutil.copy(inventory.ROOT/'art.cjs',root)
+            with patch.object(inventory,'PACK',root/'juniper/textures'):
+                subprocess.run(['node',root/'art.cjs'], check=True,
+                               env=dict(os.environ,JUNIPER_STYLE='woodland',JUNIPER_BUILDER='ember'))
+                tiles = inventory.capture_tiles()
+            with patch.object(inventory,'PACK',root/'absent'):
+                self.assertEqual(inventory.TILES['default:obsidian_glass'],'lagoon')
+                self.assertEqual(inventory.TILES['wool:red'],'clay')
+                art = inventory.Inventory({'guide_tiles':tiles})
+                for node in inventory.TILES:
+                    icon = art.icon(node,64)
+                    self.assertEqual(icon.getpixel((0,0))[3],0)
+                    self.assertGreater(icon.getpixel((28,38))[3],0)
+                clicks = [dict(item=k,place=[n,0,0]) for n,k in enumerate(
+                    ['stone_bricks','spruce_planks','gold_block','red_wool'])]
+                doc = dict(title='Test',clicks=clicks,guide_tiles=tiles)
+                shots = [dict(hero=True,at=0,frames=25),dict(page=0,at=1,frames=150),
+                         dict(plate=1,begin=1,through=4,at=7,frames=125,note='Lay the border.',label='Base'),
+                         dict(first=1,last=4,at=12,frames=101,chapter=1,label='Base',guide='Lay the border.')]
+                cues = [(start,length) for start,length,_ in handbook.timeline(doc,shots)]
+                self.assertEqual(cues,[(0,25),(25,150),(175,125),(300,50),(350,51)])

@@ -10,6 +10,7 @@ Give the agent a building idea. It should design a complete project, run [Junipe
 | --- | --- |
 | Short.mp4 | Native 720 × 1280 edit, early reveal, selected building passes and an unobstructed finish |
 | Tutorial.mp4 | Separate 1280 × 720 capture, complete shopping list after the reveal, one instruction and material counts for each step |
+| Guide/Handbook and Handbook.ffconcat | Illustrated inventory pages, measured grid drawings, step overlays and their exact frame timing. Guide.ass is a separate text-only fallback. |
 | Guide/Step-materials.csv | Start time, exact Luanti material, node ID, quantity and unit per step |
 | Guide/Materials.csv and Blocks.csv | Project ledger and exact locations. Several creative IDs can map to one Luanti node. The shopping list combines them. |
 | Guide/Blueprints | Numbered levels with the front at row 1. Follow the letter key on each sheet. |
@@ -17,6 +18,8 @@ Give the agent a building idea. It should design a complete project, run [Junipe
 | Builder.png | The actual 64 × 32 Luanti skin shared by both recordings |
 | Guide/Architecture.json | Design notes and verified regions when supplied by a custom steps plan |
 | Studio ZIP | Both edits, guide, source cues, licenses and logs for checking the capture |
+
+The tutorial shows the selected skin and isometric block icons from the capture. Each page holds up to twelve materials. Step counters use the same icons. The editor carries the pack in the landscape take so a parallel edit can reproduce it on a fresh machine. For older takes, regenerate the original Juniper style and skin with art.cjs before finishing. Run setup_runtime.py for the pinned Minetest Game textures. The portrait edit stays clean.
 
 Both edits use 25 fps H.264 and stereo AAC. The editor reuses an original OpenAI Sound cue, adjusts the mix around footsteps and placements and crossfades the loop. No fresh track is generated per run. Quantities are placed blocks. The water line counts pours from a reusable bucket. For example, a 6 × 4 pond can take nine pours and cover 24 cells.
 

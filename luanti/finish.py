@@ -25,7 +25,12 @@ def finish(folder):
         render(doc,edit,root/'Guide')
         from architecture import export
         export(doc,root/'Guide')
-        sp.run(['ffmpeg','-v','error','-nostdin','-y','-i',movie.resolve(),'-vf','ass=Guide.ass','-c:v','libx264',
+        import handbook
+        handbook.export(doc,edit,root/'Guide')
+        sp.run(['ffmpeg','-v','error','-nostdin','-y','-i',movie.resolve(),
+                '-f','concat','-i','Handbook.ffconcat','-filter_complex',
+                '[0:v][1:v]overlay=eof_action=pass:repeatlast=1[out]','-map','[out]','-map','0:a',
+                '-map_metadata','0','-c:v','libx264',
                 '-preset','veryfast','-threads','4','-crf','18','-c:a','copy','-movflags','+faststart',target.resolve()],cwd=root/'Guide',check=True)
     else:
         shutil.copyfile(movie,target)

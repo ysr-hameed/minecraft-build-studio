@@ -20,7 +20,9 @@ def tally(clicks):
     return Counter(NODES[c['item']] for c in clicks)
 def pages(doc):
     rows=tally(doc['clicks']).most_common()
-    return [rows[i:i+12] for i in range(0,len(rows),12)]
+    if not rows:return []
+    size=math.ceil(len(rows)/math.ceil(len(rows)/12))
+    return [rows[i:i+size] for i in range(0,len(rows),size)]
 
 def cards(doc,edit,dest):
     orders=pages(doc)
@@ -50,13 +52,7 @@ def cards(doc,edit,dest):
             label(x+14,y+7,name(node),29)
             label(x+474,y+7,f'× {n}',29,gold,True)
         label(116,585,'Pause to gather supplies.'+('   Water counts are pours with one reusable bucket.' if 'water_bucket' in doc['items'] else ''),24,mint)
-    groups=[]
-    for s in edit:
-        if 'first' not in s:continue
-        key=s.get('chapter')
-        if key is None:key=max(i for i,_,_ in lessons if i<=s['index'])
-        if not groups or groups[-1][0]!=key:groups.append([key,s,s])
-        groups[-1][2]=s
+    groups=step_groups(edit)
     totals=Counter()
     with (dest/'Step-materials.csv').open('w',newline='') as f:
         w=csv.writer(f)
@@ -84,3 +80,13 @@ def cards(doc,edit,dest):
                 for k,t in enumerate(chunk):label(53,714-h+k*30,t,25)
     assert totals==tally(doc['clicks'])
     with (dest/'Guide.ass').open('a') as f:f.write('\n'.join(events)+'\n')
+
+def step_groups(edit):
+    groups=[]
+    for s in edit:
+        if 'first' not in s:continue
+        key=s.get('chapter')
+        if key is None:key=max(i for i,_,_ in lessons if i<=s['index'])
+        if not groups or groups[-1][0]!=key:groups.append([key,s,s])
+        groups[-1][2]=s
+    return groups
