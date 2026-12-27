@@ -42,16 +42,15 @@ def cards(doc,edit,dest):
         page=s['page']
         rect(68,64,1144,586,'2C2012')
         rect(68,64,8,586,mint)
-        label(116,102,'BUILD LIST     /     LUANTI',25,mint)
-        label(116,143,'Materials for the whole build',42)
-        label(1152,111,f'{page+1:02}   /   {len(orders):02}',26,gold,True)
+        label(116,143,'Materials',42)
+        label(1152,111,f'Page {page+1} of {len(orders)}',26,gold,True)
         for j,(node,n) in enumerate(orders[page]):
             x=116+(j//6)*544
             y=220+(j%6)*56
             rect(x,y,495,48,'443225' if j%2==0 else '38291A')
             label(x+14,y+7,name(node),29)
             label(x+474,y+7,f'× {n}',29,gold,True)
-        label(116,585,'Pause to gather supplies.'+('   Water counts are pours with one reusable bucket.' if 'water_bucket' in doc['items'] else ''),24,mint)
+        label(116,585,'These totals cover the whole build.'+('   You can reuse the water bucket.' if 'water_bucket' in doc['items'] else ''),24,mint)
     groups=step_groups(edit)
     totals=Counter()
     with (dest/'Step-materials.csv').open('w',newline='') as f:
@@ -76,7 +75,7 @@ def cards(doc,edit,dest):
                 width=min(1180,max(330,42+max(len(t) for t in chunk)*15))
                 rect(34,680-h,width,h,'2C2012')
                 rect(34,680-h,5,h,gold)
-                label(54,687-h,'THIS STEP',19,gold)
+                label(54,687-h,'This step',19,gold)
                 for k,t in enumerate(chunk):label(53,714-h+k*30,t,25)
     assert totals==tally(doc['clicks'])
     with (dest/'Guide.ass').open('a') as f:f.write('\n'.join(events)+'\n')

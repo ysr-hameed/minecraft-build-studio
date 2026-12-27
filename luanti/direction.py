@@ -2,6 +2,9 @@
 import math
 
 def direct(doc,portrait):
+    if doc['direction'].get('mode')=='adaptive':
+        from route import frame
+        return frame(doc,portrait)
     shots=doc['direction']['shots']
     doc['direction']['portrait']=portrait
     for j,s in enumerate(shots,1):
@@ -36,6 +39,9 @@ def direct(doc,portrait):
     return doc
 
 def select(shots,portrait):
+    if shots and 'chapter' in shots[0]:
+        from route import edit
+        return edit(shots,portrait)
     if not portrait:return [shots[-1],*shots[:-1]]
     # Match cuts on repeated rows and symmetric work, retaining every major stage.
     picks=[69,1,2,3,4,5,7,9,10,12,14,17,21,23,24,28,31,32,34,35,37,39,43,45,46,51,52,53,55,56,59,60,63,65,66,67,68]

@@ -32,13 +32,82 @@ class Tests(unittest.TestCase):
         doc=compile_plan('tiny forest observatory with a copper dome, telescope and garden lights')
         self.assertEqual(len(doc['clicks']),222)
         blocks=set()
-        for c in doc['clicks']:
+        starts={s['first']:s for s in doc['direction']['shots']}
+        for i,c in enumerate(doc['clicks'],1):
+            if i in starts:
+                platform=set()
+                for q in starts[i].get('scaffold',[]):
+                    a,b,d=q
+                    self.assertNotIn(tuple(q),blocks)
+                    self.assertTrue(b==0 or (a,b-1,d) in blocks|platform)
+                    platform.add(tuple(q))
             x,y,z=c['stride']
-            self.assertTrue(y<0 or (x,round(y-.51),z) in blocks)
+            self.assertTrue(y<0 or (x,round(y-.51),z) in blocks|platform)
             self.assertTrue(math.dist((x,y+1.48,z),c['place'])<5)
             self.assertFalse(c.get('flight'))
             self.assertFalse(any((x,round(y+.3)+h,z) in blocks for h in (0,1)))
             blocks.add(tuple(c['place']))
+    def test_grounded_faces_and_platforms(self):
+        from placement import validate, clear
+        from route import stage
+        cells=[[0,y,0] for y in reversed(range(8))]
+        doc=stage(dict(title='Test post',clicks=[dict(place=p,item='stone') for p in cells],
+            shots=[{'from':0,'end':8,'phase':'shell','chapter':1,'guide':'Build a post.'}]))
+        self.assertEqual([c['place'][1] for c in doc['clicks']],list(range(8)))
+        self.assertTrue(any(s.get('scaffold') for s in doc['direction']['shots']))
+        for y,c in enumerate(doc['clicks']):
+            self.assertEqual(c['anchor'],[0,y-1,0])
+            self.assertEqual(c['hit'],[0,y-.5,0])
+            self.assertGreater(c['eye'][1],y-.5)
+            self.assertTrue(clear(c['eye'],c['hit'],{(0,n,0) for n in range(y)}))
+        bad=copy.deepcopy(doc)
+        next(s for s in bad['direction']['shots'] if s.get('scaffold')).pop('scaffold')
+        with self.assertRaisesRegex(ValueError,'Unsafe worker'):validate(bad)
+        bad=copy.deepcopy(doc)
+        bad['clicks'][0]['flight']=True
+        with self.assertRaisesRegex(ValueError,'Unsafe worker'):validate(bad)
+
+    def test_glass_blocks_placement_and_interior_stays_inside(self):
+        from placement import validate, clear, walk
+        from route import stage
+        self.assertFalse(clear((0,2.13,2),(0,.5,0),{(0,1,1)}))
+        self.assertFalse(walk((0,0,0),(1,0,1)))
+        self.assertFalse(walk((0,0,0),(0,2,0)))
+        # A room with glass on every side and one opening in the roof.
+        steps=[['foundation','Lay the floor.',[['stone',-2,0,-2,5,1,5]]],
+               ['shell','Add glass walls.',[['glass',-2,1,-2,5,3,5],['air',-1,1,-1,3,3,3]]],
+               ['roof','Add the roof.',[['oak_planks',-2,4,-2,5,1,5],['air',1,4,1,1,1,1]]],
+               ['interior','Add a shelf.',[['bookshelf',0,1,1,1,1,1]]]]
+        doc=compile_plan(json.dumps(dict(title='Glass room',steps=steps)))
+        x,y,z=doc['clicks'][-1]['stride']
+        self.assertTrue(abs(x)<2 and abs(z)<2 and y==.51)
+        # Same real ground position and a legal distance, but a pane blocks the click.
+        c=doc['clicks'][-1]
+        c.update(stride=[0,-.49,3],eye=[0,-.49+1.62,3],anchor=[0,0,1],hit=[0,.5,1])
+        with self.assertRaisesRegex(ValueError,'Blocked or unreachable'):validate(doc)
+        # A buried cell is an authoring error, never a reason to fly.
+        cells=[[a,0,b] for a in range(-1,2) for b in range(-1,2)]
+        cells.extend([[1,1,0],[-1,1,0],[0,1,1],[0,1,-1],[1,2,0],[0,2,0],[0,1,0]])
+        with self.assertRaisesRegex(ValueError,'Step 2: no clear standing position'):
+            stage(dict(title='Closed',clicks=[dict(place=q,item='glass') for q in cells],
+                shots=[{'from':0,'end':len(cells)-1,'phase':'shell','chapter':1,'guide':'Close the room.'},
+                       {'from':len(cells)-1,'end':len(cells),'phase':'shell','chapter':2,'guide':'Fill the gap.'}]))
+
+    def test_overhead_support_and_water(self):
+        from placement import anchors, aim
+        solid={(0,3,0)}
+        self.assertEqual(aim((2,1.13,0),(0,2,0),anchors((0,2,0),solid,False),solid),
+                         ((0,3,0),[0,2.5,0]))
+        doc=compile_plan('pool')
+        pool=set(map(tuple,doc['water']))
+        for c in doc['clicks']:
+            self.assertNotIn(tuple(c['anchor']),pool)
+            x,y,z=c['stride']
+            self.assertNotIn((x,round(y+.49),z),pool)
+            if c['item']=='water_bucket':
+                a,b,d=c['place']
+                self.assertEqual(c['anchor'],[a,b-1,d])
+
     def test_compact(self):
         raw=dict(title='Wall',steps=[['foundation','Add the base.',[['stone',0,0,0,5,1,3]]]])
         self.assertEqual(len(compile_plan(json.dumps(raw))['clicks']),15)

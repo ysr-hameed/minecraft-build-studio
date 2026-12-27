@@ -66,33 +66,33 @@ function sfinv.get_homepage_name(p)
 end
 local function workshop(p,ctx)
  local tab=ctx.jun or 1
- local t={"formspec_version[6]size[13.4,10.4]no_prepend[]bgcolor[#0616249A;true]box[0,0;13.4,10.4;#E2DBCAFF]box[0,0;13.4,0.07;#FFF9E7]image[0.34,0.25;0.66,0.66;jun_mark.png]style_type[label;textcolor=#2C2824;font=bold]label[1.15,0.59;JUNIPER    /    WORKSHOP]style_type[button;border=false;bgcolor=#524F49;textcolor=#FFFFFF;bgcolor_hovered=#676960]box[10.65,0.24;1.75,0.66;#514C46]button[10.65,0.24;1.75,0.66;more;All items]style_type[button_exit;border=false;bgcolor=#504B44;textcolor=#FFFFFF]button_exit[12.55,0.24;0.57,0.66;exit;×]"}
+ local t={"formspec_version[6]size[13.4,10.4]no_prepend[]bgcolor[#0616249A;true]box[0,0;13.4,10.4;#D5D8D7FF]box[0,0;13.4,0.07;#F2F4F4]image[0.34,0.25;0.66,0.66;jun_mark.png]style_type[label;textcolor=#2C2824;font=bold]label[1.15,0.59;Creative inventory]style_type[button;border=false;bgcolor=#343D3E;textcolor=#FFFFFF;bgcolor_hovered=#676960]box[10.65,0.24;1.75,0.66;#343D3E]button[10.65,0.24;1.75,0.66;more;All items]style_type[button_exit;border=false;bgcolor=#343D3E;textcolor=#FFFFFF]button_exit[12.55,0.24;0.57,0.66;exit;×]"}
  local function add(s) t[#t+1]=s end
- for i,label in ipairs({"Build","Colour","Garden","Tools","Mine","Craft"}) do
-  add(("box[%.2f,1.18;2.02,0.68;%s]"):format(.38+(i-1)*2.12,i==tab and "#A0F2CA" or "#364C4B"))
-  if i==tab then add("style[t"..i..";textcolor=#221E19]") end
+ for i,label in ipairs({"Blocks","Colors","Plants","Tools","Ores","Craft"}) do
+  add(("box[%.2f,1.18;2.02,0.68;%s]"):format(.38+(i-1)*2.12,i==tab and "#ACDEB5" or "#424C4C"))
+  if i==tab then add("style[t"..i..";bgcolor=#ACDEB5;textcolor=#162020]") end
   add(("button[%.2f,1.18;2.02,0.68;t%d;%s]"):format(.38+(i-1)*2.12,i,label))
  end
- add("listcolors[#89847C;#BAA878;#433E38;#10212AF8;#FFFFFF]style_type[list;size=0.86,0.86;spacing=0.12,0.12]")
+ add("listcolors[#838C8C;#A9C1B3;#343D3E;#10212AF8;#FFFFFF]style_type[list;size=0.86,0.86;spacing=0.12,0.12]")
  if tab<6 then
   for i,id in ipairs(palette[tab][2]) do
    local x=.40+(i-1)%8*1.115
    local y=2.12+math.floor((i-1)/8)*1.11
-   add(("box[%.3f,%.3f;1.02,1.02;#938C82]"):format(x,y))
-   add(("style[m%d;border=false;bgcolor=#817A72;bgcolor_hovered=#BAA878]item_image_button[%.3f,%.3f;1.02,1.02;%s;m%d;]"):format(i,x,y,id,i))
+   add(("box[%.3f,%.3f;1.02,1.02;#828988]"):format(x,y))
+   add(("style[m%d;border=false;bgcolor=#717B7B;bgcolor_hovered=#A9C1B3]item_image_button[%.3f,%.3f;1.02,1.02;%s;m%d;]"):format(i,x,y,id,i))
   end
  else
-  add("label[.58,2.54;CRAFTING]label[.58,3.15;Place ingredients]label[.58,3.52;in the grid.]list[current_player;craft;3.78,2.3;3,3;]label[6.97,3.66;>]list[current_player;craftpreview;7.62,3.28;1,1;]")
+  add("label[.58,2.54;Crafting]label[.58,3.15;Put items]label[.58,3.52;in the grid.]list[current_player;craft;3.78,2.3;3,3;]label[6.97,3.66;>]list[current_player;craftpreview;7.62,3.28;1,1;]")
  end
- add("box[9.51,2.12;3.48,3.24;#B8B2A7]model[9.7,2.26;3.1,2.48;scout;character.b3d;"..tex(outfit(p))..";-6,165;false;false;0,79;25]")
+ add("box[9.51,2.12;3.48,3.24;#B4BCBC]model[9.7,2.26;3.1,2.48;scout;character.b3d;"..tex(outfit(p))..";-6,165;false;false;0,79;25]")
  for i,key in ipairs({"ranger","artisan","surveyor"}) do
   local x=9.6+(i-1)*1.13
   add(("box[%.2f,4.73;1.04,.52;%s]button[%.2f,4.73;1.04,.52;%s;%s]"):format(x,
       outfit(p)==key and "#22634D" or "#39404A",x,key,({"Pine","Clay","Tide"})[i]))
  end
- add("box[0.4,5.63;12.6,0.035;#736D64]label[.45,6.06;PACK]style_type[label;font=normal;textcolor=#39342D]")
- add("label[.46,6.59;Drag to arrange]label[.46,6.99;your items.]label[.46,9.34;Quick access]list[current_player;main;3.54,6.0;9,3;9]")
- add("box[3.44,8.99;8.91,1.05;#78654D]list[current_player;main;3.54,9.08;9,1;]box[.46,7.73;2.31,.70;#514C46]button[.46,7.73;2.31,.70;kit;Fill empty slots]listring[current_player;main]listring[current_player;craft]")
+ add("box[0.4,5.63;12.6,0.035;#707979]label[.45,6.06;Inventory]style_type[label;font=normal;textcolor=#39342D]")
+ add("label[.46,6.59;Drag to arrange]label[.46,6.99;your items.]label[.46,9.34;Hotbar]list[current_player;main;3.54,6.0;9,3;9]")
+ add("box[3.44,8.99;8.91,1.05;#586263]list[current_player;main;3.54,9.08;9,1;]box[.46,7.73;2.31,.70;#343D3E]button[.46,7.73;2.31,.70;kit;Fill empty slots]listring[current_player;main]listring[current_player;craft]")
  return table.concat(t)
 end
 sfinv.register_page("juniper:bench",{
@@ -117,7 +117,7 @@ sfinv.register_page("juniper:bench",{
      local inv=p:get_inventory()
      local stack=ItemStack(id);stack:set_count(math.min(64,stack:get_stack_max()))
      if inv:room_for_item("main",stack) then inv:add_item("main",stack)
-     else core.chat_send_player(p:get_player_name(),"Pack full. Make room before adding items.") end
+     else core.chat_send_player(p:get_player_name(),"Your inventory is full.") end
      return true
     end
    end

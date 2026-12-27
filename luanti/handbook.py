@@ -1,4 +1,4 @@
-"""A two-page field book and an unobtrusive in-game material strip."""
+"""Plain tutorial panels and a compact in-game material strip."""
 import math
 from functools import lru_cache
 from PIL import Image, ImageDraw, ImageFont
@@ -7,12 +7,12 @@ from lessons import lessons
 from plates import drawing
 from supplies import name, pages, step_groups, tally
 
-INK = '#372720'
-RUST = '#963b28'
-UMBER = '#6b4b35'
-PAPER = '#ffefc9'
-CREAM = '#fff6dc'
-HONEY = '#ffcf68'
+INK = '#f6f7f6'
+ACCENT = '#acdeb5'
+MUTED = '#c3ccca'
+PANEL = '#1c2325'
+LINE = '#465051'
+HUD = (16, 21, 22, 215)
 SIZE = (1280, 720)
 
 
@@ -30,19 +30,6 @@ def write(im, x, y, text, size=26, color=INK, limit=1050, anchor='lm', bold=True
                             stroke_width=outline, stroke_fill='#201613')
 
 
-def heading(im, x, y, text, limit=426, scale=2, color=INK):
-    # Rasterize once at low resolution for a sharp, stepped title.
-    for n in range(21, 8, -1):
-        f = font(n)
-        if f.getlength(text)*scale <= limit:
-            break
-    mask = Image.new('L', (math.ceil(f.getlength(text))+4, n*2))
-    ImageDraw.Draw(mask).text((1,n), text, font=f, fill=255, anchor='lm')
-    mask = mask.point(lambda a: 255 if a >= 112 else 0)
-    mask = mask.resize((mask.width*scale,mask.height*scale), NEAREST)
-    im.paste(color, (x,y-n*scale,x+mask.width,y+n*scale), mask)
-
-
 def wrap(text, size, width):
     lines = []
     current = ''
@@ -56,58 +43,29 @@ def wrap(text, size, width):
     return lines+[current]
 
 
-def rim(pen, x, y, w, h, fill, hi, lo, t=3):
-    pen.rectangle((x,y,x+w-1,y+h-1), fill)
-    pen.rectangle((x,y,x+w-1,y+t-1), hi)
-    pen.rectangle((x,y,x+t-1,y+h-1), hi)
-    pen.rectangle((x,y+h-t,x+w-1,y+h-1), lo)
-    pen.rectangle((x+w-t,y,x+w-1,y+h-1), lo)
-
-
-def book():
-    page = Image.new('RGBA', SIZE, (16, 12, 8, 90))
-    d = ImageDraw.Draw(page)
-    # Chamfered leather cover, page edges and shallow centre binding.
-    for x,y,w,h,c in [(50,52,1180,637,'#271b18'),(55,57,1170,626,'#9b512c'),
-                      (60,62,1160,616,'#673321'),(69,68,1142,597,'#351f19')]:
-        d.rectangle((x+9,y,x+w-9,y+h), c)
-        d.rectangle((x,y+9,x+w,y+h-9), c)
-    for side in (0,1):
-        x = 76 + side*566
-        for j,col in enumerate(('#b98751','#eac288','#bd915b','#f3d599','#cfa56c',PAPER)):
-            top = 78 - j*3
-            d.rectangle((x,top+6,x+562,top+563),col)
-            d.rectangle((x+7,top,x+555,top+569),col)
-        for i, col in enumerate(('#ba8f5a','#e0bd85','#f6deaa','#fbe7bc')):
-            a = 638 - 6*i if not side else 642 + 6*i
-            d.rectangle((a-5 if not side else a,68,a if not side else a+5,633),col)
-        d.line((x+28,154,x+531,154),'#c69661',3)
-        d.line((x+28,558,x+531,558),'#c69661',3)
-    for y in (120, 346, 572):
-        rim(d,621,y,38,13,'#926243','#deb879','#553728')
-    # Sewn bookmark.
-    d.polygon([(1120,40),(1164,40),(1164,128),(1142,114),(1120,128)],'#68251b')
-    d.polygon([(1124,40),(1160,40),(1160,121),(1142,109),(1124,121)],'#bb4433')
-    d.rectangle((1127,40,1130,108),'#ee7954')
-    return page
+def panel():
+    im = Image.new('RGBA', SIZE, (0,0,0,80))
+    pen = ImageDraw.Draw(im)
+    pen.rectangle((72,60,1208,648), PANEL)
+    for y in (154,558):
+        pen.line((110,y,1170,y), LINE, 2)
+    return im
 
 
 def item(im, art, node, quantity, x, y, width, size, text=26):
-    pen = ImageDraw.Draw(im)
-    rim(pen,x,y-size//2,size,size,'#486173' if 'glass' in node else '#be9c71','#835b3b','#fffbe4',3)
     sprite = art.icon(node,size-10)
     im.alpha_composite(sprite,(x+5,y-size//2+5))
     count = '× '+str(quantity)
     amount = math.ceil(font(text).getlength(count))
     write(im,x+size+16,y,name(node),text,limit=width-size-amount-44)
-    write(im,x+width,y,count,text,RUST,anchor='rm')
+    write(im,x+width,y,count,text,ACCENT,anchor='rm')
 
 
 def supplies_page(art, title, orders, i):
-    im = book()
+    im = panel()
     im.alpha_composite(art.head(), (112,84))
-    heading(im,176,108,'Materials')
-    write(im,680,108,title,31,UMBER,407)
+    write(im,178,108,'Materials',32)
+    write(im,1166,108,title,24,MUTED,630,'rm',False)
     items = orders[i]
     rows = (len(items)+1)//2
     pitch = min(104,388//rows)
@@ -116,48 +74,49 @@ def supplies_page(art, title, orders, i):
         x = 111 + 566*col
         y = 356 + (2*row-rows+1)*pitch//2
         item(im,art,node,n,x,y,484,min(84,pitch-6),28 if rows<6 else 25)
-    hint = 'Pause here to gather your blocks.'
+    hint = 'These totals cover the whole build.'
     if WATER in dict(items):
-        hint = 'Reuse one bucket for every pour.'
-    write(im,112,594,hint,22,UMBER,484,bold=False)
-    write(im,1165,594,f'Page {i+1} of {len(orders)}',23,UMBER,anchor='rm')
+        hint = 'You can reuse the water bucket.'
+    write(im,112,594,hint,22,MUTED,484,bold=False)
+    write(im,1165,594,f'Page {i+1} of {len(orders)}',23,MUTED,anchor='rm')
     return im
 
 
 def plan_page(art, doc, shot, step):
-    im = book()
+    im = panel()
     view, grid, (w,h,d), materials, level = drawing(doc,shot)
     cols,rows = [max(axis)+1 for axis in zip(*grid)]
-    heading(im,111,108,view)
+    write(im,111,108,{'Side elevation':'Side view','Front elevation':'Front view'}.get(view,view),30)
     title = shot['label']
     if title == 'Feature detail' and 'moon lantern' in shot['note'].lower():
         title = 'Moon lantern'
-    heading(im,680,108,title,408)
+    write(im,680,108,{'Feature detail':'Detail','Roof course':'Roof','Stair profile':'Stairs',
+                      'Starting outline':'Outline','Wall layout':'Walls'}.get(title,title),30)
     cell = max(1,min(84,448//cols,330//rows))
     x0,y0 = 370-cols*cell//2,370-rows*cell//2
     pen = ImageDraw.Draw(im)
     for j in range(rows):
         for i in range(cols):
             x,y = x0+i*cell,y0+j*cell
-            pen.rectangle((x,y,x+cell-1,y+cell-1),'#f5deae','#d6b47d')
+            pen.rectangle((x,y,x+cell-1,y+cell-1),'#283134',LINE)
             if (i,j) in grid:
                 node, count = grid[i,j]
-                pen.rectangle((x,y,x+cell-1,y+cell-1),'#624f40')
+                pen.rectangle((x,y,x+cell-1,y+cell-1),'#4a585e')
                 size = max(1,cell-2)
                 im.alpha_composite(art.face(node).resize((size,size),NEAREST),(x+int(cell>2),y+int(cell>2)))
                 if count > 1 and cell>=16:
-                    write(im,x+cell//2,y+cell//2,count,min(24,cell-3),CREAM,anchor='mm',outline=2)
+                    write(im,x+cell//2,y+cell//2,count,min(24,cell-3),INK,anchor='mm',outline=2)
     for a,b,c,d1 in [(x0,y0-23,x0+cols*cell,y0-23),(x0-24,y0,x0-24,y0+rows*cell)]:
-        pen.line((a,b,c,d1),UMBER,2)
+        pen.line((a,b,c,d1),MUTED,2)
         for x,y in ((a,b),(c,d1)):
-            pen.rectangle((x-3,y-3,x+3,y+3),UMBER)
+            pen.rectangle((x-3,y-3,x+3,y+3),MUTED)
     for x,y,n in [(370,y0-23,cols),(x0-24,370,rows)]:
-        pen.rectangle((x-17,y-13,x+17,y+13),PAPER)
-        write(im,x,y,n,21,RUST,anchor='mm')
+        pen.rectangle((x-17,y-13,x+17,y+13),PANEL)
+        write(im,x,y,n,21,ACCENT,anchor='mm')
     stacked = any(q>1 for _,q in grid.values())
     foot = {'Top view':'Front edge', 'Front elevation':'Base', 'Side elevation':'Front  →  Back'}[view]
-    write(im,353,594,foot+'    ·    1 square = 1 block' if not stacked else 'Numbers show stack heights',21,UMBER,488,'mm')
-    write(im,680,194,f'{w} wide  ×  {d} deep  ×  {h} high',26,RUST,481)
+    write(im,353,594,foot+'    ·    1 square = 1 block' if not stacked else 'Numbers show how high to stack the blocks',21,MUTED,488,'mm')
+    write(im,680,194,f'{w} wide  ×  {d} deep  ×  {h} high',26,ACCENT,481)
     for size in range(27,15,-1):
         lines = wrap(shot['note'],size,482)
         if len(lines)*(size+6)<=148:
@@ -172,45 +131,55 @@ def plan_page(art, doc, shot, step):
         for j,(node,n) in enumerate(ranked[:6]):
             x,y = 680+(j%2)*250,417+48*(j//2)
             item(im,art,node,n,x,y,228,42,17)
-    write(im,680,594,f'Step {step}',23,UMBER)
-    write(im,1166,594,f'Level {level}' if len(ranked)<=6 else 'See step for full list',22,UMBER,anchor='rm')
+    write(im,680,594,f'Step {step}',23,MUTED)
+    write(im,1166,594,f'Level {level}' if len(ranked)<=6 else 'Full list in this step',22,MUTED,anchor='rm')
     return im
 
 
 def opening(art, doc):
     im = Image.new('RGBA',SIZE)
     xs,_,zs = zip(*(c['place'] for c in doc['clicks']))
-    sub = f'{max(xs)-min(xs)+1} × {max(zs)-min(zs)+1} plot    ·    {len(xs):,} placements'
-    width = min(970, max(430, int(font(34).getlength(doc['title']))+124))
-    rim(ImageDraw.Draw(im),32,30,width,98,(36,25,22,219),'#cf9d63','#231610')
-    im.alpha_composite(art.head(), (54,55))
-    heading(im,125,63,doc['title'][:40],width-116,2,CREAM)
-    write(im,127,101,sub,20,HONEY,width-120)
+    sub = f'{max(xs)-min(xs)+1} × {max(zs)-min(zs)+1} blocks'
+    width = min(1180, max(330, math.ceil(font(30).getlength(doc['title']))+112))
+    ImageDraw.Draw(im).rectangle((32,28,32+width,120),HUD)
+    im.alpha_composite(art.head(), (52,50))
+    write(im,118,55,doc['title'],30,INK,width-100)
+    write(im,118,94,sub,20,MUTED,bold=False)
     return im
+
+
+PHASE = {'Shell':'Walls', 'Access':'Stairs', 'Upper':'Upper floor',
+         'Interior':'Inside', 'Exterior':'Outside'}
 
 
 def gameplay(art, idx, count, phase, note, items):
     im = Image.new('RGBA',SIZE)
     pen = ImageDraw.Draw(im)
-    dark = (34,24,23,222)
-    lines = wrap(note,24,996)
-    title = f'Step {idx} of {count}    ·    {phase}'
-    width = min(1176, max(int(font(21).getlength(title)),
-                          *(int(font(24).getlength(t)) for t in lines))+50)
-    rim(pen,32,30,width,58+31*len(lines),dark,'#bd915d','#211713')
-    write(im,54,55,title,21,HONEY,width-43)
+    lines = wrap(note,23,960)
+    title = f'Step {idx} of {count}   ·   {PHASE.get(phase,phase)}'
+    width = min(1200, math.ceil(max(font(18).getlength(title),
+                     *(font(23).getlength(t) for t in lines)))+38)
+    pen.rectangle((32,28,32+width,77+30*len(lines)),HUD)
+    write(im,50,51,title,18,ACCENT,width-34)
     for j,t in enumerate(lines):
-        write(im,54,88+j*31,t,24,CREAM,width-43)
-    x = 32
+        write(im,50,82+j*30,t,23,INK,width-34)
+
+    # One strip for the whole step. Each batch holds at most three materials.
+    entries = []
     for node,num in items:
-        label = name(node)
-        qty = f'× {num}'
-        w = min(394,106+round(font(22).getlength(label)+font(23).getlength(qty)))
-        rim(pen,x,618,w,70,dark,'#bd915d','#211713')
-        im.alpha_composite(art.icon(node,52),(x+10,627))
-        write(im,x+72,652,label,22,CREAM,w-106-round(font(23).getlength(qty)))
-        write(im,x+w-15,652,qty,23,HONEY,anchor='rm')
-        x += w+9
+        label,qty = name(node),f'× {num}'
+        amount = math.ceil(font(21).getlength(qty))
+        width = min(400,86+math.ceil(font(21,False).getlength(label))+amount)
+        entries.append((node,label,qty,amount,width))
+    x = 32
+    pen.rectangle((x,632,x+sum(e[-1] for e in entries),690),HUD)
+    for node,label,qty,amount,width in entries:
+        if x>32:
+            pen.line((x,644,x,678),LINE,2)
+        im.alpha_composite(art.icon(node,42),(x+9,640))
+        write(im,x+58,661,label,21,INK,width-81-amount,bold=False)
+        write(im,x+width-14,661,qty,21,ACCENT,anchor='rm')
+        x += width
     return im
 
 
@@ -233,7 +202,7 @@ def timeline(doc, edit):
             yield at(s), s['frames'], opening(art,doc)
 
     for i,(key,a,b) in enumerate(groups,1):
-        phase,note = (a['label'],a['guide']) if 'guide' in a else descriptions[key]
+        phase,note = (a.get('topic',a['label']),a['guide']) if 'guide' in a else descriptions[key]
         items = list(tally(doc['clicks'][a['first']-1:b['last']]).items())
         frames = at(b)+b['frames']-at(a)
         parts = math.ceil(len(items)/3)
