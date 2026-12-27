@@ -49,11 +49,14 @@ class Tests(unittest.TestCase):
         self.assertEqual(d['clicks'],compile_plan('Japanese mountain house')['clicks'])
         self.assertEqual(review(d),[])
         self.assertEqual(len(d['shots']),39)
-        self.assertEqual(len(d['clicks']),1125)
+        self.assertEqual(len(d['clicks']),1124)
         blocks={tuple(c['place']):c['item'] for c in d['clicks']}
         for y in range(1,6):
             self.assertIn((5,y,3-y),blocks)
-            for h in (1,2):self.assertNotIn((5,y+h,3-y),blocks)
+            for h in (1,2,3):self.assertNotIn((5,y+h,3-y),blocks)
+        from review_plan import reachable
+        self.assertIn((0,5,1),reachable(set(blocks),(0,0,10)))
+        self.assertNotIn((0,5,1),reachable(set(blocks)|{(5,5,1)},(0,0,10)))
         self.assertTrue(all((0,y,z) not in blocks for z in range(1,10) for y in (1,2)))
         self.assertEqual(sum(v=='sea_lantern' and z==3 and y>=7 for (x,y,z),v in blocks.items()),11)
         with self.assertRaises(ValueError):compile_plan('plan:../foo')

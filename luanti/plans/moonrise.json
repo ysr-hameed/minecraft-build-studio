@@ -1035,7 +1035,7 @@
   ],
   [
    "upper",
-   "Deck the upper room. Leave the last three stair treads open.",
+   "Deck the upper room. Leave the last four stair treads open.",
    [
     [
      "birch_planks",
@@ -1059,10 +1059,10 @@
      "birch_planks",
      5,
      5,
+     2,
      1,
      1,
-     1,
-     2
+     1
     ]
    ]
   ],

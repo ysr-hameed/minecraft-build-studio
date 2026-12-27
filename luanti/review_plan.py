@@ -1,8 +1,27 @@
 """Preflight the actual action ledger before a cloud recording."""
-import argparse, json, math, sys
-from collections import Counter
+import argparse, json, math
+from collections import Counter, deque
 from pathlib import Path
 from planner import compile_plan
+
+def reachable(blocks, start):
+    """Walk, climb one block and check the extra head clearance during each jump."""
+    def stand(x,y,z):
+        return (x,y,z) in blocks and all((x,y+h,z) not in blocks for h in (1,2))
+    if not stand(*start):return set()
+    queue=deque([start])
+    seen={start}
+    while queue:
+        x,y,z=queue.popleft()
+        for dx,dz in ((-1,0),(1,0),(0,-1),(0,1)):
+            for dy in (0,-1,1):
+                q=(x+dx,y+dy,z+dz)
+                if q in seen or not stand(*q):continue
+                if dy==1 and (x,y+3,z) in blocks:continue
+                if dy==-1 and (x+dx,y+2,z+dz) in blocks:continue
+                seen.add(q)
+                queue.append(q)
+    return seen
 
 def review(doc):
     actions=doc['clicks']
@@ -15,6 +34,10 @@ def review(doc):
         if q in placed or (anchor[1]>=0 and anchor not in placed) or math.dist(q,anchor)!=1:
             raise ValueError(f'Duplicate or unsupported block at {q}')
         placed.add(q)
+    if doc['direction'].get('alpine'):
+        route=reachable(placed,(0,0,10))
+        for landing in [(0,0,1),(-4,0,1),(1,0,-2),(5,5,-2),(0,5,1),(3,5,-2)]:
+            if landing not in route:raise ValueError(f'Blocked Moonrise approach to {landing}')
     numbers=[i for s in shots if 'first' in s for i in range(s['first'],s['last']+1)]
     if numbers!=list(range(1,len(actions)+1)):raise ValueError('The camera list skips or duplicates work')
     spans=[max(a)-min(a)+1 for a in zip(*placed)]

@@ -35,8 +35,8 @@ def inn():
     step('access','Rise five blocks along the right wall, starting just inside the entrance.',
          *[b(ash,5,1,3-y,1,y,1) for y in range(1,6)])
     step('upper','Tie the posts with a 13 × 8 beam. Join the stair at the side.',*rim(post,-6,5,-4,13,8))
-    step('upper','Deck the upper room. Leave the last three stair treads open.',
-         b(ash,-5,5,-3,10,1,6),b(ash,5,5,-3),b(ash,5,5,1,1,1,2))
+    step('upper','Deck the upper room. Leave the last four stair treads open.',
+         b(ash,-5,5,-3,10,1,6),b(ash,5,5,-3),b(ash,5,5,2))
     step('upper','Place 5-high vermilion columns on a 9 × 7 footprint.',
          *[b(red,x,6,z,1,5) for z in (-3,3) for x in (-4,4)])
     step('upper','Frame the rear mountain view with a dark sill and four rows of glazing.',

@@ -4,7 +4,7 @@ Give the agent a building idea. It should design a complete project, run [Junipe
 
 ## What a finished project looks like
 
-[Moonrise Inn](tsukimi.py) demonstrates a 20 × 18 plot, 39 lessons and 1,125 actions. Two furnished floors connect by a staircase. Gold tips lift the two roofs, and an eleven-lamp moon lights the front screen. A maple frames the approach beside a lantern pond. A snow-capped mountain rises behind the inn. Use the [editable plan](plans/moonrise.json) to study the sequence. For a new commission, change the layout, signature feature, circulation, rooms and landscape to match the brief.
+[Moonrise Inn](tsukimi.py) demonstrates a 20 × 18 plot, 39 lessons and 1,124 actions. Two furnished floors connect by a staircase. Gold tips lift the two roofs, and an eleven-lamp moon lights the front screen. A maple frames the approach beside a lantern pond. A snow-capped mountain rises behind the inn. Use the [editable plan](plans/moonrise.json) to study the sequence. For a new commission, change the layout, signature feature, circulation, rooms and landscape to match the brief.
 
 | Output | What to check |
 | --- | --- |
