@@ -67,9 +67,9 @@ def review(doc):
     if not set(styles).intersection({'sea_lantern','glowstone'}):notes.append('Check the night reveal. No placed light source.')
     if y>=9 and doc.get('shots') and not any(s['phase']=='access' for s in doc['shots']):
         notes.append('Review circulation and access for any occupied upper level.')
-    platforms=sum('scaffold' in s for s in shots)
+    hovers=sum(bool(c.get('flight')) for c in actions)
     for line in [doc['title'],f'Plot {x} × {z}, height {y}',f'{count} placements, {len(actions)-count} blocks dug, {chapters} steps, {len(styles)} item IDs',
-                 f'{len(numbers)} actions covered by {sum("first" in s for s in shots)} work shots, {platforms} shots on temporary platforms']:
+                 f'{len(numbers)} actions covered by {sum("first" in s for s in shots)} work shots, {hovers} placements while hovering']:
         print(line)
     for note in notes:print('Review — '+note)
     return notes

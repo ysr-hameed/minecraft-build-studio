@@ -1,5 +1,6 @@
 """Plan and replay the worker's actual footing and aimed block face, in plan coordinates."""
 import math
+from itertools import permutations
 
 EYE = 1.62
 REACH = 4.5
@@ -71,17 +72,82 @@ def walk(a,b):
     return a[1]==b[1] and abs(a[0]-b[0])+abs(a[2]-b[2])<=1
 
 
-def platform(base, solid):
-    """Temporary timber under a single stationary shot, from solid ground up."""
+def airborne(base, solid):
+    return base[1]>=0 and base not in solid
+
+
+def free(base, solid, water):
+    # Feet are just above the base cell. The body spans two clear cells.
     x,h,z = base
-    cells = []
-    while h>=0 and (x,h,z) not in solid:
-        cells.append((x,h,z))
-        h -= 1
-    return cells[::-1]
+    return (h>=-1 and base not in water and
+            all(p not in solid and p not in water for p in ((x,h+1,z),(x,h+2,z))))
 
 
-def station(c, solid, last, props, water, indoor, following=None):
+def approach(a, b, solid, water):
+    """Return the start and bends of a short flight, excluding the destination.
+
+    Axis-aligned legs keep the entire .6-wide body in the checked columns.
+    Rise before crossing a lip and fly clear of a ledge before descending.
+    A flat walk needs no extra waypoints. None means use a separate take.
+    """
+    if a is None or a==b:
+        return []
+    if walk(a,b) and not (airborne(a,solid) or airborne(b,solid)):
+        return []
+    axes = (1,0,2) if b[1]>a[1] else (0,2,1)
+    if sum(abs(a[i]-b[i]) for i in axes)>4:
+        return None
+    if a[1]==b[1] and not (airborne(a,solid) or airborne(b,solid)):
+        return None
+    if not free(a,solid,water):
+        return None
+    for order in permutations(i for i in axes if a[i]!=b[i]):
+        here = list(a)
+        path = []
+        for axis in order:
+            path.append(feet(here))
+            step = 1 if b[axis]>here[axis] else -1
+            while here[axis]!=b[axis]:
+                here[axis] += step
+                if not free(tuple(here),solid,water):
+                    break
+            else:
+                continue
+            break
+        else:
+            return path
+    return None
+
+
+def arrival(previous, base, solid, water):
+    """Keep nearby flights continuous even when the edit changes cameras."""
+    if previous is None or previous['item']=='dig':
+        return []
+    origin = station_base(previous)
+    path = approach(origin,base,solid,water)
+    if path is not None:
+        return path
+    # A distant work area needs an edit. Show the final rise or descent in
+    # the new view, without sweeping through intervening walls or ceilings.
+    if not (previous.get('flight') or airborne(base,solid)):
+        return []
+    x,h,z = base
+    delta = max(-2,min(2,origin[1]-h))
+    while delta:
+        start = x,h+delta,z
+        if free(start,solid,water):
+            path = approach(start,base,solid,water)
+            if path:
+                return path
+        delta += 1 if delta<0 else -1
+    return []
+
+
+def travel_time(path, dest):
+    return sum(math.dist(a,b) for a,b in zip(path,path[1:]+[dest]))*.30
+
+
+def station(c, solid, last, water, indoor, following=None):
     x,y,z = q = tuple(c['place'])
     supports = list(anchors(q,solid,c['item']=='water_bucket'))
     if not supports or q in solid:
@@ -101,40 +167,51 @@ def station(c, solid, last, props, water, indoor, following=None):
             continue
         for h in range(max(-1,y-4),y+2):
             base = u,h,w
-            if base in water or (u,h+1,w) in water:
-                continue
-            if (u,h+1,w) in solid or (u,h+2,w) in solid:
+            if not free(base,solid,water):
                 continue
             eye = eyes(base)
             if math.dist(eye,q)>4.95:
                 continue
-            temp = h>=0 and base not in solid
-            if temp and (h>y or c['item']=='water_bucket'):
+            flying = airborne(base,solid)
+            if flying and (h>y or y<2 or c['item']=='water_bucket'):
                 continue
             cost = abs(math.hypot(dx,dz)-1.8)+.5*abs(h-y+1)
             if along is not None:
                 cost += .55*abs(base[along]-q[along])
-            if temp:
-                cost += 15
+            if flying:
+                # Prefer a real floor for low work. Stay aloft along a high row.
+                cost += 1.25 if last is None or not airborne(last,solid) else .55
             if last is not None:
                 cost += .42*math.dist(last,base)
-                if not walk(last,base) or (temp or props) and base!=last:
-                    cost += 4
-            # Prefer the floor directly around the work over bare ground outside.
+                if not walk(last,base):
+                    if h!=last[1] or flying or airborne(last,solid):
+                        cost += .35 + .4*max(0,abs(u-last[0])+abs(w-last[2])-1)
+                    else:
+                        cost += 4
             if y>0 and h<0 and (x,0,z) in solid:
                 cost += 2
-            choices.append((cost,base,temp))
-    for _,base,temp in sorted(choices):
-        scaffold = platform(base,solid) if temp else []
-        if q in scaffold or any(p in water for p in scaffold):
-            continue
-        occupied = solid.union(scaffold) if scaffold else solid
+            choices.append((cost,base,flying))
+    fallback = None
+    for cost,base,flying in sorted(choices):
+        if fallback and cost>=fallback[0]+4:
+            break
         eye = eyes(base)
-        face = aim(eye,q,supports,occupied)
+        face = aim(eye,q,supports,solid)
         if face:
             anchor,hit = face
-            return base,scaffold,dict(stride=feet(base),eye=eye,anchor=list(anchor),hit=hit)
-    return None
+            pose = dict(stride=feet(base),eye=eye,anchor=list(anchor),hit=hit,flight=flying)
+            path = approach(last,base,solid,water)
+            if path is not None:
+                return base,pose,path
+            if fallback is None:
+                fallback = cost,base,pose
+    if fallback:
+        return fallback[1],fallback[2],None
+
+
+def station_base(c):
+    x,y,z = c['stride']
+    return x,round(y-.51),z
 
 
 def validate(doc):
@@ -152,27 +229,39 @@ def validate(doc):
         if s['first']!=index or s['last']<index or s['last']>len(doc['clicks']):
             raise ValueError('Missing or repeated work in camera list')
         last = None
-        props = list(map(tuple,s.get('scaffold',[])))
+        if s.get('scaffold'):
+            raise ValueError('Recompile the blueprint for creative flight.')
         for c in doc['clicks'][index-1:s['last']]:
             q = tuple(c['place'])
             if not all(k in c for k in ('stride','eye','hit','delay','anchor')):
                 raise ValueError(f'Missing worker pose at action {index}. Recompile this blueprint.')
             x,y,z = c['stride']
             base = x,round(y-.51),z
-            occupied = solid.union(props) if props else solid
             digging = c['item']=='dig'
-            if (q in seen or q in props or c.get('flight') or list(c['stride'])!=feet(base)
-                    or not all(isinstance(n,int) for n in base)
-                    or (props and props!=platform(base,solid)) or (not digging and (base in water
-                    or (x,base[1]+1,z) in water)) or not can_stand(base,occupied,q)
-                    or list(c['eye'])!=eyes(base) or not .2<=c['delay']<=10
-                    or (last and (not walk(last,base) or (last!=base and c['delay']<.32)))):
+            flying = airborne(base,solid)
+            if (q in seen or c.get('flight',False) is not flying or list(c['stride'])!=feet(base)
+                    or not all(type(n) is int for n in base)
+                    or (digging and (flying or not can_stand(base,solid,q)))
+                    or (not digging and (not free(base,solid,water)
+                        or (flying and (q[1]<2 or base[1]>q[1] or c['item']=='water_bucket'))
+                        or q in ((x,base[1]+1,z),(x,base[1]+2,z))))
+                    or list(c['eye'])!=eyes(base) or not .24<=c['delay']<=10):
                 raise ValueError(f'Unsafe worker position or movement at action {index}, {q}')
+            path = c.get('approach',[])
+            if last is None and not digging:
+                previous = doc['clicks'][index-2] if index>1 else None
+                expected = arrival(previous,base,solid,water)
+            else:
+                expected = approach(last,base,solid,water)
+            if (path!=expected or (digging and path)
+                    or (path and c['delay']<travel_time(path,c['stride'])+.24)
+                    or (last and last!=base and not path and c['delay']<.32)):
+                raise ValueError(f'Unsafe worker movement at action {index}, {q}')
             if digging:
                 top=[q[0],q[1]+.5,q[2]]
                 if (q not in to_dig or list(q)!=c['anchor'] or c['hit']!=top or base==q
                         or c['eye'][1]<=top[1] or math.dist(c['eye'],top)>REACH
-                        or not clear(c['eye'],top,occupied) or props or s['label']!='Dig'):
+                        or not clear(c['eye'],top,solid) or s['label']!='Dig'):
                     raise ValueError(f'Unsafe excavation at action {index}, {q}')
                 solid.remove(q)
                 to_dig.remove(q)
@@ -183,7 +272,7 @@ def validate(doc):
                 raise ValueError(f'Uncleared ground at action {index}, {q}')
             pour = c['item']=='water_bucket'
             anchor = tuple(c['anchor'])
-            face = aim(c['eye'],q,[anchor],occupied) if anchor in anchors(q,solid,pour) else None
+            face = aim(c['eye'],q,[anchor],solid) if anchor in anchors(q,solid,pour) else None
             if not face or c.get('hit')!=face[1]:
                 raise ValueError(f'Blocked or unreachable face at action {index}, {q}')
             if not pour:

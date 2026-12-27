@@ -102,7 +102,7 @@ end
 core.register_entity('film:worker',{
  initial_properties={physical=false,collide_with_objects=false,pointable=false,static_save=false,
  visual="mesh",mesh="character.b3d",textures={"jun_scout.png"},visual_size={x=1.08,y=1.08},glow=3,
- collisionbox={-.3,0,-.3,.3,1.85,.3},makes_footstep_sound=true}
+ collisionbox={-.3,0,-.3,.3,1.85,.3},makes_footstep_sound=false}
 })
 core.register_entity('film:held',{
  initial_properties={physical=false,pointable=false,static_save=false,visual="wielditem",
@@ -130,11 +130,21 @@ end
 core.register_globalstep(function(dt)
  if travel then
   local m=travel
-  m.elapsed=math.min(m.elapsed+dt,m.span)
+  -- A slow tick may lengthen a flight but must never skip a bend.
+  m.elapsed=math.min(m.elapsed+math.min(dt,.06),m.span)
   local k=m.elapsed/m.span
-  worker:move_to(m.a+(m.b-m.a)*k,true)
-  if m.turn then worker:set_yaw(m.yaw+m.turn*k*k*(3-2*k)) end
-  if k>=1 then travel=nil end
+  local t=m.flying and k*k*(3-2*k) or k
+  worker:move_to(m.a+(m.b-m.a)*t,true)
+  local turn=(m.done+m.elapsed)/m.total
+  worker:set_yaw(m.yaw+m.turn*turn*turn*(3-2*turn))
+  if k>=1 then
+   if #m.rest==0 then travel=nil
+   else
+    m.done=m.done+m.span
+    m.a,m.b,m.elapsed=m.b,table.remove(m.rest,1),0
+    m.span=vector.distance(m.a,m.b)*.30
+   end
+  end
  end
  if not drift or not player or not player:is_player() then return end
  drift.t=math.min(drift.t+dt/drift.hold,1)
@@ -150,35 +160,33 @@ local function equip(id)
  if id=="water_bucket" then n="bucket:bucket_water" end
  held:set_properties({wield_item=n,textures={n}})
 end
--- Build and remove the temporary work platform while the shutter is closed.
--- It never serves as an anchor for the finished building.
-local scaffold={}
-local function platform(cells)
- for _,q in ipairs(scaffold) do core.remove_node(loc(q)) end
- scaffold=cells or {}
- for _,q in ipairs(scaffold) do
-  local p=loc(q)
-  assert(core.get_node(p).name=="air","Occupied scaffold at "..core.pos_to_string(p))
-  core.set_node(p,{name="default:wood"})
- end
-end
-
 local function act(i,immediate)
  local c=plan.clicks[i]
  local dest=loc(c.stride)
  local face=loc(c.hit)-loc(c.eye)
  local yaw=core.dir_to_yaw(face)
+ local start=c.approach and loc(c.approach[1]) or dest
  if immediate then
-  worker:set_pos(dest)
+  -- Set up behind the slate. Flight itself starts after the shutter opens.
+  worker:set_pos(start)
   worker:set_animation({x=0,y=79},25,0,true)
   worker:set_yaw(yaw)
   travel=nil
  else
-  local prev=loc(plan.clicks[i-1].stride)
+  local prev=worker:get_pos()
   local current=worker:get_yaw()
-  travel={a=prev,b=dest,span=c.delay-.1,elapsed=0,yaw=current,
-          turn=(yaw-current+math.pi)%(2*math.pi)-math.pi}
-  if vector.distance(prev,dest)>.01 then
+  local rest={}
+  if c.approach then
+   assert(vector.distance(prev,start)<.02,"Wrong flight origin at "..i)
+   for j=2,#c.approach do rest[#rest+1]=loc(c.approach[j]) end
+  end
+  rest[#rest+1]=dest
+  local next_pos=table.remove(rest,1)
+  local duration=c.approach and c.delay-.24 or c.delay-.20
+  travel={a=prev,b=next_pos,rest=rest,done=0,total=duration,flying=c.approach,
+          span=c.approach and vector.distance(prev,next_pos)*.30 or duration,
+          elapsed=0,yaw=current,turn=(yaw-current+math.pi)%(2*math.pi)-math.pi}
+  if not c.approach and not c.flight and vector.distance(prev,dest)>.01 then
    worker:set_animation({x=168,y=187},32,0,true)
   else
    worker:set_animation({x=0,y=79},25,0,true)
@@ -196,8 +204,12 @@ local function check_pose(c,i)
  local eye=pos+V(0,1.62,0)
  local hit=loc(c.hit)
  local support=core.get_node(vector.round(pos-V(0,.51,0))).name
- assert(core.registered_nodes[support].walkable and vector.distance(eye,loc(c.eye))<.02,
-        "Worker off station at "..i)
+ assert(vector.distance(eye,loc(c.eye))<.02,"Worker off station at "..i)
+ assert(core.registered_nodes[support].walkable == (not c.flight),"Wrong footing at "..i)
+ for _,height in ipairs({.49,1.49}) do
+  local cell=core.get_node(vector.round(pos+V(0,height,0))).name
+  assert(not core.registered_nodes[cell].walkable,"Blocked worker at "..i)
+ end
  assert(vector.distance(eye,hit)<=4.51,"Out of reach at "..i)
  local ray=core.raycast(eye,hit+vector.direction(eye,hit)*.03,false,false)
  local pointed=ray:next()
@@ -242,7 +254,6 @@ local function shoot()
   end
   drift=nil
   travel=nil
-  platform(shot.scaffold)
   if shot.sun then core.set_timeofday(shot.sun) end
   player:set_fov(shot.fov or 0, false, 0)
   camera(loc(shot.eye),loc(shot.target))
@@ -283,7 +294,7 @@ local function shoot()
    -- still travelling. Finish the turn, swing, then make contact.
    if travel then core.after(.03,step);return end
    worker:set_animation({x=189,y=198},32,0,false)
-   core.after(.1,function()
+   core.after(.13,function()
     check_pose(clicks[i],i)
     place(i)
     mark("BLOCK "..i)
@@ -295,15 +306,23 @@ local function shoot()
      core.after(last_pour and 2.6 or .57,advance)
      return
     end
-    i=i+1
-    act(i,false)
-    core.after(clicks[i].delay-.1,step)
+    -- Keep the tool and the contact pose visible before the next move.
+    core.after(.07,function()
+     i=i+1
+     act(i,false)
+     core.after(clicks[i].delay-.20,step)
+    end)
    end)
   end
   core.after(settle,function()
    uncover()
    mark('SHOT '..index)
-   core.after(.28,step)
+   if clicks[i].approach then
+    core.after(.16,function()
+     act(i,false)
+     core.after(clicks[i].delay-.20,step)
+    end)
+   else core.after(.28,step) end
   end)
  end
  act(config.shots[1].first or 1,true)

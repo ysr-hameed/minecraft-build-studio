@@ -38,7 +38,7 @@ def guide(doc,edit,dest):
                 c=actions[i-1]
                 x,y,z=c['place']
                 if c['item']=='dig':continue
-                out.writerow([i,c['chapter'],y,x-min(xs)+1,max(zs)-z+1,x,y-depth,-z,nodes[c['item']],shot['at'],'platform' if shot.get('scaffold') else 'supported'])
+                out.writerow([i,c['chapter'],y,x-min(xs)+1,max(zs)-z+1,x,y-depth,-z,nodes[c['item']],shot['at'],'hover' if c.get('flight') else 'land' if c.get('approach') else 'supported'])
     def font(size):
         return ImageFont.truetype('/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf',size)
     mint,ivory='#88efd0','#fff8e8'

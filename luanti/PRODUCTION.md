@@ -7,7 +7,7 @@ For each new video, submit a fresh request with a unique take ID. A new topic ne
 ## Before offering topics
 
 1. Check the current main branch and your actual permissions. Confirm that you can read the repo, submit the approved plan with a new request, follow GitHub Actions and download artifacts. Check which of the two access methods below is available. A failed shell clone alone says nothing about the connected GitHub app.
-2. Read the design brief and check the requested mechanics against the plan format, `Build.schema.json`, `planner.py` and `film/init.lua`. The game supports more actions than the recorder. Never promise arbitrary gameplay. The recorder supports validated block placement, temporary platforms, rectangular digging, water pours and camera shots. For underground work use real excavation. For a new subject author a measured plan using those features.
+2. Read the design brief and check the requested mechanics against the plan format, `Build.schema.json`, `planner.py` and `film/init.lua`. The game supports more actions than the recorder. Never promise arbitrary gameplay. The recorder supports validated block placement, creative flight, rectangular digging, water pours and camera shots. For underground work use real excavation. For a new subject author a measured plan using those features.
 3. If access or a required game action is unavailable, state exactly what cannot run and what is missing. Stop at that point. Do not switch tools to create a different video, substitute a catalogue build, approximate digging with a hill, or ask the creator to run a patch. When the creator asks for a generator change, implement and test it separately.
 
 ## Submit one approved project

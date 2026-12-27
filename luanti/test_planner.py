@@ -32,40 +32,63 @@ class Tests(unittest.TestCase):
         doc=compile_plan('tiny forest observatory with a copper dome, telescope and garden lights')
         self.assertEqual(len(doc['clicks']),222)
         blocks=set()
-        starts={s['first']:s for s in doc['direction']['shots']}
-        for i,c in enumerate(doc['clicks'],1):
-            if i in starts:
-                platform=set()
-                for q in starts[i].get('scaffold',[]):
-                    a,b,d=q
-                    self.assertNotIn(tuple(q),blocks)
-                    self.assertTrue(b==0 or (a,b-1,d) in blocks|platform)
-                    platform.add(tuple(q))
+        self.assertFalse(any('scaffold' in s for s in doc['direction']['shots']))
+        for c in doc['clicks']:
             x,y,z=c['stride']
-            self.assertTrue(y<0 or (x,round(y-.51),z) in blocks|platform)
-            self.assertTrue(math.dist((x,y+1.48,z),c['place'])<5)
-            self.assertFalse(c.get('flight'))
+            supported=y<0 or (x,round(y-.51),z) in blocks
+            self.assertEqual(c['flight'],not supported)
+            self.assertTrue(math.dist(c['eye'],c['hit'])<=4.5)
             self.assertFalse(any((x,round(y+.3)+h,z) in blocks for h in (0,1)))
             blocks.add(tuple(c['place']))
-    def test_grounded_faces_and_platforms(self):
+
+    def test_vertical_flight_and_contact(self):
         from placement import validate, clear
         from route import stage
         cells=[[0,y,0] for y in reversed(range(8))]
         doc=stage(dict(title='Test post',clicks=[dict(place=p,item='stone') for p in cells],
             shots=[{'from':0,'end':8,'phase':'shell','chapter':1,'guide':'Build a post.'}]))
         self.assertEqual([c['place'][1] for c in doc['clicks']],list(range(8)))
-        self.assertTrue(any(s.get('scaffold') for s in doc['direction']['shots']))
+        self.assertEqual(len(doc['direction']['shots']),1)
+        self.assertFalse(doc['clicks'][0]['flight'])
+        self.assertTrue(doc['clicks'][-1]['flight'])
+        for a,b in zip(doc['clicks'],doc['clicks'][1:]):
+            self.assertFalse(b['cut'])
+            if a['stride']!=b['stride']:
+                self.assertEqual(b['approach'],[a['stride']])
+                self.assertGreater(b['stride'][1],a['stride'][1])
+                self.assertGreater(b['delay'],.5)
         for y,c in enumerate(doc['clicks']):
             self.assertEqual(c['anchor'],[0,y-1,0])
             self.assertEqual(c['hit'],[0,y-.5,0])
             self.assertGreater(c['eye'][1],y-.5)
             self.assertTrue(clear(c['eye'],c['hit'],{(0,n,0) for n in range(y)}))
         bad=copy.deepcopy(doc)
-        next(s for s in bad['direction']['shots'] if s.get('scaffold')).pop('scaffold')
+        next(c for c in bad['clicks'] if c.get('approach')).pop('approach')
         with self.assertRaisesRegex(ValueError,'Unsafe worker'):validate(bad)
         bad=copy.deepcopy(doc)
         bad['clicks'][0]['flight']=True
         with self.assertRaisesRegex(ValueError,'Unsafe worker'):validate(bad)
+
+    def test_flight_clearance_landing_and_replay(self):
+        from placement import approach,arrival,validate
+        # Lift over a ledge, cross, land. A ceiling blocks that route.
+        floor,ledge=(0,-1,0),(1,1,0)
+        wall={(1,0,0),ledge}
+        self.assertEqual(approach(floor,ledge,wall,set()),[[0,-.49,0],[0,1.51,0]])
+        self.assertEqual(approach(ledge,floor,wall,set()),[[1,1.51,0],[0,1.51,0]])
+        self.assertIsNone(approach(floor,ledge,wall|{(0,3,0)},set()))
+        self.assertIsNone(approach(floor,ledge,wall,{(0,1,0)}))
+        other=dict(item='stone',stride=[12,-.49,0])
+        self.assertEqual(arrival(other,(1,1,0),set(),set()),[[1,-.49,0]])
+        self.assertEqual(arrival(other,(1,1,0),{(1,0,0)},set()),[[1,.51,0]])
+        doc=compile_plan('tower')
+        moving=next(c for c in doc['clicks'] if c.get('approach') and not c['cut'])
+        delay=moving['delay']
+        moving['delay']=.30
+        with self.assertRaisesRegex(ValueError,'Unsafe worker movement'):validate(doc)
+        moving['delay']=delay
+        moving['approach'][0][0]+=1
+        with self.assertRaisesRegex(ValueError,'Unsafe worker movement'):validate(doc)
 
     def test_glass_blocks_placement_and_interior_stays_inside(self):
         from placement import validate, clear, walk

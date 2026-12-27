@@ -1,7 +1,7 @@
 """A single placement ledger, separately framed for each aspect ratio."""
 import math
 from itertools import groupby
-from placement import station, walk, validate
+from placement import station, arrival, travel_time, validate
 
 
 def stage(doc, excavation=None):
@@ -17,7 +17,6 @@ def stage(doc, excavation=None):
         if chap['phase']=='dig':continue
         start=chap['from']
         last=None
-        props=[]
         def shot(stop):
             nonlocal start
             if stop==start:return
@@ -26,7 +25,6 @@ def stage(doc, excavation=None):
                 first=start+1,last=stop,guide=chap['guide'],dt=.21,
                 weight=sum(c['delay'] for c in route)+.75)
             if chap.get('label'):take['topic']=chap['label']
-            if props:take['scaffold']=list(map(list,props))
             shots.append(take)
             start=stop
 
@@ -41,7 +39,7 @@ def stage(doc, excavation=None):
                 while (x,bottom-1,z) in remaining:bottom-=1
                 if bottom<y and (bottom==0 or (x,bottom-1,z) in solid):continue
                 following=pending[j+1]['place'] if j+1<len(pending) else None
-                result=station(c,solid,last,props,water,chap['phase']=='interior',following)
+                result=station(c,solid,last,water,chap['phase']=='interior',following)
                 if result:break
             else:
                 raise ValueError(f"Step {chap['chapter']}: no clear standing position or exposed support for "
@@ -50,14 +48,24 @@ def stage(doc, excavation=None):
             remaining.remove((x,y,z))
             counts[c['item']]=counts.get(c['item'],0)+1
             c['n']=counts[c['item']]
-            base,scaffold,pose=result
-            if last and (not walk(last,base) or props!=scaffold or i-start>=(32 if large else 25)
+            base,pose,path=result
+            # A Short gets about 1.5 s per highlight. Split long flights at
+            # a contact so a whole ascent cannot be squeezed into one frame.
+            if last and (path is None or i-start>=(32 if large else 25)
+                         or (i-start>=8 and any(a.get('approach') for a in actions[start:i]))
                          or math.dist(actions[i-1]['place'],c['place'])>3):
                 shot(i)
                 last=None
-            gap=math.dist(last,base) if last else 0
-            c.update(pose,cut=last is None,delay=max(.22 if large else .26,gap*.32))
-            last,props=base,scaffold
+            # A camera change must not skip a nearby takeoff or landing.
+            if i and last is None:
+                path=arrival(actions[i-1],base,solid,water)
+            if path:
+                pose['approach']=path
+                delay=travel_time(path,pose['stride'])+.24
+            else:
+                delay=.42 if last and base!=last else (.25 if large else .28)
+            c.update(pose,cut=last is None,delay=delay)
+            last=base
             if c['item']!='water_bucket':solid.add((x,y,z))
         shot(chap['end'])
     doc['direction']=dict(mode='adaptive',grounded=True,shots=shots,
@@ -177,6 +185,8 @@ def action_points(actions):
     for c in actions:
         x,y,z=c['stride']
         points.extend((c['place'],c['stride'],(x,y+1.9,z)))
+        for u,v,w in c.get('approach',[]):
+            points.extend(((u,v,w),(u,v+1.9,w)))
     return points
 
 
@@ -209,6 +219,8 @@ def visibility(cam, actions, walls, glass, platforms, strict=False):
         x,y,z=c['stride']
         if blocked(eye,q,solid):misses+=3
         if blocked(eye,(x,y+1.55,z),solid):misses+=1
+        for u,v,w in c.get('approach',[]):
+            if blocked(eye,(u,v+1.55,w),solid):misses+=1
         if strict and misses:return math.inf
         if c['item']=='dig':solid.discard(q)
         elif 'glass' not in c['item']:solid.add(q)
@@ -242,7 +254,7 @@ def work_views(doc,portrait):
             continue
 
         actions=clicks[first['first']-1:first['last']]
-        if (first['label']=='Foundation' and 0 in layers and not first.get('scaffold')
+        if (first['label']=='Foundation' and 0 in layers
                 and all(c['place'][1]==0 and c['stride'][1]<=.51 for c in actions)
                 and fits(layers[0],action_points(actions),portrait)
                 and visibility(layers[0],actions,walls,glass,set())==0):
@@ -255,10 +267,9 @@ def work_views(doc,portrait):
         # Keep nearby work together, including short changes of step.
         stop=j+1
         while (stop<min(j+32,len(shots)) and shots[stop]['label']==first['label']
-               and shots[stop]['chapter']-first['chapter']<3 and shots[stop]['last']-first['first']<165
-               and not (first.get('scaffold') or shots[stop].get('scaffold'))):
+               and shots[stop]['chapter']-first['chapter']<3 and shots[stop]['last']-first['first']<165):
             stop+=1
-        platforms=set(map(tuple,first.get('scaffold',[])))
+        platforms=set()
         angles=list(dict.fromkeys((heading,40,15,70,-30,-70,140,-140)))
         # Fit a run first. Shorten it only if the view is obstructed or
         # the builder would be too small to see at the wider distance.

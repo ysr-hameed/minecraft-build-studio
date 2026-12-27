@@ -119,7 +119,9 @@ def movie(world,data=None):
             moment=s['at']+max(0,min(1,offset))*frames/FPS
             events.append((moment,action['item'],action['place'][0]))
             foot=action.get('stride')
-            if foot and previous:
+            if action.get('flight') or action.get('approach'):
+                distance=0
+            elif foot and previous:
                 distance+=math.dist(previous,foot)
                 if distance>=1.28:
                     steps.append((moment,'grass' if foot[1]<0 else 'wood' if foot[1]<1 else 'hard',foot[0]))
