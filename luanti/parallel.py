@@ -99,8 +99,8 @@ if __name__=='__main__':
         doc=json.loads(Path('Blueprint.json').read_bytes())
         m=matrix(doc)
         if os.getenv('SINGLE')=='true':m['part']=[0]
-        style=os.getenv('JUNIPER_STYLE') or ('woodland' if 'style=woodland' in Path('request.txt').read_text().splitlines()[1:] else 'juniper')
-        if style not in ('juniper','woodland'):raise ValueError('Unknown style')
+        style=os.getenv('JUNIPER_STYLE') or next((s[6:].strip() for s in Path('request.txt').read_text().splitlines()[1:] if s.startswith('style=')),'juniper')
+        if style not in ('juniper','woodland','grove'):raise ValueError('Unknown style')
         print('style='+style)
         skin=doc.get('media',{}).get('skin') or os.getenv('JUNIPER_BUILDER') or next((s[5:].strip() for s in Path('request.txt').read_text().splitlines()[1:] if s.startswith('skin=')),'ember')
         if skin not in ('ember','glacier','original','custom'):raise ValueError('Unknown skin')

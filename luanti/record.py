@@ -17,6 +17,9 @@ def capture(world,take,engine,part=0,parts=1):
     if PORTRAIT:
         view=world/'view.conf'
         view.write_text(view.read_text().replace('screen_w = 1280',f'screen_w = {DIMENSIONS[0]}').replace('screen_h = 720',f'screen_h = {DIMENSIONS[1]}').replace('fov = 54','fov = 65'))
+    if (here/'juniper/textures/jun_shelf.png').exists():
+        with (world/'view.conf').open('a') as f:
+            f.write('\nmip_map = true\ntrilinear_filter = true\nambient_occlusion_gamma = 1.05\ntone_mapping = true\nfog_start = 0.68\n')
     shutil.copyfile(take,world/'take.json')
     doc=json.loads(take.read_bytes())
     shots=compose(doc)

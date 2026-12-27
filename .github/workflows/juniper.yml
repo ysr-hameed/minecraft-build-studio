@@ -25,7 +25,7 @@ on:
       style:
         description: Original Juniper art direction
         type: choice
-        options: [juniper, woodland]
+        options: [juniper, woodland, grove]
         default: juniper
       serial:
         description: Use one recorder per layout for limited runner capacity

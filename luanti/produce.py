@@ -178,7 +178,7 @@ if __name__=='__main__':
     ap.add_argument('--retake',action='store_true',help='Record an explicitly requested design again')
     ap.add_argument('--voice',choices=['off','slt'],default='off')
     ap.add_argument('--music',choices=['off','auto','approved'],default='auto')
-    ap.add_argument('--style',choices=['woodland','juniper'],default='woodland')
+    ap.add_argument('--style',choices=['woodland','juniper','grove'],default='woodland')
     ap.add_argument('--skin',choices=['ember','glacier','original','custom'],default='ember')
     args=ap.parse_args()
     if args.verify:
