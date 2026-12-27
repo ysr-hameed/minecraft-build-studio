@@ -23,6 +23,8 @@ def finish(folder):
         cards(doc,edit,root/'Guide')
         from plates import render
         render(doc,edit,root/'Guide')
+        from architecture import export
+        export(doc,root/'Guide')
         sp.run(['ffmpeg','-v','error','-nostdin','-y','-i',movie.resolve(),'-vf','ass=Guide.ass','-c:v','libx264',
                 '-preset','veryfast','-threads','4','-crf','18','-c:a','copy','-movflags','+faststart',target.resolve()],cwd=root/'Guide',check=True)
     else:

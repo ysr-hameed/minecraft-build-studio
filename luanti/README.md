@@ -13,11 +13,16 @@ Give the agent a building idea. It should design a complete project, run [Junipe
 | Guide/Step-materials.csv | Start time, exact Luanti material, node ID, quantity and unit per step |
 | Guide/Materials.csv and Blocks.csv | Project ledger and exact locations. Several creative IDs can map to one Luanti node. The shopping list combines them. |
 | Guide/Blueprints | Numbered levels with the front at row 1. Follow the letter key on each sheet. |
+| Guide/Details.csv | Times, viewing direction, dimensions and action ranges for the drawings shown in the tutorial |
+| Builder.png | The actual 64 × 32 Luanti skin shared by both recordings |
+| Guide/Architecture.json | Design notes and verified regions when supplied by a custom steps plan |
 | Studio ZIP | Both edits, guide, source cues, licenses and logs for checking the capture |
 
 Both edits use 25 fps H.264 and stereo AAC. The editor reuses an original OpenAI Sound cue, adjusts the mix around footsteps and placements and crossfades the loop. No fresh track is generated per run. Quantities are placed blocks. The water line counts pours from a reusable bucket. For example, a 6 × 4 pond can take nine pours and cover 24 cells.
 
 ## From idea to video
+
+For a custom walkable project use [the full design review](MASTER-PROMPT.md) and the compact [reviewed plan](plans/moonrise.json). Its optional `architecture` field adds real preflight tests. The older full schema and catalogue remain compatible without this field. The review checks positions on solid blocks in authored X, level, depth coordinates. Give the supporting block under the player for `entry` and each named destination. List open positions in `clear`. Define each detail by inclusive minimum and maximum coordinates and the expected counts for selected planner block IDs. Region counts cover the whole finished ledger, while tutorial counts cover only the current step. The program checks declared places and counts. It cannot judge the style or discover an undeclared room.
 
 1. For a new custom idea write a fresh plan in `luanti/plans/<name>.json`. Use lowercase letters, digits, hyphens and underscores for the name. Start with the full [schema](Build.schema.json) or use the shorter [Moonrise steps format](plans/moonrise.json). A step contains a phase, a specific instruction and a list of boxes. Each box gives the block ID, X, Y, depth, width, height and length. Y starts at zero and positive depth points toward the front. Use air only to cut holes in the current step.
 2. From luanti run `python3 review_plan.py --plan plans/<name>.json`. Inspect the dimensions, support, unique placements, covered actions, Creative positions and design warnings. A warning prompts a design review. A small build explicitly requested by the creator can stay small. Check clear entrances, stairs, interiors, feature placement and final views separately. An automated count cannot establish visual quality.
@@ -35,17 +40,20 @@ Check the Studio artifact after the package job. In parallel mode each edit entr
 
 ## Choose the look
 
-Use **woodland** for a classic pixel-block look. It adds original 16 × 16 grass edges, cutout foliage, large masonry courses, warm plank grain, clearer windows, a scarf and satchel for the builder and a neutral nine-slot hotbar for play. The film camera keeps the HUD hidden. The default **juniper** style retains the existing art.
+Use **woodland** for a classic pixel-block look. It adds original 16 × 16 grass edges, cutout foliage, large masonry courses, warm plank grain, clearer windows and a neutral nine-slot hotbar for play. The film camera keeps the HUD hidden. The default **juniper** style retains the existing terrain art.
 
 Select the style in the manual Actions form or add a separate line below the idea and take number in request.txt.
 
 ```text
-moonrise
-Take 4
+plan:moonrise
+Take 7
 style=woodland
+skin=ember
 ```
 
-For local play run `JUNIPER_STYLE=woodland JUNIPER_SKIN=ranger node art.cjs` before building or copying the juniper mod. Run `JUNIPER_SKIN=ranger node art.cjs` to restore the base artwork.
+The manual Actions form also has a skin selector. Ember uses a vermilion scarf, brass goggles and a sunset crest. Glacier uses turquoise, midnight blue and ice. Choose `original` to use the previous style-specific outfit. To supply your own, start with Builder.png from Studio, edit the pixel atlas and commit your PNG at `luanti/skins/custom.png` with `skin=custom`. Use a 64 × 32 Luanti atlas up to 256 KiB. The repository and artifacts are public. Use artwork you are comfortable sharing.
+
+For local play run `JUNIPER_STYLE=woodland JUNIPER_BUILDER=ember node art.cjs` before building or copying the juniper mod. Run `JUNIPER_BUILDER=original JUNIPER_SKIN=ranger node art.cjs` to restore the base artwork.
 
 ## Planner modes
 

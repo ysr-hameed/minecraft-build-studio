@@ -4,6 +4,26 @@ You are the architect, player director and editor. A named idea is a production 
 
 ## Design before choosing blocks
 
+Apply a full design review to every commission, including a one-sentence idea. Keep the requested scale. Decide the missing details yourself and check that they belong to this particular site, purpose and architectural tradition. Use the following passes before committing the take.
+
+### 1. Choose a silhouette
+
+Write three alternatives with different footprints, roof sections and approach sequences. Give each a front view and a side view. Compare how well each serves the brief, reads in portrait, supports its upper masses and gives the viewer something worth learning. Save the choice and the tradeoff in the plan's architecture concept. If two proposals differ only by palette or ornament, replace one.
+
+### 2. Resolve the building
+
+- Draw a plan for each occupied level. Establish the bay spacing, main axis, wall thickness, front door, stair opening, furniture and walking lines. Mark the exact cell where each path ends. Walk the approach to every room and back after the furniture and roof are in place. Check clearance over the jump between treads.
+- Draw the front, rear and both returns. State heights at the sill, lintel, floor, eaves and ridge. Describe how the roof turns each corner. Show where every projecting bay, roof or bridge meets a pier, beam, wall or deliberately expressed cantilever. Resolve the undersides that the low camera sees.
+- Compose three scales of detail. At a distance the mass and skyline tell the story. At street level the entry, bays and recesses give the facade depth. Close up, a repeated joint, lamp, railing or screen gives the viewer a small technique to borrow. Repeat one motif with a variation. Remove decoration that competes with the main feature.
+- Give each room a reason to exist, a usable activity, light and a route. Make the exterior answer the site. A cliff house needs a convincing footing and a way in. A gate needs a destination beyond it. For non-residential work adapt the route to the subject, such as abutment to abutment on a bridge.
+- Check the same composition in daylight and at dusk. Separate the roof from the skyline. Reserve a clear foreground for the approach. Keep trees, rails and lamps out of the camera path. Correct gaps in the backdrop before accepting the take.
+
+### 3. Prove the design
+
+For new walkable commissions use the compact steps format with an `architecture` object as shown in [the reviewed example](plans/moonrise.json). Include a named destination per occupied area, clear cells for doorways and landings, and measured regions for the defining feature, supporting structure and roof. Count the final contents of each inclusive region. Run `python3 review_plan.py --plan plans/<name>.json` from luanti. Correct the actual plan when a route or quantity fails. Keep the tests meaningful. A passing route checks movement on a block grid, so also inspect headroom, use, appearance and camera clearance.
+
+Reject the first pass if it has a featureless rear, inaccessible rooms, disconnected decoration, an unexplained floating mass, repetitive filler, generic instructions or a signature feature that vanishes in the phone crop. Fix and recheck the weak element. A smaller model should work on one elevation or level at a time, keeping the same origin and checking the combined plan after every change. If a catalogue option cannot satisfy the idea, author the boxes yourself.
+
 1. Extract the non-negotiable details of the request. Sketch three substantially different silhouettes in words. Choose the one that reads best from a front three-quarter view at phone size. Record the reason in a short design note. Plan a second view that reveals something new.
 2. Imagine a striking piece of fantasy architectural concept art. Translate it into buildable structure. Pick one memorable feature, such as a glowing moon set into a wall, a split waterfall between two inhabited towers, a suspended garden bridge or a cantilevered glass reading room. Draw its supports, load path, access and outline before decorating. Let that feature govern the shape of the building.
 3. Write a dimensioned footprint and elevation schedule. Include an entrance, circulation, a usable interior and a connection to the site. For a large house, aim for 24–48 meaningful chapters and roughly 900–2,200 placement actions. Treat these as planning ranges. Adding filler, thick solid roofs or repeated rows to meet a number fails design review. For bridges, towers, shrines and other subjects choose appropriate functions and scale.
@@ -23,6 +43,12 @@ For a model with a small context, work in passes. Save the occupied cells after 
 - Each tutorial cue must teach one repeatable operation. Prefer “Start two blocks in from the corner. Stack four posts three high.” Avoid “finish the wall.” Use real Luanti material names. Derive the full shopping list and each step quantity from the placement ledger. Count water pours separately. Keep the block cards on screen, even with a separate CSV.
 
 ## Film, edit and deliver
+
+Use Ember as the regular presenter. Choose Glacier when the creator requests a cool alternative. Preserve a selected custom skin in both layouts. Check the face, scarf and back crest in game. For an original design, plan a close shot with real standing space and a clear background. Do not reuse the inn's character coordinates for a different building.
+
+For the Short, open on the finished feature, cut to the first physical action, show the hardest joint and its payoff, and end with the lit silhouette. Review cuts at phone size. Preserve chronological construction and let a complex detail breathe. For the tutorial, teach a repeatable technique with a starting corner, counts, direction, spacing and a check at the end. Inspect the measured diagrams against the filmed steps and the CSV. Pause on the stair opening, corners and roof setbacks. Include a guide timestamp for each diagram.
+
+Keep titles specific to the building and technique. Credit the actual game, scripted motion, AI assistance and music in the file information. Minecraft-inspired describes the style. Do not describe this capture as Minecraft gameplay or manual play.
 
 For a classic voxel or Minecraft-inspired visual request, add `style=woodland` on its own line below the idea and take number. The Woodland artwork is original. Keep the Juniper default for continuity with earlier films unless the creator asks to change the look. Label both as scripted Luanti footage.
 

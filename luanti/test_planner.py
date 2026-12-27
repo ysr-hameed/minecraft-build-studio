@@ -119,3 +119,64 @@ class Tests(unittest.TestCase):
                 self.assertEqual(work,doc['direction']['shots'])
                 self.assertEqual([i for s in work if 'first' in s for i in range(s['first'],s['last']+1)],
                                  list(range(1,len(doc['clicks'])+1)))
+
+    def test_architecture(self):
+        from architecture import verify
+        d=compile_plan('plan:moonrise')
+        spec=copy.deepcopy(d['architecture'])
+        verify(d,spec)
+        spec['destinations']['Ridge']=[0,99,0]
+        with self.assertRaisesRegex(ValueError,'Cannot walk'):verify(d,spec)
+        del spec['destinations']['Ridge']
+        spec['clear'].append([0,8,3])
+        with self.assertRaisesRegex(ValueError,'Blocked opening'):verify(d,spec)
+        spec['clear'].pop()
+        spec['details'][0]['counts']['sea_lantern']=12
+        with self.assertRaisesRegex(ValueError,'found 11'):verify(d,spec)
+
+    def test_tutorial_sound_timing(self):
+        import cut, tempfile, audio_mix
+        from pathlib import Path
+        from unittest.mock import patch
+        d=frame(compile_plan('plan:moonrise'),False)
+        shots=d['direction']['shots']
+        for i,s in enumerate(shots):
+            clicks=d['clicks'][s['first']-1:s['last']] if 'first' in s else []
+            s.update(index=i+1,start=0,end=2,src_start=0,src_end=2,
+                     events=[((j+1)*2/(len(clicks)+1),c) for j,c in enumerate(clicks)])
+        with tempfile.TemporaryDirectory() as tmp:
+            root=Path(tmp)
+            (root/'take.json').write_text(json.dumps(d))
+            (root/'shot.json').write_text(json.dumps(d['direction']))
+            with patch.object(cut,'PORTRAIT',False),patch.object(audio_mix,'mix',side_effect=StopIteration) as mix:
+                with self.assertRaises(StopIteration):cut.movie(root,shots)
+            events,steps,duration,_=mix.call_args.args
+            edit=json.loads((root/'edit.json').read_text())
+            self.assertEqual(sum(s['frames'] for s in edit),duration*25)
+            self.assertEqual([s['frames'] for s in edit if 'plate' in s],[125]*7)
+            self.assertEqual(len(events),1124)
+            self.assertLess(events[-1][0],duration)
+            self.assertFalse(any(s['at']<=e[0]<s['at']+5 for s in edit if 'plate' in s for e in events))
+
+    def test_detail_cards_and_short(self):
+        from plates import insert,drawing
+        d=compile_plan('plan:moonrise')
+        for portrait in (False,True):
+            shots=frame(copy.deepcopy(d),portrait)['direction']['shots']
+            for i,s in enumerate(shots):s.update(index=i+1,src_start=0,src_end=2)
+            cut=edit(shots,portrait)
+            self.assertEqual([s['label'] for s in cut if 'hero' in s],['Preview','Courtyard','Builder','Lanterns'])
+            total=sum(s['weight'] for s in cut)
+            if portrait:
+                self.assertTrue({1,12,20,37,39}.issubset({s.get('chapter') for s in cut}))
+                self.assertLess(total,60)
+                continue
+            duration=insert(cut,total)
+            diagrams={s['label']:drawing(d,s) for s in cut if 'plate' in s}
+            self.assertEqual(duration,total+35)
+            self.assertEqual(diagrams['Starting outline'][2],(15,1,11))
+            self.assertEqual(diagrams['Stair profile'][0],'Side elevation')
+            self.assertEqual(len(diagrams['Stair profile'][1]),15)
+            self.assertEqual(diagrams['Roof course'][2],(11,1,9))
+            moon=diagrams['Feature detail'][1]
+            self.assertEqual([sum(y==j for x,y in moon) for j in range(3)],[3,5,3])

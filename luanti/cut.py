@@ -98,14 +98,20 @@ def movie(world,data=None):
         for page in range(len(cards)):
             ordered.insert(1+page,dict(ordered[0],index=-page-1,page=page,events=[],
                                        label='Build list',weight=6*total/duration))
-        total=sum(s['weight'] for s in ordered)
         duration+=6*len(cards)
         from plates import insert
         duration=insert(ordered,duration)
-    accum=0;elapsed=0;events=[];steps=[]
+    def hold(s):return 5 if 'plate' in s else 6 if 'page' in s else 0
+    total=sum(s['weight'] for s in ordered if not hold(s))
+    picture=duration-sum(map(hold,ordered))
+    accum=0;elapsed=0;fixed=0;events=[];steps=[]
     for s in ordered:
-        accum+=s['weight']
-        frames=round(accum*FPS*duration/total)-elapsed
+        if hold(s):
+            frames=hold(s)*FPS
+            fixed+=frames
+        else:
+            accum+=s['weight']
+            frames=round(accum*FPS*picture/total)+fixed-elapsed
         s['frames']=frames;s['at']=elapsed/FPS
         elapsed+=frames
         distance=0; previous=None
@@ -120,6 +126,7 @@ def movie(world,data=None):
                     steps.append((moment,'grass' if foot[1]<0 else 'wood' if foot[1]<1 else 'hard',foot[0]))
                     distance-=1.28
             previous=foot
+    assert elapsed==duration*FPS and all(0<=e[0]<duration for e in events+steps)
     (world/'edit.json').write_text(json.dumps(ordered,indent=1))
     with tempfile.TemporaryDirectory() as tmp:
         from audio_mix import mix

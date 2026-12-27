@@ -1,4 +1,4 @@
-moonrise
-Take 6 — Ember, measured details and a lantern reveal
+plan:moonrise
+Take 7 — verified architecture and synchronised diagrams
 style=woodland
 skin=ember

@@ -146,12 +146,20 @@ def compile_plan(idea):
     if result is None:
         from solstice import plan
         return plan()
+    design_review=None
+    if idea.startswith('{'):
+        design_review=json.loads(idea).get('architecture')
     from route import stage
     with tempfile.TemporaryDirectory() as temp:
         for src in ('prepare.cjs','Build.schema.json'):shutil.copy(ROOT/src,temp)
         (Path(temp)/'Design.json').write_text(json.dumps(result,ensure_ascii=False))
         subprocess.run(['node','prepare.cjs','Design.json'],cwd=temp,check=True)
-        return stage(json.loads((Path(temp)/'minescript/take.json').read_text()))
+        doc=stage(json.loads((Path(temp)/'minescript/take.json').read_text()))
+        if design_review is not None:
+            from architecture import verify
+            verify(doc,design_review)
+            doc['architecture']=design_review
+        return doc
 
 if __name__=='__main__':
     idea=os.getenv('IDEA') or Path('request.txt').read_text().splitlines()[0]

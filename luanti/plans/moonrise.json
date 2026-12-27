@@ -1,5 +1,19 @@
 {
  "title": "Moonrise Inn",
+ "architecture": {
+  "concept": "A small lantern tower rises above a broad tea room. A round light interrupts the square upper screen.",
+  "approach": "Walk between the maple and pond, pass the recessed three-wide entrance and turn right for the stair.",
+  "roof": "A 17 by 12 eave shades the veranda. A 13 by 11 upper lip steps back toward twin gold finials.",
+  "night": "Eleven lamps form the moon. Lower lights lead from the pond to the doorway.",
+  "entry": [0,0,10],
+  "destinations": {"Tea table":[-4,0,1],"Guest mats":[1,0,-2],"Landing":[5,5,-2],"Desk":[0,5,1]},
+  "clear": [[0,1,3],[0,2,3],[5,5,1],[5,5,0],[5,5,-1]],
+  "details": [
+   {"name":"Moon screen","min":[-2,7,3],"max":[2,9,3],"counts":{"sea_lantern":11}},
+   {"name":"Stair plus adjoining deck block","min":[5,1,-2],"max":[5,5,2],"counts":{"birch_planks":16}},
+   {"name":"Ridge","min":[-2,16,0],"max":[2,17,0],"counts":{"gold_block":2,"cyan_concrete":5}}
+  ]
+ },
  "steps": [
   [
    "foundation",
