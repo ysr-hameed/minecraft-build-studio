@@ -6,7 +6,7 @@
       "Lay a dark stone border for the 13 by 11 mansion.",
       [
         [
-          "dark_prismarine",
+          "prismarine_bricks",
           -6,
           0,
           -5,
@@ -15,7 +15,7 @@
           1
         ],
         [
-          "dark_prismarine",
+          "prismarine_bricks",
           -6,
           0,
           5,
@@ -24,7 +24,7 @@
           1
         ],
         [
-          "dark_prismarine",
+          "prismarine_bricks",
           -6,
           0,
           -4,
@@ -33,7 +33,7 @@
           9
         ],
         [
-          "dark_prismarine",
+          "prismarine_bricks",
           6,
           0,
           -4,
@@ -72,7 +72,7 @@
       "Frame the sunken aquarium in the centre.",
       [
         [
-          "dark_prismarine",
+          "prismarine_bricks",
           -2,
           0,
           -2,
@@ -81,7 +81,7 @@
           1
         ],
         [
-          "dark_prismarine",
+          "prismarine_bricks",
           -2,
           0,
           2,
@@ -90,7 +90,7 @@
           1
         ],
         [
-          "dark_prismarine",
+          "prismarine_bricks",
           -2,
           0,
           -1,
@@ -99,7 +99,7 @@
           3
         ],
         [
-          "dark_prismarine",
+          "prismarine_bricks",
           2,
           0,
           -1,
@@ -114,7 +114,7 @@
       "Raise four strong corner pillars to the roof line.",
       [
         [
-          "dark_prismarine",
+          "prismarine_bricks",
           -6,
           1,
           -5,
@@ -123,7 +123,7 @@
           1
         ],
         [
-          "dark_prismarine",
+          "prismarine_bricks",
           6,
           1,
           -5,
@@ -132,7 +132,7 @@
           1
         ],
         [
-          "dark_prismarine",
+          "prismarine_bricks",
           -6,
           1,
           5,
@@ -141,7 +141,7 @@
           1
         ],
         [
-          "dark_prismarine",
+          "prismarine_bricks",
           6,
           1,
           5,
@@ -219,7 +219,7 @@
           1
         ],
         [
-          "dark_prismarine",
+          "prismarine_bricks",
           -1,
           1,
           5,
@@ -414,7 +414,7 @@
       "Build a raised glass rim around the central aquarium.",
       [
         [
-          "dark_prismarine",
+          "prismarine_bricks",
           -2,
           1,
           -2,
@@ -423,7 +423,7 @@
           1
         ],
         [
-          "dark_prismarine",
+          "prismarine_bricks",
           -2,
           1,
           2,
@@ -432,7 +432,7 @@
           1
         ],
         [
-          "dark_prismarine",
+          "prismarine_bricks",
           -2,
           1,
           -1,
@@ -441,7 +441,7 @@
           3
         ],
         [
-          "dark_prismarine",
+          "prismarine_bricks",
           2,
           1,
           -1,
@@ -555,7 +555,7 @@
       "Connect the four pillars with a dark prismarine roof frame.",
       [
         [
-          "dark_prismarine",
+          "prismarine_bricks",
           -6,
           6,
           -5,
@@ -564,7 +564,7 @@
           1
         ],
         [
-          "dark_prismarine",
+          "prismarine_bricks",
           -6,
           6,
           5,
@@ -573,7 +573,7 @@
           1
         ],
         [
-          "dark_prismarine",
+          "prismarine_bricks",
           -6,
           6,
           -4,
@@ -582,7 +582,7 @@
           9
         ],
         [
-          "dark_prismarine",
+          "prismarine_bricks",
           6,
           6,
           -4,
@@ -597,7 +597,7 @@
       "Cover the mansion with a flat blue glass roof.",
       [
         [
-          "cyan_stained_glass",
+          "glass",
           -5,
           6,
           -4,
@@ -612,7 +612,7 @@
       "Add a raised skylight strip down the middle.",
       [
         [
-          "dark_prismarine",
+          "prismarine_bricks",
           -1,
           7,
           -3,
@@ -636,7 +636,7 @@
       "Build a three-wide glass entrance bridge.",
       [
         [
-          "dark_prismarine",
+          "prismarine_bricks",
           -1,
           0,
           6,
@@ -660,7 +660,7 @@
       "Frame a reflecting pool beside the entrance.",
       [
         [
-          "dark_prismarine",
+          "prismarine_bricks",
           3,
           0,
           8,
@@ -669,7 +669,7 @@
           1
         ],
         [
-          "dark_prismarine",
+          "prismarine_bricks",
           3,
           0,
           12,
@@ -678,7 +678,7 @@
           1
         ],
         [
-          "dark_prismarine",
+          "prismarine_bricks",
           3,
           0,
           9,
@@ -687,7 +687,7 @@
           3
         ],
         [
-          "dark_prismarine",
+          "prismarine_bricks",
           7,
           0,
           9,
