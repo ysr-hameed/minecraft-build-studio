@@ -55,16 +55,22 @@ local function site()
    set(x,y+1,z,flora[rng:next(1,#flora)])
   end
   if not field and not shore and y>=-1 then
-   if (dist>25 and rng:next(1,32)==1) or (dist<=4 and ((z> -7 and not config.grounded) or (config.mode=="adaptive" and z>6)) and rng:next(1,29)==1) then
+   if (dist>25 and rng:next(1,32)==1) or (dist<=4 and z> -7 and not config.grounded and rng:next(1,29)==1) then
     table.insert(trees,{x=x,y=y,z=z})
    elseif rng:next(1,9)==1 then set(x,y+1,z,flora[rng:next(1,#flora)])
    elseif rng:next(1,4)==1 then set(x,y+1,z,'default:grass_'..rng:next(1,4)) end
   end
  end end
  if config.mode=="adaptive" then
-  local r=scenery+1
-  for _,offset in ipairs({-8,-3,4,9}) do
-   table.insert(trees,{x=offset,y=-1,z=r})
+  -- Keep close foliage outside the working cameras, including portrait angles.
+  local r=scenery+3
+  for _,s in ipairs(config.shots) do
+   if s.first then r=math.max(r,math.ceil(-s.eye[3])+4) end
+  end
+  for _,offset in ipairs(r<79 and {-8,-3,4,9} or {}) do
+   local base_y=0
+   while base_y>-6 and v[area:index(offset,base_y,r)]~=ids['default:dirt_with_grass'] do base_y=base_y-1 end
+   if base_y>=-1 then table.insert(trees,{x=offset,y=base_y,z=r}) end
   end
  end
  vm:set_data(v);vm:write_to_map()

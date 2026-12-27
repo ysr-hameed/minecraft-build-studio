@@ -106,7 +106,7 @@ def frame(doc,portrait):
             s.update(eye=cs[0]['eye'],target=cs[len(cs)//2]['place'])
             continue
         az+=[-24,25,-16,18][j%4]*(2 if portrait else 1)
-        if 'telescope' in s['guide']:az,pitch=22,25
+        if 'telescope' in s['guide']:az,pitch=62,54
         s.update(camera(points,az,pitch,portrait))
     points=[c['place'] for c in clicks]
     front=max(p[2] for p in points)
