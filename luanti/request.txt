@@ -1,4 +1,4 @@
 plan:skylight-base
-Take 4 — Steady three-quarter views for the full build
+Take 5 — Full HD Short with closer views for detail work
 style=woodland
 skin=ember

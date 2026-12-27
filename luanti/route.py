@@ -210,7 +210,8 @@ def visibility(cam, actions, walls, glass, platforms, strict=False):
         if blocked(eye,q,solid):misses+=3
         if blocked(eye,(x,y+1.55,z),solid):misses+=1
         if strict and misses:return math.inf
-        if 'glass' not in c['item']:solid.add(q)
+        if c['item']=='dig':solid.discard(q)
+        elif 'glass' not in c['item']:solid.add(q)
     return misses
 
 
@@ -326,6 +327,9 @@ def frame(doc,portrait):
     shots=cfg['shots']
     clicks=doc['clicks']
     work_views(doc,portrait)
+    if portrait:
+        from portrait import direct
+        direct(doc,highlights(shots))
     points=[c['place'] for c in clicks]
     front=max(p[2] for p in points)
     for label,ang,el,sun,hold in [('Courtyard',-35,17,.43,3),('Lanterns',22,12,.785,4),('Preview',-24,24,.36,2.6)]:
@@ -335,7 +339,10 @@ def frame(doc,portrait):
         spec=doc['excavation']
         surface=[p for p in points if p[1]>=spec['depth']-1]
         for s,angle,el in zip(shots[-3:],(35,40,40),(33,40,40)):
-            s.update(camera(surface,angle,el,portrait,True))
+            if portrait:
+                from portrait import compose
+                s.update(compose(surface,20,39,.1),slide=[.9,-.3,0])
+            else:s.update(camera(surface,angle,el,portrait,True))
             s['hero']=[spec['x']+spec['width']//2,spec['depth']-.49,front+1]
     room=doc.get('architecture',{}).get('room_view')
     if room:
@@ -354,33 +361,46 @@ def frame(doc,portrait):
                             target=[0,1.58,9.7]))
     return doc
 
+def highlights(main):
+    # Protect the signature detail and the first example of each phase.
+    first={}
+    # A 1.5 second clip can show about nine actions clearly.
+    def value(s):
+        count=s['last']-s['first']+1
+        return min(count,9)-.28*max(0,count-9)
+    for s in main:
+        k=s['chapter']
+        if k not in first or value(s)>value(first[k]):first[k]=s
+    chosen=list(first.values())
+    if len(chosen)>29:
+        picks={0,len(chosen)-1}
+        seen=set()
+        for i,s in enumerate(chosen):
+            if s['label'] not in seen:picks.add(i)
+            seen.add(s['label'])
+        import re
+        detail=r'\b(moon lantern|red leaves|scarlet|beacon|telescope|finials?|arch|waterfall|dome|skylight|balcony|treads|lanterns|spire|ridge|pillows)\b'
+        for i,s in enumerate(chosen):
+            if len(picks)<19 and re.search(detail,s['guide'],re.I):picks.add(i)
+        while len(picks)<28:
+            picks.add(max(range(len(chosen)),key=lambda i:(min(abs(i-j) for j in picks),chosen[i]['weight'])))
+        chosen=[chosen[i] for i in sorted(picks)]
+    # One more row near the bottom conveys excavation depth. Spend the
+    # remaining time on different techniques rather than repeated digging.
+    digs=[s for s in main if s['label']=='Dig']
+    if len(digs)>3 and len(chosen)<28:
+        chosen.append(digs[-1])
+    extra=[s for s in main if s not in chosen and s['label']!='Dig' and 4<=s['last']-s['first']<=11
+           and first[s['chapter']] in chosen and abs(s['first']-first[s['chapter']]['first'])<=8]
+    remaining=min(28-len(chosen),len(extra))
+    for i in range(remaining):chosen.append(extra[i*len(extra)//remaining])
+    return sorted(chosen,key=lambda s:s['first'])
+
 def edit(shots,portrait):
     main=[s for s in shots if 'first' in s]
     reveals=[s for s in shots if 'hero' in s]
     if portrait:
-        # Protect the signature detail and the first example of each phase.
-        first={}
-        for s in main:
-            k=s['chapter']
-            if k not in first or s['last']-s['first']>first[k]['last']-first[k]['first']:first[k]=s
-        chosen=list(first.values())
-        if len(chosen)>29:
-            picks={0,len(chosen)-1}
-            seen=set()
-            for i,s in enumerate(chosen):
-                if s['label'] not in seen:picks.add(i)
-                seen.add(s['label'])
-            import re
-            detail=r'\b(moon lantern|red leaves|scarlet|beacon|telescope|finials?|arch|waterfall|dome|skylight|balcony|treads|lanterns|spire|ridge|pillows)\b'
-            for i,s in enumerate(chosen):
-                if len(picks)<19 and re.search(detail,s['guide'],re.I):picks.add(i)
-            while len(picks)<28:
-                picks.add(max(range(len(chosen)),key=lambda i:(min(abs(i-j) for j in picks),chosen[i]['weight'])))
-            chosen=[chosen[i] for i in sorted(picks)]
-        extra=[s for s in main if s not in chosen and s['last']-s['first']>=4]
-        remaining=min(28-len(chosen),len(extra))
-        for i in range(remaining):chosen.append(extra[i*len(extra)//remaining])
-        main=sorted(chosen,key=lambda s:s['first'])
+        main=highlights(main)
     ordered=[reveals[-1],*main,*reveals[:-1]]
     dig_rows=[s for s in main if s['label']=='Dig']
     for s in ordered:

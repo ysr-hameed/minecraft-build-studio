@@ -41,7 +41,8 @@ def finish(folder):
         assert 'Luanti' in tags['description'] and 'Scripted' in tags['comment']
     v=streams[0]
     assert v['codec_name']=='h264' and v['avg_frame_rate']=='25/1'
-    assert (v['width'],v['height'])==((720,1280) if portrait else (1280,720))
+    from record import DIMENSIONS
+    assert (v['width'],v['height'])==DIMENSIONS
     assert int(v['nb_frames'])==sum(s['frames'] for s in edit)
     assert any(s['codec_type']=='audio' and s['channels']==2 for s in streams)
     import numpy as np

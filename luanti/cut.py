@@ -4,8 +4,7 @@ from pathlib import Path
 import numpy as np
 HERE=Path(__file__).parent.resolve()
 FPS=25
-PORTRAIT=os.getenv('JUNIPER_LAYOUT')=='portrait'
-SIZE='720x1280' if PORTRAIT else '1280x720'
+from record import PORTRAIT, SIZE
 def sections(world,partial=False):
     zero=float((world/'zero').read_text())
     data=json.loads((world/'shot.json').read_text())['shots']
@@ -133,7 +132,8 @@ def movie(world,data=None):
         fx=Path(tmp)/'effects.wav'
         mix(events,steps,duration,fx)
         title=json.loads((world/"take.json").read_text())["title"]
-        args=['ffmpeg','-v','error','-nostdin','-y','-f','rawvideo','-pix_fmt','yuv420p','-s',SIZE,'-framerate',str(FPS),'-i','pipe:0','-i',fx,'-map','0:v','-map','1:a','-vf','eq=gamma=1.13:saturation=1.045:contrast=1.03','-c:v','libx264','-preset','veryfast','-crf','19','-maxrate','2600k','-bufsize','5500k','-threads','4','-c:a','aac','-b:a','192k','-movflags','+faststart','-t',str(duration),'-metadata','title='+title+' | Luanti • Minetest Game','-metadata','comment=Scripted gameplay capture. Minetest Game media by Perttu Ahola, MirceaKitsune, Jordach, and Minetest Game contributors. https://github.com/luanti-org/minetest_game | https://creativecommons.org/licenses/by-sa/3.0/ | Juniper build recorder.',world/'Movie.mp4']
+        preset,crf,rate,buffer=('medium','16','14M','28M') if PORTRAIT else ('veryfast','19','2600k','5500k')
+        args=['ffmpeg','-v','error','-nostdin','-y','-f','rawvideo','-pix_fmt','yuv420p','-s',SIZE,'-framerate',str(FPS),'-i','pipe:0','-i',fx,'-map','0:v','-map','1:a','-vf','eq=gamma=1.13:saturation=1.045:contrast=1.03','-c:v','libx264','-preset',preset,'-crf',crf,'-maxrate',rate,'-bufsize',buffer,'-threads','4','-c:a','aac','-b:a','192k','-movflags','+faststart','-t',str(duration),'-metadata','title='+title+' | Luanti • Minetest Game','-metadata','comment=Scripted gameplay capture. Minetest Game media by Perttu Ahola, MirceaKitsune, Jordach, and Minetest Game contributors. https://github.com/luanti-org/minetest_game | https://creativecommons.org/licenses/by-sa/3.0/ | Juniper build recorder.',world/'Movie.mp4']
         kind='Build timelapse' if PORTRAIT else 'Step-by-step tutorial'
         args[args.index('-metadata')+1]='title='+title+' | '+kind
         args[-1:-1]=['-metadata','artist=Juniper Build Studio',

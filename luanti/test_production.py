@@ -121,6 +121,31 @@ class ProductionTests(unittest.TestCase):
                 self.assertTrue(route.fits(s,route.action_points(doc['clicks'][s['first']-1:s['last']]),portrait),s['first'])
             self.assertEqual(doc['clicks'],self.base['clicks'])
 
+    def test_short_follows_the_work(self):
+        import math
+        from portrait import scenes
+        d=route.frame(copy.deepcopy(self.base),True)
+        work=route.highlights([s for s in d['direction']['shots'] if 'first' in s])
+        self.assertEqual({s['chapter'] for s in work},set(range(1,25)))
+        self.assertEqual(sum(s['label']=='Dig' for s in work),2)
+        scale={}
+        for s,(actions,pts,_,walls,glass,props) in zip(work,scenes(d,work)):
+            self.assertTrue(route.fits(s,pts,True))
+            self.assertEqual(route.visibility(s,actions,walls,glass,props),0)
+            vf=math.tan(math.radians(s.get('fov',65))/2)
+            scale[s['chapter']]=len(pts)/sum(math.dist(s['eye'],p)*vf for p in pts)
+        for chapter in (11,12,13,14,16,18,24):
+            self.assertGreater(scale[chapter],2*scale[2])
+        self.assertGreater(scale[21],scale[19])
+
+    def test_short_learns_from_geometry(self):
+        from portrait import preference
+        def row(length):
+            return preference([dict(place=(i,0,0),stride=(i,.5,1)) for i in range(length)])
+        self.assertGreater(row(2)[0],row(6)[0])
+        self.assertGreater(row(6)[0],row(14)[0])
+        self.assertLess(row(2)[1],row(14)[1])
+
     def test_other_builds_reuse_the_view(self):
         for name in ('bridge','tiny cabin'):
             for portrait in (False,True):

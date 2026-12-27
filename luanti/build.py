@@ -2,7 +2,7 @@
 import argparse,datetime,os,sys,time,json,shutil,subprocess,secrets,tempfile
 from pathlib import Path
 from setup_runtime import stage,HERE
-from record import capture
+from record import capture, SIZE
 from cut import movie
 from designs import design
 def run():
@@ -47,7 +47,7 @@ def run():
         display=f'127.0.0.1:{num}'
         os.environ.update(HOME=str(cache/'home'),DISPLAY=display,XAUTHORITY=str(auth),MINETEST_GAME_PATH=str(cache/'games'),LUANTI_GAME_PATH=str(cache/'games'),LD_LIBRARY_PATH=str(root/'usr/lib/x86_64-linux-gnu'))
         subprocess.run(['xauth','-f',auth,'add',display,'MIT-MAGIC-COOKIE-1',secrets.token_hex(16)],check=True)
-        server=subprocess.Popen([root/'usr/bin/Xvfb',':'+str(num),'-screen','0',('720x1280x24' if os.getenv('JUNIPER_LAYOUT')=='portrait' else '1280x720x24'),'-nolisten','local','-nolisten','unix','-listen','tcp','-auth',auth])
+        server=subprocess.Popen([root/'usr/bin/Xvfb',':'+str(num),'-screen','0',SIZE+'x24','-nolisten','local','-nolisten','unix','-listen','tcp','-auth',auth])
         try:
             time.sleep(1.2)
             if server.poll() is not None:raise RuntimeError('Private display failed to start.')

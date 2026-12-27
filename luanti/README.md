@@ -10,7 +10,7 @@ Give the agent a building idea. It should design a complete project, run [Junipe
 
 | Output | What to check |
 | --- | --- |
-| Short.mp4 | Native 720 × 1280 edit, early reveal, selected building passes and an unobstructed finish |
+| Short.mp4 | Native 1080 × 1920 edit, early reveal, selected building passes and an unobstructed finish |
 | Tutorial.mp4 | Separate 1280 × 720 capture, complete shopping list after the reveal, one instruction and material counts for each step |
 | Guide/Handbook and Handbook.ffconcat | Illustrated inventory pages, measured grid drawings, step overlays and their exact frame timing. Guide.ass is a separate text-only fallback. |
 | Guide/Step-materials.csv | Start time, exact Luanti material, node ID, quantity and unit per step |
@@ -33,7 +33,11 @@ The planner checks headroom, footing, reach and the view to the exact face befor
 
 ## Camera views
 
-The camera stays on the same side of the work when possible. Several cuts can share a fixed view while the builder moves to a new position. The recorder checks the view against the walls already built and moves closer for indoor work. During digging it shows the pit from a corner and adjusts for depth every two layers. Both video shapes use their own framing.
+The camera stays on the same side of the work when possible. Several cuts can share a fixed view while the builder moves to a new position. The recorder checks the view against the walls already built and moves closer for indoor work. The tutorial shows digging from a corner and adjusts for depth every two layers.
+
+For the Short, Juniper chooses the highlights before recording. A small nearest-neighbor model in portrait.py uses examples of building tasks to suggest a shot size and tilt from the footprint, height and builder movement. Long rows need space. A lamp, bed or desk gets a closer view. The planner tests nearby angles against walls, platforms and headroom, including changes that happen between highlights. It looks for a sequence that keeps the work visible with few camera changes. A tight space can still require a wider view. The model runs locally with no API key.
+
+The Short uses a native 1080 × 1920 game window and a separate higher quality H.264 encode. Keep dynamic shadows off for smoother movement on CPU recorders.
 
 ## From idea to video
 

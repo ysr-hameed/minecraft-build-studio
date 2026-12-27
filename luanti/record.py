@@ -2,7 +2,8 @@ import os,sys,subprocess,time,json,shutil
 from pathlib import Path
 from shots import compose
 PORTRAIT=os.getenv('JUNIPER_LAYOUT')=='portrait'
-SIZE='720x1280' if PORTRAIT else '1280x720'
+DIMENSIONS=(1080,1920) if PORTRAIT else (1280,720)
+SIZE='%dx%d'%DIMENSIONS
 def capture(world,take,engine,part=0,parts=1):
     here=Path(__file__).parent.resolve()
     world=world.resolve()
@@ -15,7 +16,7 @@ def capture(world,take,engine,part=0,parts=1):
         view.write_text(view.read_text().replace('viewing_range = 60','viewing_range = 112').replace('enable_fog = true','enable_fog = false'))
     if PORTRAIT:
         view=world/'view.conf'
-        view.write_text(view.read_text().replace('screen_w = 1280','screen_w = 720').replace('screen_h = 720','screen_h = 1280').replace('fov = 54','fov = 65'))
+        view.write_text(view.read_text().replace('screen_w = 1280',f'screen_w = {DIMENSIONS[0]}').replace('screen_h = 720',f'screen_h = {DIMENSIONS[1]}').replace('fov = 54','fov = 65'))
     shutil.copyfile(take,world/'take.json')
     doc=json.loads(take.read_bytes())
     shots=compose(doc)
