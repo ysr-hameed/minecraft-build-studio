@@ -1,8 +1,9 @@
 """Compile untrusted text or a model's small JSON blueprint to validated boxes."""
-import json, os, re, subprocess, tempfile
+import json, os, re, shutil, subprocess, tempfile
 from pathlib import Path
 from designs import design, social, Unsupported
 
+ROOT=Path(__file__).resolve().parent
 KIT=dict(observatory='telescope',library='bookshelves',cafe='counter',
          greenhouse='planters',workshop='workbench',shrine='altar',
          cottage='bench',station='bench')
@@ -81,9 +82,15 @@ def resolve(idea,model=None):
         model=data
         idea=''
     if idea.lower() in ('solstice','solstice house','full modern house'):return None
-    if idea=='check':return json.loads(Path('Practice.json').read_text())
+    if idea=='check':return json.loads((ROOT/'Practice.json').read_text())
     words=set(re.findall('[a-z]+',idea.lower()))
     kind=next((k for k in KIT if k in words),None)
+    if words.intersection({'small','mini','little'}):words.add('tiny')
+    if words.intersection({'huge','big','giant'}):words.add('large')
+    if kind is None and idea:
+        # Direct catalogue hits take precedence over a model's approximate classification.
+        try:return design(idea)[0]
+        except Unsupported:pass
     if not kind and not model:return design(idea)[0]
     s=dict(model or {})
     if kind:s['building']=kind
@@ -92,6 +99,7 @@ def resolve(idea,model=None):
             ('roof',ROOF,'copper'),('yard',['garden','pool','path'],'garden'),('detail',list(KIT.values()),KIT.get(kind))]:
         s[key]=next((v for v in options if v in words),s.get(key,default))
     if kind=='observatory':s['detail']='telescope'
+    elif s['detail']=='telescope':s['detail']=KIT.get(kind,'bench')
     if kind in KIT:return pavilion(s)
     return design(' '.join(s[k] for k in ['size','material','roof','building','yard']))[0]
 
@@ -107,7 +115,7 @@ def compile_plan(idea):
         if len(idea)>650:raise ValueError('Keep idea under 650 characters')
         with tempfile.TemporaryDirectory() as temp:
             try:
-                subprocess.run(['bash',str(Path('model.sh').resolve())],cwd=temp,
+                subprocess.run(['bash',str(ROOT/'model.sh')],cwd=temp,
                     env=dict(os.environ,IDEA=idea),check=True,timeout=240)
                 result=resolve(idea,json.loads((Path(temp)/'proposal.json').read_text()))
             except (subprocess.SubprocessError,OSError,ValueError,KeyError):
@@ -116,10 +124,12 @@ def compile_plan(idea):
     if result is None:
         from solstice import plan
         return plan()
-    Path('Design.json').write_text(json.dumps(result,ensure_ascii=False))
-    subprocess.run(['node','prepare.cjs','Design.json'],check=True)
     from route import stage
-    return stage(json.loads(Path('minescript/take.json').read_text()))
+    with tempfile.TemporaryDirectory() as temp:
+        for src in ('prepare.cjs','Build.schema.json'):shutil.copy(ROOT/src,temp)
+        (Path(temp)/'Design.json').write_text(json.dumps(result,ensure_ascii=False))
+        subprocess.run(['node','prepare.cjs','Design.json'],cwd=temp,check=True)
+        return stage(json.loads((Path(temp)/'minescript/take.json').read_text()))
 
 if __name__=='__main__':
     idea=os.getenv('IDEA') or Path('request.txt').read_text().splitlines()[0]

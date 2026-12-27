@@ -19,3 +19,7 @@ For the 1280 × 720 tutorial, show every job in order. Use the camera closest to
 Use GitHub Actions to run Juniper Luanti recording on main with solstice. For an automated push change luanti/request.txt in main. A second line can carry a new take number. Keep any private soundtrack outside the repository. Keep placement and step sounds clear in the mix.
 
 Download both artifacts. Check DONE, action order, matching placements, every camera boundary, repeated frames, orientation, playback and stereo audio. Fix misplaced, blocked or stalled shots before delivering. Hand back Short.mp4 and Tutorial.mp4 plus a production ZIP. State which actions were scripted, which views were time compressed and any remaining limitations. Keep generated media, tokens and saves out of Git. Never upload to social media without a direct request.
+
+## Automation on main
+
+For a named idea, change the first line in request.txt. Use the documented single-line steps JSON for custom shapes beyond the catalogue. Do not pass a novel structure through the approximate model and label the nearest template as an exact match. Use the request as approval to render both formats. The workflow builds a shared ledger once, captures each layout independently and uploads the combined Studio artifact. Verify that the requested shape, route and cues are present before handing it back. Only the public Juniper cue belongs in version control. Keep alternative takes and private tracks out of Git.

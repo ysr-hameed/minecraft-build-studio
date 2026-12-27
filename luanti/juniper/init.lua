@@ -14,8 +14,13 @@ for _,kind in ipairs({'pick','axe','sword','shovel'}) do
   core.override_item('default:'..item,{inventory_image=tex(item),wield_image=tex(item)})
  end
 end
+local outfits={scout=true,ranger=true,artisan=true,surveyor=true}
+local function outfit(p)
+ local key=p:get_meta():get_string("juniper:outfit")
+ return outfits[key] and key or "scout"
+end
 core.register_on_joinplayer(function(p)
- player_api.set_textures(p,{tex('scout')})
+ player_api.set_textures(p,{tex(outfit(p))})
  if core.is_creative_enabled(p:get_player_name()) and p:get_inventory():get_size("main")<36 then p:get_inventory():set_size("main",36) end
  p:hud_set_hotbar_itemcount(9)
  p:hud_set_hotbar_image(tex('belt'))
@@ -61,10 +66,10 @@ function sfinv.get_homepage_name(p)
 end
 local function workshop(p,ctx)
  local tab=ctx.jun or 1
- local t={"formspec_version[6]size[13.4,10.4]no_prepend[]bgcolor[#0616249A;true]box[0,0;13.4,10.4;#D6D1C7FF]box[0,0;13.4,0.07;#FFF9E7]image[0.34,0.25;0.66,0.66;jun_mark.png]style_type[label;textcolor=#2C2824;font=bold]label[1.15,0.59;JUNIPER    /    BUILDER PACK]style_type[button;border=false;bgcolor=#524F49;textcolor=#FFFFFF;bgcolor_hovered=#676960]box[10.65,0.24;1.75,0.66;#514C46]button[10.65,0.24;1.75,0.66;more;All items]style_type[button_exit;border=false;bgcolor=#504B44;textcolor=#FFFFFF]button_exit[12.55,0.24;0.57,0.66;exit;×]"}
+ local t={"formspec_version[6]size[13.4,10.4]no_prepend[]bgcolor[#0616249A;true]box[0,0;13.4,10.4;#E2DBCAFF]box[0,0;13.4,0.07;#FFF9E7]image[0.34,0.25;0.66,0.66;jun_mark.png]style_type[label;textcolor=#2C2824;font=bold]label[1.15,0.59;JUNIPER    /    WORKSHOP]style_type[button;border=false;bgcolor=#524F49;textcolor=#FFFFFF;bgcolor_hovered=#676960]box[10.65,0.24;1.75,0.66;#514C46]button[10.65,0.24;1.75,0.66;more;All items]style_type[button_exit;border=false;bgcolor=#504B44;textcolor=#FFFFFF]button_exit[12.55,0.24;0.57,0.66;exit;×]"}
  local function add(s) t[#t+1]=s end
  for i,label in ipairs({"Build","Colour","Garden","Tools","Mine","Craft"}) do
-  add(("box[%.2f,1.18;2.02,0.68;%s]"):format(.38+(i-1)*2.12,i==tab and "#FFDB85" or "#635F58"))
+  add(("box[%.2f,1.18;2.02,0.68;%s]"):format(.38+(i-1)*2.12,i==tab and "#A0F2CA" or "#364C4B"))
   if i==tab then add("style[t"..i..";textcolor=#221E19]") end
   add(("button[%.2f,1.18;2.02,0.68;t%d;%s]"):format(.38+(i-1)*2.12,i,label))
  end
@@ -79,7 +84,12 @@ local function workshop(p,ctx)
  else
   add("label[.58,2.54;CRAFTING]label[.58,3.15;Place ingredients]label[.58,3.52;in the grid.]list[current_player;craft;3.78,2.3;3,3;]label[6.97,3.66;>]list[current_player;craftpreview;7.62,3.28;1,1;]")
  end
- add("box[9.51,2.12;3.48,3.24;#B8B2A7]model[9.7,2.26;3.1,2.48;scout;character.b3d;jun_scout.png;-6,165;false;false;0,79;25]label[10.44,5.00;BUILDER]")
+ add("box[9.51,2.12;3.48,3.24;#B8B2A7]model[9.7,2.26;3.1,2.48;scout;character.b3d;"..tex(outfit(p))..";-6,165;false;false;0,79;25]")
+ for i,key in ipairs({"ranger","artisan","surveyor"}) do
+  local x=9.6+(i-1)*1.13
+  add(("box[%.2f,4.73;1.04,.52;%s]button[%.2f,4.73;1.04,.52;%s;%s]"):format(x,
+      outfit(p)==key and "#22634D" or "#39404A",x,key,({"Pine","Clay","Tide"})[i]))
+ end
  add("box[0.4,5.63;12.6,0.035;#736D64]label[.45,6.06;PACK]style_type[label;font=normal;textcolor=#39342D]")
  add("label[.46,6.59;Drag to arrange]label[.46,6.99;your items.]label[.46,9.34;Quick access]list[current_player;main;3.54,6.0;9,3;9]")
  add("box[3.44,8.99;8.91,1.05;#78654D]list[current_player;main;3.54,9.08;9,1;]box[.46,7.73;2.31,.70;#514C46]button[.46,7.73;2.31,.70;kit;Fill empty slots]listring[current_player;main]listring[current_player;craft]")
@@ -92,6 +102,14 @@ sfinv.register_page("juniper:bench",{
   if f.quit or not allowed(p) then return end
   if f.more then sfinv.set_page(p,"creative:all");return true end
   if f.kit then stockbelt(p) end
+  for key in pairs(outfits) do
+   if f[key] then
+    p:get_meta():set_string("juniper:outfit",key)
+    player_api.set_textures(p,{tex(key)})
+    sfinv.set_player_inventory_formspec(p,ctx)
+    return true
+   end
+  end
   for i=1,6 do if f["t"..i] then ctx.jun=i;sfinv.set_player_inventory_formspec(p,ctx);return true end end
   if (ctx.jun or 1)<6 then
    for i,id in ipairs(palette[ctx.jun or 1][2]) do

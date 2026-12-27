@@ -41,8 +41,9 @@ tile('lantern',0xf7a947,(p,b)=>{for(let [i,c] of [[0,0x6b402b],[1,0xd98936],[2,0
  for(let i=0;i<4;i++)b(7-i,4+i,2+i*2,8-i*2,0xffcc52)
  b(7,6,2,4,0xffffff)
 })
-img('scout',64,32,(p,b)=>{
- const hair=0x432a2b,skin=0xc98357,coat=process.env.JUNIPER_SKIN==="ranger"?0x27664d:process.env.JUNIPER_SKIN==="artisan"?0x93422f:0x106b78,navy=0x20344a,orange=0xf58625
+for(const outfit of ['scout','ranger','artisan','surveyor'])img(outfit,64,32,(p,b)=>{
+ const style=outfit==='scout'?process.env.JUNIPER_SKIN:outfit
+ const hair=0x432a2b,skin=0xc98357,coat=style==="ranger"?0x27664d:style==="artisan"?0x93422f:0x106b78,navy=0x20344a,orange=style==="artisan"?0xe3b84c:style==="surveyor"?0x43d4c6:0xf58625
  b(0,0,32,16,hair);b(8,8,8,8,skin);b(8,8,8,2,hair);b(8,10,1,2,hair);b(15,10,1,2,hair)
  for(let x of [9,13]){b(x,11,2,1,0xfff2d5);p(x+1,11,0x142637);b(x,13,2,1,0xae5641)}
  b(11,14,2,1,hair);b(0,0,32,9,orange);b(0,8,32,1,0xffb52c);b(11,8,2,1,0xffedac);b(40,9,8,1,0xffb834)
