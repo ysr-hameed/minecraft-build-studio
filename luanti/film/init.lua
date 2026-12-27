@@ -273,9 +273,16 @@ local function shoot()
   core.after(3,take)
  end
  if config.scenery_shots and config.preroll>0 then
-  -- Warm the plot from above before the overlap. No warmup frames enter the cut.
+  -- Load the ground and distant horizons before the overlap. The client
+  -- prioritises visible mapblocks even when server culling is disabled.
   camera(V(0,32,-1),V(0,0,0))
-  core.after(4,ready)
+  local views={V(-45,1,0),V(0,1,45),V(45,1,0),V(0,1,-45)}
+  local function turn(i)
+   if not views[i] then ready();return end
+   camera(V(0,14,0),views[i])
+   core.after(2,function() turn(i+1) end)
+  end
+  core.after(4,function() turn(1) end)
  else ready() end
 end
 core.register_on_joinplayer(function(p)

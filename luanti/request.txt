@@ -1,2 +1,2 @@
 moonrise
-Take 4 — preload terrain across reverse angles
+Take 5 — warm distant scenery before camera cuts
