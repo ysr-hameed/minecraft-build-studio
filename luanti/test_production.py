@@ -236,14 +236,19 @@ class ProductionTests(unittest.TestCase):
         from publishing import HEADINGS
         run,sha,idea,take='12','a'*40,'plan:test','Take abc'
         doc=dict(title='Test Pavilion',clicks=[dict(item='stone',place=[0,0,0])],shots=[{}])
+        doc['media']=dict(track=None,voice='off',skin='ember')
+        doc['review']=dict(similar=[],compared=1,retake=False)
         doc['recording']=info=delivery.recording(doc,idea,take,run,sha)
         mark=delivery.marker(info)
-        edit=[dict(label='Preview',frames=375,at=0),dict(first=1,last=1,label='Floor',
+        edit=[dict(label='Preview',frames=375,at=0),dict(first=1,last=1,chapter=1,label='Floor',
               guide='Lay the floor.',at=15,frames=500)]
         with tempfile.TemporaryDirectory() as temp,patch.dict(os.environ,GITHUB_SHA=sha,GITHUB_RUN_ID=run):
             folder=Path(temp)
             studio=folder/'Studio'
             for d in ('Guide','Portrait','World'):(studio/d).mkdir(parents=True)
+            for name in delivery.LICENSES:
+                (studio/name).parent.mkdir(exist_ok=True,parents=True)
+                (studio/name).write_text('Attribution-ShareAlike 3.0')
             (studio/'Plan.json').write_text(json.dumps(doc))
             (studio/'Guide/Materials.csv').write_text('Stone')
             (studio/'Guide/Step-materials.csv').write_text('Material,Count,Unit\nStone,1,blocks\n')
@@ -252,11 +257,14 @@ class ProductionTests(unittest.TestCase):
                 path.write_text(file+mark)
                 (studio/layout/'edit.json').write_text(json.dumps(edit))
                 (studio/layout/'timeline.log').write_text('1 BLOCK 1\n2 DONE\n')
-                delivery.sign_export(studio,doc,path,dict(comment=mark))
+                delivery.sign_export(studio,doc,path,dict(comment=mark),delivery.digest(file.encode()))
                 if layout=='Portrait':(studio/'World/Export.json').rename(studio/'Portrait/Export.json')
             delivery.package(studio)
             seo=(studio/'Publishing.txt').read_text()
             for label in (*HEADINGS,'00:15  Floor',doc['title']):self.assertIn(label,seo)
+            self.assertEqual(seo.count('https://creativecommons.org/licenses/by-sa/3.0/'),3)
+            self.assertNotIn('Music made',seo)
+            self.assertIn('Lay the floor.',(studio/'Tutorial.srt').read_text())
             archive=folder/'Studio.zip'
             def pack(change=None):
                 with zipfile.ZipFile(archive,'w') as z:
@@ -269,11 +277,23 @@ class ProductionTests(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError,'Wrong request'):produce.verify(archive,*wrong)
             for key,data,error in [('Portrait/timeline.log','1 BLOCK 1\n','Incomplete'),
                                    ('Short.mp4','older movie','stale export'),
+                                   ('Review.txt','another build','manifest'),
+                                   ('Tutorial.srt','wrong guide','manifest'),
+                                   ('Guide/Licenses/player_api.txt','missing','license'),
                                    ('Publishing.txt','other project','manifest')]:
                 pack({key:data})
                 with self.assertRaisesRegex(ValueError,error):produce.verify(archive,run,sha,idea,take)
                 self.assertFalse((folder/'Short.mp4').exists())
             pack()
+            saved=folder/'Movies/previous'
+            saved.mkdir(parents=True)
+            old=json.loads((studio/'Recording.json').read_text())
+            old['run_id']='11'
+            (saved/'Recording.json').write_text(json.dumps(old))
+            with patch.object(produce,'ROOT',folder):
+                with self.assertRaisesRegex(ValueError,'Repeated video frames'):
+                    produce.verify(archive,run,sha,idea,take)
+                self.assertFalse((folder/'Short.mp4').exists())
             produce.verify(archive,run,sha,idea,take)
-            for file in (*delivery.MOVIES,'Publishing.txt','Recording.json'):
+            for file in (*delivery.MOVIES,*delivery.SUPPLEMENTS,'Recording.json'):
                 self.assertEqual((folder/file).read_bytes(),(studio/file).read_bytes())

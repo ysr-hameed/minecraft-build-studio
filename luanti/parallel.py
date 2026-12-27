@@ -96,12 +96,13 @@ def assemble(root,world,parts):
 
 if __name__=='__main__':
     if sys.argv[1]=='matrix':
-        m=matrix(json.loads(Path('Blueprint.json').read_bytes()))
+        doc=json.loads(Path('Blueprint.json').read_bytes())
+        m=matrix(doc)
         if os.getenv('SINGLE')=='true':m['part']=[0]
         style=os.getenv('JUNIPER_STYLE') or ('woodland' if 'style=woodland' in Path('request.txt').read_text().splitlines()[1:] else 'juniper')
         if style not in ('juniper','woodland'):raise ValueError('Unknown style')
         print('style='+style)
-        skin=os.getenv('JUNIPER_BUILDER') or next((s[5:].strip() for s in Path('request.txt').read_text().splitlines()[1:] if s.startswith('skin=')),'ember')
+        skin=doc.get('media',{}).get('skin') or os.getenv('JUNIPER_BUILDER') or next((s[5:].strip() for s in Path('request.txt').read_text().splitlines()[1:] if s.startswith('skin=')),'ember')
         if skin not in ('ember','glacier','original','custom'):raise ValueError('Unknown skin')
         print('skin='+skin)
         print('matrix='+json.dumps(m))

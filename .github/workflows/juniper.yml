@@ -8,6 +8,20 @@ on:
       build:
         description: Luanti build idea or check
         required: true
+      retake:
+        description: Authorised repeat of a previously requested design
+        type: boolean
+        default: false
+      voice:
+        description: Synthetic English tutorial narration
+        type: choice
+        options: ['off', slt]
+        default: 'off'
+      music:
+        description: Use reviewed music only
+        type: choice
+        options: [auto, 'off', approved]
+        default: auto
       style:
         description: Original Juniper art direction
         type: choice
@@ -38,6 +52,7 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           persist-credentials: false
+          fetch-depth: 0
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
@@ -46,6 +61,9 @@ jobs:
         working-directory: luanti
         env:
           IDEA: ${{ inputs.build }}
+          JUNIPER_RETAKE: ${{ inputs.retake }}
+          JUNIPER_MUSIC: ${{ inputs.music }}
+          JUNIPER_VOICE: ${{ inputs.voice }}
           JUNIPER_STYLE: ${{ inputs.style }}
           JUNIPER_BUILDER: ${{ inputs.skin }}
           SINGLE: ${{ inputs.serial }}
@@ -230,12 +248,14 @@ jobs:
               assert sum(int(row['Count']) for row in csv.DictReader(f))==len(a['clicks'])
           assert any('page' in s for s in json.loads((dest/'World/edit.json').read_text()))
           assert (dest/"Tutorial.mp4").stat().st_size and (dest/"Guide/Materials.csv").exists()
-          (dest/"Credits.txt").write_text("Scripted Luanti gameplay with the Juniper mod and Minetest Game. Original Juniper music made with OpenAI Sound. Game media credits and terms in LICENSE.txt and media-license.txt.\n")
           print(a["title"],len(a["clicks"]),"identical placements")
           PY
           python3 luanti/delivery.py package Studio
           test -s Studio/Publishing.txt
           test -s Studio/Recording.json
+          test -s Studio/Review.txt
+          test -s Studio/Tutorial.srt
+          test -s Studio/Credits.txt
       - uses: actions/upload-artifact@v4
         with:
           name: Studio-${{ github.run_id }}

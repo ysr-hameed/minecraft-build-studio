@@ -2,7 +2,7 @@
 
 Use the creator’s Luanti project on `ysr-hameed/minecraft-build-studio`, branch `main`. This is the route for a request to make a video. For changes to the generator itself, leave the recording request alone unless the creator asks for a production run.
 
-For each new video, submit a fresh request with a unique take ID. A new topic needs an original layout. Use an earlier design only when the creator asks to film it again. Check the plan locally, fix every reported issue and check again before pushing. Match the successful run to this request's commit, run ID, plan and take. Check both movies against Recording.json. Never offer an earlier video, saved file or the last successful run when the new one fails. Report the actual failure. Deliver the current Short, Tutorial, Studio ZIP and Publishing.txt as separate links with the run link. Include the run number in the download names. Publishing.txt must include distinct copy for YouTube Shorts, Instagram Reels and the YouTube tutorial, with times from the final edits. Do not post anything to social media.
+For each new video, submit a fresh request with a unique take ID. A new topic needs an original layout. Use an earlier design only when the creator asks to film it again. Check the plan locally, fix every reported issue and check again before pushing. Match the successful run to this request's commit, run ID, plan and take. Check both movies against Recording.json. Never offer an earlier video, saved file or the last successful run when the new one fails. Report the actual failure. Read Review.txt before delivery. Return the current Short, Tutorial, Studio ZIP, Publishing.txt, Review.txt and Tutorial.srt with the run link. Keep the public credits in each caption. Use only reviewed music and skins. Include the run number in the download names. Publishing.txt must include distinct copy for YouTube Shorts, Instagram Reels and the YouTube tutorial, with times from the final edits. Do not post anything to social media.
 
 ## Before offering topics
 
@@ -23,7 +23,7 @@ python3 produce.py --submit plans/my-build.json --style woodland --skin ember
 
 The check lists independent errors together when possible. Fix the reported coordinates in the source plan. Keep valid material IDs, respect the phase order and reserve openings in the earlier step. Rerun until the full route passes. Do not disable physics checks. If the engine cannot realize the request, explain the missing capability.
 
-The second command rejects a matching sequence of boxes already in the plans folder, including a renamed copy. Use `--retake` only for an approved new recording of the same layout. Use `--resume` only for the exact unfinished submission. The second command checks the plan, fetches main, rechecks in a temporary checkout, commits only the plan and request, and pushes without force. It watches the Juniper push run for that commit and downloads the Studio archive. It checks the two timelines and step counts and writes both MP4s and the ZIP to `Movies/<run-id>/`. If monitoring was interrupted, use `python3 produce.py --resume <full-commit-sha>`. Check whether the commit landed before retrying any push.
+The second command checks the occupied cells against saved designs, including recolored and rotated copies. Use `--retake` only for an approved new recording of the same layout. Use `--resume` only for the exact unfinished submission. The second command checks the plan, fetches main, rechecks in a temporary checkout, commits only the plan and request, and pushes without force. It watches the Juniper push run for that commit and downloads the Studio archive. It checks the two timelines and step counts and writes both MP4s and the ZIP to `Movies/<run-id>/`. If monitoring was interrupted, use `python3 produce.py --resume <full-commit-sha>`. Check whether the commit landed before retrying any push.
 
 **With the GitHub app**, follow the same workflow when the checkout or shell credentials are unavailable.
 
@@ -44,4 +44,31 @@ The downloader runs this check automatically when using submit or resume. A fail
 
 ## Delivery
 
-Inspect both cuts, especially excavation, high work, room views, corners and the final reveal. Return the actual Short, Tutorial, Publishing.txt and Studio ZIP and identify scripted Luanti gameplay. A plan, mockup, preview, one layout or a workflow link alone is incomplete. If blocked, report the failed step, the run link if one exists, and what remains. Never claim a recording started until the matching run is visible.
+Inspect both cuts, especially excavation, high work, room views, corners and the final reveal. Return the actual Short, Tutorial, Publishing.txt, Tutorial.srt, Review.txt and Studio ZIP and identify scripted Luanti gameplay. A plan, mockup, preview, one layout or a workflow link alone is incomplete. If blocked, report the failed step, the run link if one exists, and what remains. Never claim a recording started until the matching run is visible.
+
+## Publishing checks
+
+Each new design should teach a specific technique. Write short, accurate step instructions that explain why the detail works. Keep the title, description and thumbnail faithful to the Luanti build. Check how this episode differs from earlier uploads. A changed color or title alone does little to help the viewer.
+
+- The plan check compares solid cells against saved JSON plans. It ignores paint, water, excavation, position, rotation and reflection. Matching shapes stop production. At least 90% overlap appears in the review as a suggestion to check the design. This percentage is a studio setting, independent of platform policy.
+- For a named plan, Actions also checks earlier requests in Git for that same name. A previous submission can include a failed attempt. Retry a failed job on its original commit when possible. For an authorized new take use `--retake`, the manual retake input, or `retake=yes` on its own line after the take ID. The full video must still be recorded again. Local download verification compares decoded frame signatures against saved `Movies/*/Recording.json` files. This catches identical sequences at the sampled size, not every possible re-edit or upload.
+- Review the captions and chapter times in `Publishing.txt`. Keep the actual game name, source links, author credits, changes and license notices. The ZIP includes individual mod notices under `Guide/Licenses`. Read `Review.txt` and check the final platform disclosure settings, rights and originality before posting. No automated check can grant monetization or clear third-party rights.
+
+### Audio and outfits
+
+The default mix uses game sounds. `Tutorial.srt` contains timed build tips for the landscape edit. Upload it as an optional subtitle track after review. For a synthetic English guide, choose `slt` in Actions, add `voice=slt` to a new request or use `--voice slt`. The default is `off`. The offline voice uses FFmpeg with CMU Flite. It skips lines that cannot fit the step. The tips can therefore include text that was not spoken. The Short stays free of narration.
+
+The `music` setting accepts `auto`, `off` or `approved` in Actions, in the request file or with `--music`. Auto selects from the reviewed list by run ID. An empty list gives game sounds without music. Approved mode requires a track. One available track will repeat. The previous Juniper cue stays available in the repo but is excluded until reviewed.
+
+Use `rights.json` only for assets the creator has reviewed for commercial use, adaptation, public source distribution and the intended platforms. Keep actual contracts and private evidence out of the public repo. For each track under `audio/`, add a tracks entry with these fields.
+
+| Field | Value |
+| --- | --- |
+| file | Ogg filename with letters, numbers, underscores or dashes and a duration over four seconds |
+| sha256 | Exact file digest, available from `sha256sum audio/name.ogg` |
+| credit | Public creator credit, source and license wording |
+| evidence | A public license URL or non-sensitive internal record reference |
+| commercial, redistribution | Both true only after verifying those permissions |
+| ai | True for generated music, false otherwise |
+
+For a custom builder, set `skin` to an object with the same evidence, credit, digest and permission fields for `skins/custom.png`. Omit file and ai for a skin. A missing declaration or changed file stops the run. These checks confirm the declaration and file match. The creator remains responsible for the permissions.

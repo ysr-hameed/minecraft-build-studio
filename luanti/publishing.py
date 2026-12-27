@@ -1,5 +1,6 @@
 """Publishing copy based on the measured build and the two finished edits."""
 from collections import Counter
+from media import attribution
 import csv
 import io
 import re
@@ -48,16 +49,33 @@ def publishing(doc,wide,tall,materials):
         r'base|foundation|border|frame|support',s['topic'],re.I)),None)
     if feature is None:feature=(subjects or work)[len(subjects or work)//2]
     detail=feature.get('topic',feature['label']).lower()
+    if not feature.get('topic'):
+        detail={'shell':'wall frame','access':'stairs','upper':'upper floor',
+                'dig':'excavation','exterior':'landscaping'}.get(detail,detail)
     tip=feature['guide']
     cover=next((s for s in tall if s.get('label')=='Courtyard'),tall[0])
     moment=stamp(cover['at']+cover['frames']/50)
     seconds=round(sum(s['frames'] for s in tall)/25)
     steps=len(doc['shots'])
     tag=''.join(t.capitalize() for t in re.findall(r'[A-Za-z0-9]+',title) if t.lower() not in ('the','a'))[:32] or 'VoxelBuild'
-    credit='Scripted Luanti gameplay in Minetest Game. Time compressed. AI-assisted production.'
+    credit=attribution(doc)
+    depth=doc.get('excavation',{}).get('depth')
+    total=sum(counts.values())
+    concept=doc.get('architecture',{}).get('concept','').strip()
+    hook=re.split(r'(?<=[.!?]) ',concept)[0] if concept else f'{total:,} placements on a {size} plot.'
+    opening='Open inside the finished room, then show the excavation.' if tall[0]['label']=='Inside' else 'Show the finished build before the first placement.'
+    if depth:
+        hook=f'The floor sits {depth} blocks below ground. '+hook
+    elif spans[1]>max(spans[0],spans[2]):
+        hook=f'{spans[1]} blocks tall on a {size} plot. '+(hook if concept else f'{total:,} placements from base to top.')
+    elif doc.get('water'):
+        hook=f'The water covers {len(doc["water"])} cells. '+hook
     step_count=f"{steps} step" if steps==1 else f"{steps} steps"
     title1=f'{title} in {seconds} Seconds'
-    longtitle=f'How to Build {title} in Luanti'
+    if depth:title1=f'{title} | {depth} Blocks Underground'
+    elif feature.get('topic'):title1=f'{title} | {detail.title()} in {seconds}s'
+    if len(title1)>100:title1=f'{title[:70]} in {seconds} Seconds'
+    longtitle=f'How to Build {title[:76]} in Luanti'
     info=doc['recording']
     return f"""{title}
 Recording {info['run_id']} · {info['commit'][:12]}
@@ -66,20 +84,19 @@ YOUTUBE SHORTS
 
 Recommended title
 {title1}
-The title names the build and gives the exact viewing time.
 
 More titles
 Building {title} | Watch the {detail.title()} Take Shape
 {title} | A {size} Luanti Build
 
 Opening visual
-Start on the finished build. Cut back to the first block.
+{opening}
 
 Caption
-Can you spot the {detail} before the build starts?
+{title} · Watch for the {detail} at {stamp(feature['at'])}.
 
 Description
-Watch {title} take shape on a {size} plot. Look for the {detail} at {stamp(feature['at'])}.
+{hook} Watch the {detail} at {stamp(feature['at'])} in this Luanti timelapse.
 {credit}
 #Shorts #Luanti #{tag}
 
@@ -92,18 +109,19 @@ Want to build it too? Follow the full guide in {step_count}. [Tutorial link]
 INSTAGRAM REELS
 
 Recommended caption
-My favorite part of {title} is the {detail}. Would you keep it or change it?
-The detail gives viewers a specific design choice to discuss.
+{title} · {size}
+{hook}
+{tip}
+{credit}
+#Luanti #VoxelArt #{tag}
 
 More captions
 One {size} plot, {step_count}. Which part of {title} would you try first?
-Save this idea for your next {main} build. {tip}
-
-{credit}
-#Luanti #VoxelArt #{tag}
+Try this with {main}. {tip}
+Keep the credits above if you use another caption.
 Cover at {moment} · Center the build and keep “{title}” inside the middle square.
 Alt text
-A block builder assembles {title} in a sped-up sequence, including the {detail}. The finished build appears again at the end.
+A block builder assembles {title} in a sped-up sequence, including the {detail}. The final shot shows the completed build.
 Pinned question
 What would you add to the {size} layout?
 
@@ -111,7 +129,6 @@ YOUTUBE TUTORIAL
 
 Recommended title
 {longtitle}
-The title matches a how-to search and identifies the game.
 
 More titles
 {title} | {step_count.title()} and a Full Materials List
@@ -122,7 +139,8 @@ Here’s {title}. We’ll start with the materials and work up to the {detail}.
 
 Description
 Build {title} on a {size} plot. The guide covers {step_count} and shows the materials as you go.
-For the {detail}, follow this step. {tip}
+{hook}
+{tip}
 
 Materials
 {parts}
@@ -130,8 +148,7 @@ Materials
 Chapters
 {chapters(wide)}
 
-{credit}
-Game assets by Minetest Game contributors. Music made with OpenAI Sound. Full credits in the Studio archive.
+{attribution(doc,True)}
 #Luanti #BuildingTutorial #{tag}
 
 Search phrase

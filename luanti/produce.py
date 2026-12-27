@@ -39,23 +39,12 @@ def check(plan):
     return doc
 
 
-def layout(plan):
-    # Ignore changed names, captions and chapter labels on a copied design.
-    data=json.loads(plan.read_text())
-    boxes=([s[2] for s in data['steps']] if 'steps' in data else
-           [s['ops'] for s in data['chapters']])
-    return data.get('excavation'),[box for group in boxes for box in group]
-
-
 def require_fresh_plan(plan,directory):
-    proposed=layout(plan)
-    for old in directory.glob('*.json'):
-        if old.is_symlink():continue
-        if layout(old)==proposed:
-            raise ValueError(f'This design matches {old.name}. Use a new design or --retake for an approved repeat.')
+    from originality import compare
+    return compare(json.loads(plan.read_text()),directory)
 
 
-def submit(plan,style,skin,retake=False):
+def submit(plan,style,skin,retake=False,voice='off',music='auto'):
     # An isolated checkout avoids publishing unrelated staged files or changing
     # the agent's current branch. A concurrent push rejects our normal push.
     remote=run('git','remote','get-url','--push','origin')
@@ -79,7 +68,7 @@ def submit(plan,style,skin,retake=False):
             if not retake:require_fresh_plan(plan,work/'plans')
             shutil.copyfile(plan,target)
             request=work/'request.txt'
-            request.write_text(f'plan:{plan.stem}\nTake {secrets.token_hex(6)}\nstyle={style}\nskin={skin}\n')
+            request.write_text(f'plan:{plan.stem}\nTake {secrets.token_hex(6)}\nstyle={style}\nskin={skin}\nvoice={voice}\nmusic={music}\n'+('retake=yes\n' if retake else ''))
             # Check exactly the compiler and plan that Actions will receive.
             subprocess.run([sys.executable,'review_plan.py','--plan',target],cwd=work,check=True)
             run('git','add','--',target,request,cwd=tree)
@@ -107,7 +96,7 @@ def wait_for_run(sha):
 
 
 def verify(archive,run_id,sha,idea,take):
-    from delivery import validate_files,digest
+    from delivery import validate_files,digest,check_licenses,SUPPLEMENTS,LICENSES
     from publishing import HEADINGS
     if not all((run_id,sha,idea,take)):raise ValueError('Expected run, commit, request and take required')
     with zipfile.ZipFile(archive) as z:
@@ -120,7 +109,11 @@ def verify(archive,run_id,sha,idea,take):
                 raise ValueError('Empty Studio entry '+key)
         doc,record=validate_files(z.read,run_id,sha,idea,take)
         seo=z.read('Publishing.txt')
-        record['files']['Publishing.txt']=digest(seo)
+        check_licenses(z.read)
+        for name in SUPPLEMENTS+LICENSES:
+            value=z.read(name)
+            if not value.strip():raise ValueError('Missing '+name)
+            record['files'][name]=digest(value)
         if json.loads(z.read('Recording.json'))!=record:
             raise ValueError('Studio manifest does not match the requested recording')
         if not all(h in seo.decode().splitlines() for h in HEADINGS) or doc['title'] not in seo.decode():
@@ -135,7 +128,12 @@ def verify(archive,run_id,sha,idea,take):
         if (sum(int(r['Count']) for r in rows)!=len(actions) or
             sum(int(r['Count']) for r in rows if r['Unit']=='dug')!=sum(c['item']=='dig' for c in actions)):
             raise ValueError('Guide does not match the recorded work')
-        files=('Short.mp4','Tutorial.mp4','Publishing.txt','Recording.json')
+        for history in (ROOT/'Movies').glob('*/Recording.json'):
+            old=json.loads(history.read_text())
+            if old['run_id']==record['run_id']:continue
+            if set(old.get('visuals',{}).values()) & set(record['visuals'].values()):
+                raise ValueError('Repeated video frames from run '+old['run_id'])
+        files=('Short.mp4','Tutorial.mp4','Recording.json')+SUPPLEMENTS
         if any((archive.parent/name).exists() for name in files):
             raise ValueError('Use an empty directory for this take')
         for name in files:
@@ -178,6 +176,8 @@ if __name__=='__main__':
     ap.add_argument('--idea')
     ap.add_argument('--take')
     ap.add_argument('--retake',action='store_true',help='Record an explicitly requested design again')
+    ap.add_argument('--voice',choices=['off','slt'],default='off')
+    ap.add_argument('--music',choices=['off','auto','approved'],default='auto')
     ap.add_argument('--style',choices=['woodland','juniper'],default='woodland')
     ap.add_argument('--skin',choices=['ember','glacier','original','custom'],default='ember')
     args=ap.parse_args()
@@ -190,7 +190,11 @@ if __name__=='__main__':
             ap.error('Supply the full recording commit SHA')
         collect(wait_for_run(args.resume),args.resume)
     else:
-        check(args.check or args.submit)
+        doc=check(args.check or args.submit)
+        if args.check:
+            from originality import compare
+            skip=args.check.name if args.check.resolve().parent==ROOT/'plans' else None
+            print('Design review',compare(doc,ROOT/'plans',skip,args.retake))
         if args.submit:
-            sha=submit(args.submit,args.style,args.skin,args.retake)
+            sha=submit(args.submit,args.style,args.skin,args.retake,args.voice,args.music)
             collect(wait_for_run(sha),sha)

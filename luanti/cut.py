@@ -132,8 +132,9 @@ def movie(world,data=None):
     with tempfile.TemporaryDirectory() as tmp:
         from audio_mix import mix
         fx=Path(tmp)/'effects.wav'
-        mix(events,steps,duration,fx)
+        from media import attribution
         doc=json.loads((world/"take.json").read_text())
+        mix(events,steps,duration,fx,doc=doc,edit=None if PORTRAIT else ordered)
         title=doc['title']
         preset,crf,rate,buffer=('medium','16','14M','28M') if PORTRAIT else ('veryfast','19','2600k','5500k')
         args=['ffmpeg','-v','error','-nostdin','-y','-f','rawvideo','-pix_fmt','yuv420p','-s',SIZE,'-framerate',str(FPS),'-i','pipe:0','-i',fx,'-map','0:v','-map','1:a','-vf','eq=gamma=1.13:saturation=1.045:contrast=1.03','-c:v','libx264','-preset',preset,'-crf',crf,'-maxrate',rate,'-bufsize',buffer,'-threads','4','-c:a','aac','-b:a','192k','-movflags','+faststart','-t',str(duration),'-metadata','title='+title+' | Luanti • Minetest Game','-metadata','comment=Scripted gameplay capture. Minetest Game media by Perttu Ahola, MirceaKitsune, Jordach, and Minetest Game contributors. https://github.com/luanti-org/minetest_game | https://creativecommons.org/licenses/by-sa/3.0/ | Juniper build recorder.',world/'Movie.mp4']
@@ -145,7 +146,7 @@ def movie(world,data=None):
         args[args.index('-metadata')+1]='title='+title+' | '+kind
         args[-1:-1]=['-metadata','artist=Juniper Build Studio',
                      '-metadata','genre=Voxel building',
-                     '-metadata','description=Minecraft-inspired build in Luanti with Minetest Game. Scripted, time-compressed gameplay. AI-assisted production. Original music made with OpenAI Sound.']
+                     '-metadata','description='+attribution(doc,not PORTRAIT)]
         with subprocess.Popen(args,stdin=subprocess.PIPE) as encode:
             for s in ordered:
                 src=world/'retake/raw.mkv' if s.get('alternate') else world/'raw.mkv'

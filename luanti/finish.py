@@ -54,7 +54,14 @@ def finish(folder):
     print(len(frames),'verified frames. Longest static run in downsample:',longest)
     assert longest<35,'Stalled video'
     sp.run(['ffmpeg','-v','error','-xerror','-i',target,'-map','0:a','-f','null','-'],check=True)
-    from delivery import sign_export
-    sign_export(root,doc,target,tags)
+    from delivery import sign_export,digest
+    # Hash decoded frames, so changing metadata cannot disguise the same edit.
+    sign_export(root,doc,target,tags,digest(raw))
+    if not portrait:
+        mods=Path(__file__).resolve().parent/'.runtime/games/minetest_game/mods'
+        folder=root/'Guide'/'Licenses'
+        folder.mkdir(parents=True,exist_ok=True)
+        for file in sorted(mods.glob('*/license.txt')):
+            shutil.copyfile(file,folder/(file.parent.name+'.txt'))
 
 if __name__=='__main__':finish(sys.argv[1])

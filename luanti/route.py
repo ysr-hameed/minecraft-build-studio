@@ -412,7 +412,12 @@ def edit(shots,portrait):
     reveals=[s for s in shots if 'hero' in s]
     if portrait:
         main=highlights(main)
-    ordered=[reveals[-1],*main,*reveals[:-1]]
+    # An underground Short opens inside the finished room. The roof alone
+    # would hide the reason for the excavation. Keep the work chronological.
+    opening=reveals[-1]
+    if portrait and any(s['label']=='Dig' for s in main):
+        opening=next((s for s in reveals if s['label']=='Inside'),opening)
+    ordered=[opening,*main,*(s for s in reveals if s is not opening)]
     dig_rows=[s for s in main if s['label']=='Dig']
     for s in ordered:
         span=s['src_end']-s['src_start']
