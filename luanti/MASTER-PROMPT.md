@@ -52,7 +52,7 @@ For the Short, open on the finished feature, cut to the first physical action, s
 
 Keep titles specific to the building and technique. Credit the actual game, scripted motion, AI assistance and music in the file information. Minecraft-inspired describes the style. Do not describe this capture as Minecraft gameplay or manual play.
 
-For a classic voxel or Minecraft-inspired visual request, add `style=woodland` on its own line below the idea and take number. The Woodland artwork is original. Keep the Juniper default for continuity with earlier films unless the creator asks to change the look. Label both as scripted Luanti footage.
+When the creator asks for detailed textures or the Grove look, use `style=grove` with the selected skin. Check the material icons, distant grass and lamps at dusk. For a classic voxel or Minecraft-inspired visual request, add `style=woodland` on its own line below the idea and take number. The Woodland artwork is original. Keep the Juniper default for continuity with earlier films unless the creator asks to change the look. Label both as scripted Luanti footage.
 
 Leave the automatic parallel schedule enabled for normal production. On long projects check every capture job, both edits and the final package. Inspect each change of part for visible cuts, camera settling and placement continuity. Only the Studio artifact contains the finished pair.
 

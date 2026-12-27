@@ -261,6 +261,34 @@ class Tests(unittest.TestCase):
                              [supplies.NODES[k] for k in items[:n]])
         self.assertEqual([len(page) for page in supplies.pages(compile_plan('moonrise'))],[8,8])
 
+    def test_grove_textures_and_switching(self):
+        import inventory, os, shutil, subprocess, tempfile
+        from pathlib import Path
+        from unittest.mock import patch
+        with tempfile.TemporaryDirectory() as tmp:
+            root=Path(tmp)
+            for source in ('art.cjs','grove.cjs'):
+                shutil.copy(inventory.ROOT/source,root)
+            def generate(style):
+                subprocess.run(['node',root/'art.cjs'],check=True,
+                    env=dict(os.environ,JUNIPER_STYLE=style,JUNIPER_BUILDER='ember'))
+                return inventory.capture_tiles()
+            with patch.object(inventory,'PACK',root/'juniper/textures'):
+                original=generate('woodland')
+                grove=generate('grove')
+                self.assertEqual(original['scout'],grove['scout'])
+                self.assertEqual(grove,generate('grove'))
+                self.assertEqual(original,generate('woodland'))
+                self.assertFalse((inventory.PACK/'jun_shelf.png').exists())
+            with patch.object(inventory,'PACK',root/'empty'):
+                art=inventory.Inventory({'guide_tiles':grove})
+                from supplies import NODES
+                for name in set(NODES.values())-{inventory.WATER}:
+                    self.assertEqual(art.face(name).size,(64,64),name)
+                    icon=art.icon(name,64)
+                    self.assertGreater(icon.getpixel((28,38))[3],0,name)
+                    self.assertEqual(icon.getpixel((0,0))[3],0,name)
+
     def test_handbook_in_clean_editor(self):
         import os, shutil, subprocess, tempfile, inventory, handbook
         from pathlib import Path

@@ -244,3 +244,10 @@ if(builder==='custom'){
   crest.forEach((r,y)=>[...r].forEach((v,x)=>{if(v!=='.')p(32+x,22+y,{t:trim,o:scarf,y:lit}[v])}))
  })
 }
+
+// The shelf marks an installed Grove pack, including in standalone Play saves.
+if(process.env.JUNIPER_STYLE==='grove')require('./grove.cjs')(img)
+else {
+ for(const name of ['shelf','white','blue','black','green','yellow','orange'])
+  fs.rmSync(dir+'jun_'+name+'.png',{force:true})
+}

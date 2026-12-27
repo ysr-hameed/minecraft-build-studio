@@ -139,7 +139,7 @@ if __name__=='__main__':
     cmd.add_argument('--check',type=Path)
     cmd.add_argument('--submit',type=Path,help='Publish the approved plan and request to main and record')
     cmd.add_argument('--resume',help='Follow a submitted commit without resubmitting')
-    ap.add_argument('--style',choices=['woodland','juniper'],default='woodland')
+    ap.add_argument('--style',choices=['woodland','juniper','grove'],default='woodland')
     ap.add_argument('--skin',choices=['ember','glacier','original','custom'],default='ember')
     args=ap.parse_args()
     if args.resume:

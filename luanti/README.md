@@ -59,6 +59,10 @@ Check the Studio artifact after the package job. In parallel mode each edit entr
 
 ## Choose the look
 
+Choose **grove** for more detail in close views. It uses original 64 × 64 textures for stonework, wood, grass, leaves, glass, lamps, copper, bookshelves and fabrics. The recorder uses mipmaps and trilinear filtering to reduce shimmer on distant blocks, deeper shading in corners and filmic tone mapping. It keeps the selected player skin and uses the same material artwork for the tutorial. Dynamic shadows stay off for CPU recording. Grove runs inside Juniper without a separate download.
+
+Select Grove with `style=grove` in request.txt, `--style grove` in produce.py or the style menu in Actions. For local use run `JUNIPER_STYLE=grove JUNIPER_BUILDER=ember node art.cjs` from luanti. Rerun art.cjs with a different style to restore the previous look.
+
 Use **woodland** for a classic pixel-block look. It adds original 16 × 16 grass edges, cutout foliage, large masonry courses, warm plank grain, clearer windows and a neutral nine-slot hotbar for play. The film camera keeps the HUD hidden. The default **juniper** style retains the existing terrain art.
 
 Select the style in the manual Actions form or add a separate line below the idea and take number in request.txt.

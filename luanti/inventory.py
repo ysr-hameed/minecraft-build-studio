@@ -27,12 +27,14 @@ def overrides():
 
 
 TILES = overrides()
+GROVE = {SHELF:'shelf', **{'wool:'+key:key for key in ('blue','white','black','orange','yellow','green')}}
 
 
 def capture_tiles():
     # The parallel editor runs in a clean container without Node. Keep the
     # exact art from capture in each take so a later pack switch can't alter it.
     selected = set(TILES.values()) | {'scout'}
+    if (PACK/'jun_shelf.png').is_file():selected.update(GROVE.values())
     return {k: base64.b64encode((PACK / f'jun_{k}.png').read_bytes()).decode('ascii')
             for k in sorted(selected)}
 
@@ -48,6 +50,8 @@ class Inventory:
 
     @lru_cache(maxsize=96)
     def face(self, node):
+        if node in GROVE and ('shelf' in self.files if self.files else (PACK/'jun_shelf.png').is_file()):
+            return self.art(GROVE[node])
         if node in TILES:
             return self.art(TILES[node])
         mod, key = node.split(':')
@@ -71,6 +75,8 @@ class Inventory:
                 (side, 1, (.5,0,0, -.25,.5,-8)),
                 (top, .72, (.5,0,-16, .25,.5,-24))):
             face = ImageEnhance.Brightness(tile).enhance(light)
+            # The projection was authored in 16px tile coordinates.
+            matrix = tuple(v * face.width / 16 for v in matrix)
             sprite.alpha_composite(face.transform(sprite.size, Image.Transform.AFFINE, matrix, NEAREST))
         return sprite.resize((size, size), NEAREST)
 

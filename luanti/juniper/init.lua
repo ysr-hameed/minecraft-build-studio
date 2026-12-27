@@ -131,3 +131,13 @@ for _,id in ipairs({'steel_ingot','gold_ingot','copper_ingot','bronze_ingot','ti
  core.override_item('default:'..id,{inventory_image=tex(id),wield_image=tex(id)})
 end
 for _,id in ipairs({'diamond','mese','coal','iron','copper','gold','tin'}) do node('stone_with_'..id,'ore_'..id) end
+
+-- Keep the selected materials when exporting a playable world.
+local grove=io.open(core.get_modpath('juniper')..'/textures/jun_shelf.png','rb')
+if grove then
+ grove:close()
+ core.override_item('default:bookshelf',{tiles={tex('oak'),tex('oak'),tex('shelf')}})
+ for _,name in ipairs({'blue','white','black','green','yellow','orange'}) do
+  core.override_item('wool:'..name,{tiles={tex(name)}})
+ end
+end
