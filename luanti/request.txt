@@ -1,2 +1,2 @@
 moonrise
-Take 2 — extend stair clearance
+Take 3 — benchmark parallel capture

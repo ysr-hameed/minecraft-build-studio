@@ -12,6 +12,8 @@ def run():
     p.add_argument('--plan',type=Path)
     p.add_argument('--out',type=Path)
     p.add_argument('--prepare-only',action='store_true')
+    p.add_argument('--part',type=int,default=0)
+    p.add_argument('--parts',type=int,default=1)
     a=p.parse_args()
     brief=' '.join(a.idea).strip() or a.blueprint or (a.plan.stem if a.plan else input('What should the character build? ').strip())
     if not brief:raise ValueError('Enter a building idea.')
@@ -44,10 +46,14 @@ def run():
         try:
             time.sleep(1.2)
             if server.poll() is not None:raise RuntimeError('Private display failed to start.')
-            capture(out/'World',out/'minescript/take.json',game)
+            capture(out/'World',out/'minescript/take.json',game,a.part,a.parts)
         finally:
             server.terminate();server.wait(timeout=10)
             os.environ.clear();os.environ.update(env)
+    if a.parts>1:
+        from parallel import measure
+        measure(out/'World',a.part,a.parts)
+        return
     from export_world import export
     export(out/"World",out/"Play")
     movie(out/'World')

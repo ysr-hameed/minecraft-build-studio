@@ -9,10 +9,23 @@ on:
         description: Luanti build idea or check
         required: true
         default: moonrise
+      style:
+        description: Original Juniper art direction
+        type: choice
+        options: [juniper, woodland]
+        default: juniper
+      serial:
+        description: Use one recorder per layout for limited runner capacity
+        type: boolean
+        default: false
 permissions:
   contents: read
 jobs:
   plan:
+    outputs:
+      matrix: ${{ steps.schedule.outputs.matrix }}
+      parts: ${{ steps.schedule.outputs.parts }}
+      style: ${{ steps.schedule.outputs.style }}
     if: github.ref == 'refs/heads/main' && github.repository == 'ysr-hameed/minecraft-build-studio' && !github.event.repository.private && !contains(github.event.head_commit.message, '[setup-only]')
     runs-on: ubuntu-24.04
     timeout-minutes: 8
@@ -24,12 +37,16 @@ jobs:
         with:
           node-version: '22'
       - name: Plan and validate one shared route
+        id: schedule
         working-directory: luanti
         env:
           IDEA: ${{ inputs.build }}
+          JUNIPER_STYLE: ${{ inputs.style }}
+          SINGLE: ${{ inputs.serial }}
         run: |
           python3 planner.py
           python3 review_plan.py --blueprint Blueprint.json
+          python3 parallel.py matrix >> "$GITHUB_OUTPUT"
       - uses: actions/upload-artifact@v4
         with:
           name: blueprint-${{ github.run_id }}
@@ -42,10 +59,12 @@ jobs:
     runs-on: ubuntu-24.04
     strategy:
       fail-fast: false
-      matrix:
-        layout: [landscape, portrait]
+      matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
     env:
       JUNIPER_LAYOUT: ${{ matrix.layout }}
+      JUNIPER_STYLE: ${{ needs.plan.outputs.style }}
+      PARTS: ${{ needs.plan.outputs.parts }}
+      PART: ${{ matrix.part }}
       LP_NUM_THREADS: 3
     timeout-minutes: 45
     container: debian:trixie
@@ -70,16 +89,86 @@ jobs:
           set -eu
           trap 'if [ -f result/World/server.log ]; then tail -25 result/World/server.log; fi' EXIT
           node art.cjs
-          python3 build.py --blueprint Blueprint.json --out result
+          python3 build.py --blueprint Blueprint.json --out result --part "$PART" --parts "$PARTS"
+          test -s result/World/map.sqlite
+      - uses: actions/upload-artifact@v4
+        if: needs.plan.outputs.parts != '1'
+        with:
+          name: film-${{ matrix.layout }}-${{ github.run_id }}-${{ matrix.part }}
+          compression-level: 0
+          overwrite: true
+          retention-days: 1
+          if-no-files-found: error
+          path: |
+            luanti/result/World/raw.mkv
+            luanti/result/World/ranges.json
+            luanti/result/World/take.json
+            luanti/result/World/timeline.log
+      - name: Finish small projects directly
+        if: needs.plan.outputs.parts == '1'
+        working-directory: luanti
+        run: |
           test -s result/Play/map.sqlite
           python3 finish.py result
           cp result/World/take.json result/Plan.json
-          ffprobe -v error -show_entries stream=codec_name,width,height,nb_frames result/World/Movie.mp4
-          ffmpeg -v error -xerror -i result/World/Movie.mp4 -f null -
+          cp .runtime/games/minetest_game/LICENSE.txt result/
+          cp .runtime/games/minetest_game/mods/default/license.txt result/media-license.txt
+      - uses: actions/upload-artifact@v4
+        if: needs.plan.outputs.parts == '1'
+        with:
+          compression-level: 0
+          overwrite: true
+          name: Juniper-${{ matrix.layout }}-${{ github.run_id }}
+          path: |
+            luanti/result/*.mp4
+            luanti/result/Guide/
+            luanti/result/World/edit.json
+            luanti/result/World/timeline.log
+            luanti/result/Plan.json
+            luanti/result/LICENSE.txt
+            luanti/result/media-license.txt
+          retention-days: 3
+          if-no-files-found: error
+  edit:
+    needs: [plan, capture]
+    if: needs.plan.outputs.parts != '1'
+    runs-on: ubuntu-24.04
+    container: debian:trixie
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        layout: [landscape, portrait]
+    env:
+      JUNIPER_LAYOUT: ${{ matrix.layout }}
+      PARTS: ${{ needs.plan.outputs.parts }}
+    steps:
+      - run: |
+          apt-get update -qq
+          apt-get install -y --no-install-recommends ca-certificates curl git fonts-dejavu-core ffmpeg python3-numpy python3-pil
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: film-${{ matrix.layout }}-${{ github.run_id }}-*
+          path: luanti/parts
+      - name: Assemble all camera ranges and verify the final film
+        working-directory: luanti
+        run: |
+          set -eu
+          for i in $(seq 0 "$((PARTS-1))"); do
+            mv "parts/film-$JUNIPER_LAYOUT-$GITHUB_RUN_ID-$i" "parts/$i"
+          done
+          python3 setup_runtime.py
+          python3 parallel.py "$PARTS"
+          python3 finish.py result
+          cp result/World/take.json result/Plan.json
           cp .runtime/games/minetest_game/LICENSE.txt result/
           cp .runtime/games/minetest_game/mods/default/license.txt result/media-license.txt
       - uses: actions/upload-artifact@v4
         with:
+          compression-level: 0
           overwrite: true
           name: Juniper-${{ matrix.layout }}-${{ github.run_id }}
           path: |
@@ -93,7 +182,8 @@ jobs:
           retention-days: 3
           if-no-files-found: error
   package:
-    needs: capture
+    needs: [plan, capture, edit]
+    if: "!cancelled() && needs.capture.result == 'success' && (needs.edit.result == 'success' || needs.plan.outputs.parts == '1')"
     runs-on: ubuntu-24.04
     timeout-minutes: 6
     steps:

@@ -65,8 +65,8 @@ def sections(world,partial=False):
             s['src_start']=s['start']+.02;s['src_end']=s['end']-.02
         print(s['index'],round(s['src_start'],2),round(s['src_end'],2),flush=True)
     return data
-def movie(world):
-    data=sections(world)
+def movie(world,data=None):
+    if data is None:data=sections(world)
     if (world/'retake/shot.json').exists():
         for replacement in sections(world/'retake',True):
             ix=next(i for i,x in enumerate(data) if x.get('first')==replacement.get('first') and x.get('last')==replacement.get('last') and ('first' in replacement or x['eye']==replacement['eye']))
@@ -128,6 +128,7 @@ def movie(world):
         with subprocess.Popen(args,stdin=subprocess.PIPE) as encode:
             for s in ordered:
                 src=world/'retake/raw.mkv' if s.get('alternate') else world/'raw.mkv'
+                if 'part' in s:src=world/str(s['part'])/'raw.mkv'
                 n=s['frames'];span=s['src_end']-s['src_start']
                 vf=f'setpts=(PTS-STARTPTS)*{n/(FPS*span):.7f},fps={FPS},tpad=stop_mode=clone:stop_duration=0.4'
                 if 'page' in s:

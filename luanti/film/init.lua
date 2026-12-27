@@ -73,7 +73,7 @@ local function site()
  if not config.alpine and config.mode=="adaptive" then
   -- Keep close foliage outside the working cameras, including portrait angles.
   local r=scenery+3
-  for _,s in ipairs(config.shots) do
+  for _,s in ipairs(config.scenery_shots or config.shots) do
    if s.first then r=math.max(r,math.ceil(-s.eye[3])+4) end
   end
   for _,offset in ipairs(r<79 and {-8,-3,4,9} or {}) do
@@ -212,6 +212,11 @@ local function shoot()
   local function advance()
    mark("END "..index)
    index=index+1
+   if not config.shots[index] and config.close_slate then
+    cover()
+    core.after(.25,take)
+    return
+   end
    if config.shots[index] and config.grounded then
     cover()
     core.after(.25,take)
@@ -262,7 +267,7 @@ local function shoot()
    core.after(config.grounded and .38 or .18,step)
   end)
  end
- act(1,true)
+ act(config.shots[1].first or 1,true)
  camera(loc(config.shots[1].eye),loc(config.shots[1].target))
  core.after(3,take)
 end

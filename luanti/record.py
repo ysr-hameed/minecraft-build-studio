@@ -3,7 +3,7 @@ from pathlib import Path
 from shots import compose
 PORTRAIT=os.getenv('JUNIPER_LAYOUT')=='portrait'
 SIZE='720x1280' if PORTRAIT else '1280x720'
-def capture(world,take,engine):
+def capture(world,take,engine,part=0,parts=1):
     here=Path(__file__).parent.resolve()
     world=world.resolve()
     world.mkdir(exist_ok=False,parents=True)
@@ -17,7 +17,11 @@ def capture(world,take,engine):
         view=world/'view.conf'
         view.write_text(view.read_text().replace('screen_w = 1280','screen_w = 720').replace('screen_h = 720','screen_h = 1280').replace('fov = 54','fov = 65'))
     shutil.copyfile(take,world/'take.json')
-    shots=compose(json.loads(take.read_bytes()))
+    doc=json.loads(take.read_bytes())
+    shots=compose(doc)
+    if parts>1:
+        from parallel import window
+        shots=window(doc,part,parts)
     (world/'shot.json').write_text(json.dumps(shots,indent=1))
     (world/'world.mt').write_text('gameid = minetest\nbackend = sqlite3\nplayer_backend = sqlite3\nauth_backend = sqlite3\nmod_storage_backend = sqlite3\ncreative_mode = true\nenable_damage = false\n')
     log=(world/'server.log').open('w')
