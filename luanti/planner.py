@@ -178,6 +178,11 @@ def compile_plan(idea):
             from excavation import bounds
             bounds(excavation)
             result.pop('excavation',None)
+    if idea.startswith('{'):
+        from plan_checks import diagnose
+        errors=diagnose(result['chapters'])
+        if errors:
+            raise ValueError('Fix these plan problems and check again.\n'+'\n'.join(errors))
     from route import stage
     with tempfile.TemporaryDirectory() as temp:
         for src in ('prepare.cjs','Build.schema.json'):shutil.copy(ROOT/src,temp)

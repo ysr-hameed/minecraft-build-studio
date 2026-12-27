@@ -54,5 +54,7 @@ def finish(folder):
     print(len(frames),'verified frames. Longest static run in downsample:',longest)
     assert longest<35,'Stalled video'
     sp.run(['ffmpeg','-v','error','-xerror','-i',target,'-map','0:a','-f','null','-'],check=True)
+    from delivery import sign_export
+    sign_export(root,doc,target,tags)
 
 if __name__=='__main__':finish(sys.argv[1])

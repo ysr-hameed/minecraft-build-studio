@@ -203,22 +203,77 @@ class ProductionTests(unittest.TestCase):
             self.assertIn('12',watch.call_args.args[0])
             self.assertIn('--exit-status',watch.call_args.args[0])
 
-    def test_verify_pair(self):
+    def test_plan_errors_together(self):
+        from plan_checks import diagnose
+        errors=diagnose([
+            dict(phase='foundation',ops=[['stone',0,0,0,1,1,1]]),
+            dict(phase='aquarium',ops=[['wrong_block',0,0,0,1,1,1],['sea_lantern',2,3,0,1,1,1]])])
+        for part in ('unknown phase','unknown block','overlaps step 1','needs a support'):
+            self.assertIn(part,'\n'.join(errors))
+
+    def test_renamed_plan(self):
         with tempfile.TemporaryDirectory() as temp:
+            root=Path(temp)
+            data={'title':'First','steps':[['foundation','Test',[['stone',0,0,0,1,1,1]]]]}
+            (root/'old.json').write_text(json.dumps(data))
+            (root/'new').write_text(json.dumps(dict(data,title='New')))
+            with self.assertRaisesRegex(ValueError,'matches old'):
+                produce.require_fresh_plan(root/'new',root)
+
+    def test_mansion(self):
+        doc=compile_plan('plan:deepglass-mansion')
+        self.assertEqual(len(doc['water']),18)
+        self.assertEqual(len(doc['architecture']['destinations']),5)
+        for portrait in (False,True):
+            shots=route.frame(copy.deepcopy(doc),portrait)['direction']['shots']
+            for s in shots:s.update(src_start=0,src_end=3)
+            edit=route.edit(shots,portrait)
+            self.assertIn('Inside',[s['label'] for s in edit])
+            if portrait:self.assertLess(sum(s['weight'] for s in edit),60)
+
+    def test_verify_pair(self):
+        import os, delivery
+        from publishing import HEADINGS
+        run,sha,idea,take='12','a'*40,'plan:test','Take abc'
+        doc=dict(title='Test Pavilion',clicks=[dict(item='stone',place=[0,0,0])],shots=[{}])
+        doc['recording']=info=delivery.recording(doc,idea,take,run,sha)
+        mark=delivery.marker(info)
+        edit=[dict(label='Preview',frames=375,at=0),dict(first=1,last=1,label='Floor',
+              guide='Lay the floor.',at=15,frames=500)]
+        with tempfile.TemporaryDirectory() as temp,patch.dict(os.environ,GITHUB_SHA=sha,GITHUB_RUN_ID=run):
             folder=Path(temp)
-            for complete in (False,True):
-                archive=folder/'Studio.zip'
+            studio=folder/'Studio'
+            for d in ('Guide','Portrait','World'):(studio/d).mkdir(parents=True)
+            (studio/'Plan.json').write_text(json.dumps(doc))
+            (studio/'Guide/Materials.csv').write_text('Stone')
+            (studio/'Guide/Step-materials.csv').write_text('Material,Count,Unit\nStone,1,blocks\n')
+            for file,layout in zip(delivery.MOVIES,('Portrait','World')):
+                path=studio/file
+                path.write_text(file+mark)
+                (studio/layout/'edit.json').write_text(json.dumps(edit))
+                (studio/layout/'timeline.log').write_text('1 BLOCK 1\n2 DONE\n')
+                delivery.sign_export(studio,doc,path,dict(comment=mark))
+                if layout=='Portrait':(studio/'World/Export.json').rename(studio/'Portrait/Export.json')
+            delivery.package(studio)
+            seo=(studio/'Publishing.txt').read_text()
+            for label in (*HEADINGS,'00:15  Floor',doc['title']):self.assertIn(label,seo)
+            archive=folder/'Studio.zip'
+            def pack(change=None):
                 with zipfile.ZipFile(archive,'w') as z:
-                    z.writestr('Plan.json',json.dumps(dict(clicks=[dict(item='stone')])))
-                    z.writestr('Guide/Materials.csv','Stone')
-                    z.writestr('Guide/Step-materials.csv','Count,Unit\n1,blocks\n')
-                    for file in ('Short.mp4','Tutorial.mp4'):z.writestr(file,b'test entry')
-                    z.writestr('World/timeline.log','1 BLOCK 1\n2 DONE\n')
-                    z.writestr('Portrait/timeline.log','1 BLOCK 1\n'+('2 DONE\n' if complete else ''))
-                if complete:
-                    produce.verify(archive)
-                    for file in ('Short.mp4','Tutorial.mp4'):
-                        self.assertEqual((folder/file).read_bytes(),b'test entry')
-                else:
-                    with self.assertRaisesRegex(ValueError,'Incomplete'):produce.verify(archive)
-                    self.assertFalse((folder/'Short.mp4').exists())
+                    for path in studio.rglob('*'):
+                        if path.is_file():
+                            key=path.relative_to(studio).as_posix()
+                            z.writestr(key,(change or {}).get(key,path.read_bytes()))
+            pack()
+            for wrong in [('11',sha,idea,take),(run,'b'*40,idea,take),(run,sha,'plan:other',take),(run,sha,idea,'Take old')]:
+                with self.assertRaisesRegex(ValueError,'Wrong request'):produce.verify(archive,*wrong)
+            for key,data,error in [('Portrait/timeline.log','1 BLOCK 1\n','Incomplete'),
+                                   ('Short.mp4','older movie','stale export'),
+                                   ('Publishing.txt','other project','manifest')]:
+                pack({key:data})
+                with self.assertRaisesRegex(ValueError,error):produce.verify(archive,run,sha,idea,take)
+                self.assertFalse((folder/'Short.mp4').exists())
+            pack()
+            produce.verify(archive,run,sha,idea,take)
+            for file in (*delivery.MOVIES,'Publishing.txt','Recording.json'):
+                self.assertEqual((folder/file).read_bytes(),(studio/file).read_bytes())

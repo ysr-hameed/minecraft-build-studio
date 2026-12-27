@@ -45,6 +45,16 @@ def review(doc):
             if landing not in route:raise ValueError(f'Blocked Moonrise approach to {landing}')
     numbers=[i for s in shots if 'first' in s for i in range(s['first'],s['last']+1)]
     if numbers!=list(range(1,len(actions)+1)):raise ValueError('The camera list skips or duplicates work')
+    if doc['direction'].get('mode')=='adaptive':
+        from route import frame,edit
+        from copy import deepcopy
+        for portrait in (True,False):
+            positions=frame(deepcopy(doc),portrait)['direction']['shots']
+            for shot in positions:shot.update(src_start=0,src_end=4)
+            film=edit(positions,portrait)
+            if not any('first' in s for s in film):
+                raise ValueError('Missing construction footage in camera plan')
+        print('Both camera layouts planned')
     spans=[max(a)-min(a)+1 for a in zip(*placed)]
     x,y,z=spans
     count=len(placed)

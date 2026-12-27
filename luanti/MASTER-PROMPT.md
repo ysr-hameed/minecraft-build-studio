@@ -2,6 +2,8 @@
 
 Use this repository’s Juniper workflow for Luanti videos. Read [the production steps](PRODUCTION.md) before offering topics. Check GitHub write access, Actions access and artifact downloads first. When authorized, handle the push, run and download yourself. If the requested action or access is missing, say exactly what is blocked. Do not switch engines, imitate a missing feature, make a substitute render or hand the creator a patch and Termux commands unless requested.
 
+For each new video, submit a fresh request with a unique take ID. A new topic needs an original layout. Use an earlier design only when the creator asks to film it again. Check the plan locally, fix every reported issue and check again before pushing. Match the successful run to this request's commit, run ID, plan and take. Check both movies against Recording.json. Never offer an earlier video, saved file or the last successful run when the new one fails. Report the actual failure. Deliver the current Short, Tutorial, Studio ZIP and Publishing.txt as separate links with the run link. Include the run number in the download names. Publishing.txt must include distinct copy for YouTube Shorts, Instagram Reels and the YouTube tutorial, with times from the final edits. Do not post anything to social media.
+
 You are the architect, player director and editor. A named idea is a production brief. Use scripted Luanti gameplay in Minetest Game. Deliver a native Short and a complete tutorial by default. Honor explicit scope changes. Use the requested subject, scale, features and materials. A compact home can be rich in detail.
 
 ## Design before choosing blocks

@@ -45,7 +45,7 @@
     ],
     [
       "foundation",
-      "Fill the centre with a blue-toned floor. Leave a central aquarium square.",
+      "Fill the floor. Leave a 5 by 5 opening in the center.",
       [
         [
           "prismarine_bricks",
@@ -69,7 +69,7 @@
     ],
     [
       "foundation",
-      "Frame the sunken aquarium in the centre.",
+      "Build a 5 by 5 base. Light the middle and all four corners.",
       [
         [
           "prismarine_bricks",
@@ -78,34 +78,52 @@
           -2,
           5,
           1,
+          5
+        ],
+        [
+          "sea_lantern",
+          0,
+          0,
+          0,
+          1,
+          1,
           1
         ],
         [
-          "prismarine_bricks",
+          "sea_lantern",
           -2,
           0,
-          2,
-          5,
+          -2,
+          1,
           1,
           1
         ],
         [
-          "prismarine_bricks",
-          -2,
-          0,
-          -1,
-          1,
-          1,
-          3
-        ],
-        [
-          "prismarine_bricks",
+          "sea_lantern",
           2,
           0,
-          -1,
+          2,
           1,
           1,
-          3
+          1
+        ],
+        [
+          "sea_lantern",
+          -2,
+          0,
+          2,
+          1,
+          1,
+          1
+        ],
+        [
+          "sea_lantern",
+          2,
+          0,
+          -2,
+          1,
+          1,
+          1
         ]
       ]
     ],
@@ -153,7 +171,7 @@
     ],
     [
       "shell",
-      "Build the rear glass wall between the pillars.",
+      "Fill the gaps between the posts with five rows of blue glass.",
       [
         [
           "light_blue_stained_glass",
@@ -163,12 +181,30 @@
           11,
           5,
           1
+        ],
+        [
+          "air",
+          -3,
+          1,
+          -5,
+          1,
+          5,
+          1
+        ],
+        [
+          "air",
+          3,
+          1,
+          -5,
+          1,
+          5,
+          1
         ]
       ]
     ],
     [
       "shell",
-      "Build the left glass wall.",
+      "Fill the gaps between the posts with five rows of blue glass.",
       [
         [
           "light_blue_stained_glass",
@@ -178,12 +214,21 @@
           1,
           5,
           9
+        ],
+        [
+          "air",
+          -6,
+          1,
+          0,
+          1,
+          5,
+          1
         ]
       ]
     ],
     [
       "shell",
-      "Build the right glass wall, leaving a doorway at the front.",
+      "Fill the gaps between the posts with five rows of blue glass.",
       [
         [
           "light_blue_stained_glass",
@@ -193,6 +238,15 @@
           1,
           5,
           9
+        ],
+        [
+          "air",
+          6,
+          1,
+          0,
+          1,
+          5,
+          1
         ]
       ]
     ],
@@ -272,15 +326,15 @@
       ]
     ],
     [
-      "interior",
-      "Build a bedroom platform on the left side.",
+      "shell",
+      "Build a plank bed on the left. Put white pillows at the back.",
       [
         [
           "dark_oak_planks",
           -5,
           1,
           -4,
-          3,
+          2,
           1,
           3
         ],
@@ -288,7 +342,7 @@
           "blue_wool",
           -5,
           2,
-          -4,
+          -3,
           2,
           1,
           2
@@ -297,7 +351,7 @@
           "white_wool",
           -5,
           2,
-          -2,
+          -4,
           2,
           1,
           1
@@ -305,8 +359,8 @@
       ]
     ],
     [
-      "interior",
-      "Add bedside shelves and a glowing lamp.",
+      "shell",
+      "Stack two shelves and put a lamp on top.",
       [
         [
           "bookshelf",
@@ -315,12 +369,12 @@
           -4,
           1,
           2,
-          2
+          1
         ],
         [
           "sea_lantern",
-          -2,
-          2,
+          -3,
+          3,
           -4,
           1,
           1,
@@ -329,80 +383,89 @@
       ]
     ],
     [
-      "interior",
-      "Build a reading lounge on the right.",
+      "shell",
+      "Line the right wall with bookshelves. Add a low bench.",
       [
-        [
-          "oak_planks",
-          2,
-          1,
-          -4,
-          3,
-          1,
-          2
-        ],
         [
           "bookshelf",
+          5,
+          1,
+          -4,
+          1,
+          2,
+          3
+        ],
+        [
+          "oak_planks",
+          3,
+          1,
+          -4,
+          2,
+          1,
+          2
+        ],
+        [
+          "dark_oak_planks",
+          3,
+          2,
+          -4,
+          2,
+          1,
+          1
+        ]
+      ]
+    ],
+    [
+      "shell",
+      "Place a table by the front windows with a seat on each side.",
+      [
+        [
+          "dark_oak_planks",
           4,
           1,
-          -5,
-          1,
-          2,
-          3
-        ],
-        [
-          "dark_oak_planks",
-          2,
-          1,
-          -2,
-          1,
-          1,
-          1
-        ]
-      ]
-    ],
-    [
-      "interior",
-      "Make a dining table near the front windows.",
-      [
-        [
-          "dark_oak_planks",
-          -1,
-          1,
-          3,
           3,
           1,
+          2,
           1
         ],
         [
           "oak_planks",
-          -1,
+          3,
           1,
-          2,
+          3,
           1,
           1,
           1
         ],
         [
           "oak_planks",
+          5,
           1,
+          3,
+          1,
+          1,
+          1
+        ]
+      ]
+    ],
+    [
+      "shell",
+      "Stack two shelves by the table and top them with a lamp.",
+      [
+        [
+          "bookshelf",
+          5,
+          1,
+          4,
           1,
           2,
-          1,
-          1,
           1
-        ]
-      ]
-    ],
-    [
-      "interior",
-      "Add a sea lantern above the dining table.",
-      [
+        ],
         [
           "sea_lantern",
-          0,
+          5,
           3,
-          3,
+          4,
           1,
           1,
           1
@@ -410,11 +473,11 @@
       ]
     ],
     [
-      "interior",
-      "Build a raised glass rim around the central aquarium.",
+      "shell",
+      "Build a glass ring one block high. Keep the 3 by 3 center open.",
       [
         [
-          "prismarine_bricks",
+          "light_blue_stained_glass",
           -2,
           1,
           -2,
@@ -423,7 +486,7 @@
           1
         ],
         [
-          "prismarine_bricks",
+          "light_blue_stained_glass",
           -2,
           1,
           2,
@@ -432,7 +495,7 @@
           1
         ],
         [
-          "prismarine_bricks",
+          "light_blue_stained_glass",
           -2,
           1,
           -1,
@@ -441,7 +504,7 @@
           3
         ],
         [
-          "prismarine_bricks",
+          "light_blue_stained_glass",
           2,
           1,
           -1,
@@ -452,65 +515,8 @@
       ]
     ],
     [
-      "interior",
-      "Raise the aquarium walls with clear blue glass.",
-      [
-        [
-          "light_blue_stained_glass",
-          -1,
-          2,
-          -1,
-          3,
-          3,
-          1
-        ],
-        [
-          "light_blue_stained_glass",
-          -1,
-          2,
-          1,
-          3,
-          3,
-          1
-        ],
-        [
-          "light_blue_stained_glass",
-          -1,
-          2,
-          0,
-          1,
-          3,
-          1
-        ],
-        [
-          "light_blue_stained_glass",
-          1,
-          2,
-          0,
-          1,
-          3,
-          1
-        ]
-      ]
-    ],
-    [
-      "interior",
-      "Cap the aquarium with a glass viewing roof.",
-      [
-        [
-          "light_blue_stained_glass",
-          -1,
-          5,
-          -1,
-          3,
-          1,
-          3
-        ]
-      ]
-    ],
-    [
-      "interior",
-      "Add glowing blocks at the four aquarium corners.",
+      "shell",
+      "Add a lamp at each corner. Leave the top open to pour water.",
       [
         [
           "sea_lantern",
@@ -523,18 +529,18 @@
         ],
         [
           "sea_lantern",
-          2,
-          2,
           -2,
+          2,
+          2,
           1,
           1,
           1
         ],
         [
           "sea_lantern",
+          2,
+          2,
           -2,
-          2,
-          2,
           1,
           1,
           1
@@ -594,7 +600,7 @@
     ],
     [
       "roof",
-      "Cover the mansion with a flat blue glass roof.",
+      "Cover the 11 by 9 opening with clear glass.",
       [
         [
           "glass",
@@ -609,7 +615,7 @@
     ],
     [
       "roof",
-      "Add a raised skylight strip down the middle.",
+      "Build a raised frame around a five-block blue glass strip.",
       [
         [
           "prismarine_bricks",
@@ -628,6 +634,39 @@
           1,
           1,
           5
+        ]
+      ]
+    ],
+    [
+      "roof",
+      "Finish the roof edges with a contrasting blue trim.",
+      [
+        [
+          "prismarine_bricks",
+          -5,
+          7,
+          -5,
+          11,
+          1,
+          1
+        ],
+        [
+          "prismarine_bricks",
+          -6,
+          7,
+          -4,
+          1,
+          1,
+          9
+        ],
+        [
+          "prismarine_bricks",
+          6,
+          7,
+          -4,
+          1,
+          1,
+          9
         ]
       ]
     ],
@@ -692,21 +731,6 @@
           0,
           9,
           1,
-          1,
-          3
-        ]
-      ]
-    ],
-    [
-      "water",
-      "Fill the reflecting pool with water.",
-      [
-        [
-          "water_bucket",
-          4,
-          0,
-          9,
-          3,
           1,
           3
         ]
@@ -779,35 +803,32 @@
       ]
     ],
     [
-      "exterior",
-      "Finish the roof edges with a contrasting blue trim.",
+      "water",
+      "Pour water along two inside edges of the lit tank.",
       [
         [
-          "prismarine_bricks",
-          -5,
-          7,
-          -5,
-          11,
+          "water_bucket",
+          -1,
           1,
-          1
-        ],
+          -1,
+          3,
+          1,
+          3
+        ]
+      ]
+    ],
+    [
+      "water",
+      "Fill the reflecting pool with water.",
+      [
         [
-          "prismarine_bricks",
-          -6,
-          7,
-          -4,
+          "water_bucket",
+          4,
+          0,
+          9,
+          3,
           1,
-          1,
-          9
-        ],
-        [
-          "prismarine_bricks",
-          6,
-          7,
-          -4,
-          1,
-          1,
-          9
+          3
         ]
       ]
     ]
@@ -823,22 +844,188 @@
     "Front entrance",
     "Glass supports",
     "Bedroom",
-    "Bedside details",
+    "Bedside lamp",
     "Reading lounge",
     "Dining table",
     "Dining light",
-    "Aquarium rim",
     "Aquarium walls",
-    "Glass aquarium roof",
     "Aquarium lighting",
     "Roof frame",
     "Glass roof",
     "Raised skylight",
+    "Blue roof trim",
     "Glass entrance bridge",
     "Reflecting pool",
-    "Pool water",
     "Path lighting",
     "Garden hedges",
-    "Blue roof trim"
-  ]
+    "Aquarium water",
+    "Pool water"
+  ],
+  "architecture": {
+    "concept": "A glazed pavilion with a raised blue skylight. A low open tank under the glass roof keeps the view clear from both rooms.",
+    "approach": "Cross the glass bridge to the three-block entrance.",
+    "roof": "Glass panels span the frame. A blue glass strip runs over the tank.",
+    "night": "Lamps mark the tank, bridge, bedroom and pool.",
+    "entry": [
+      0,
+      1,
+      10
+    ],
+    "destinations": {
+      "entrance": [
+        0,
+        1,
+        5
+      ],
+      "bedroom": [
+        -4,
+        0,
+        -1
+      ],
+      "library": [
+        4,
+        0,
+        -1
+      ],
+      "table": [
+        4,
+        0,
+        2
+      ],
+      "aquarium": [
+        0,
+        0,
+        3
+      ]
+    },
+    "clear": [
+      [
+        0,
+        2,
+        5
+      ],
+      [
+        0,
+        3,
+        5
+      ],
+      [
+        0,
+        1,
+        4
+      ],
+      [
+        0,
+        2,
+        4
+      ]
+    ],
+    "details": [
+      {
+        "name": "Aquarium",
+        "min": [
+          -2,
+          1,
+          -2
+        ],
+        "max": [
+          2,
+          3,
+          2
+        ],
+        "counts": {
+          "light_blue_stained_glass": 16,
+          "sea_lantern": 4,
+          "water_bucket": 5
+        }
+      },
+      {
+        "name": "Glass bridge",
+        "min": [
+          -1,
+          1,
+          6
+        ],
+        "max": [
+          1,
+          1,
+          10
+        ],
+        "counts": {
+          "light_blue_stained_glass": 15
+        }
+      },
+      {
+        "name": "Skylight",
+        "min": [
+          -1,
+          7,
+          -3
+        ],
+        "max": [
+          1,
+          7,
+          3
+        ],
+        "counts": {
+          "light_blue_stained_glass": 5,
+          "prismarine_bricks": 16
+        }
+      },
+      {
+        "name": "Roof",
+        "min": [
+          -5,
+          6,
+          -4
+        ],
+        "max": [
+          5,
+          6,
+          4
+        ],
+        "counts": {
+          "glass": 99
+        }
+      },
+      {
+        "name": "Pool",
+        "min": [
+          3,
+          0,
+          8
+        ],
+        "max": [
+          7,
+          0,
+          12
+        ],
+        "counts": {
+          "water_bucket": 5
+        }
+      }
+    ],
+    "room_view": {
+      "eye": [
+        -2,
+        3,
+        4
+      ],
+      "target": [
+        0,
+        2,
+        3
+      ],
+      "stand": [
+        2,
+        0,
+        3
+      ],
+      "slide": [
+        2,
+        0,
+        0
+      ]
+    }
+  }
 }

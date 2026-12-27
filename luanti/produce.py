@@ -39,7 +39,23 @@ def check(plan):
     return doc
 
 
-def submit(plan,style,skin):
+def layout(plan):
+    # Ignore changed names, captions and chapter labels on a copied design.
+    data=json.loads(plan.read_text())
+    boxes=([s[2] for s in data['steps']] if 'steps' in data else
+           [s['ops'] for s in data['chapters']])
+    return data.get('excavation'),[box for group in boxes for box in group]
+
+
+def require_fresh_plan(plan,directory):
+    proposed=layout(plan)
+    for old in directory.glob('*.json'):
+        if old.is_symlink():continue
+        if layout(old)==proposed:
+            raise ValueError(f'This design matches {old.name}. Use a new design or --retake for an approved repeat.')
+
+
+def submit(plan,style,skin,retake=False):
     # An isolated checkout avoids publishing unrelated staged files or changing
     # the agent's current branch. A concurrent push rejects our normal push.
     remote=run('git','remote','get-url','--push','origin')
@@ -60,6 +76,7 @@ def submit(plan,style,skin):
                 raise ValueError('Unsafe plan destination')
             if target.exists() and json.loads(target.read_text())!=json.loads(plan.read_text()):
                 raise ValueError('A different plan already uses that name. Choose a new plan name.')
+            if not retake:require_fresh_plan(plan,work/'plans')
             shutil.copyfile(plan,target)
             request=work/'request.txt'
             request.write_text(f'plan:{plan.stem}\nTake {secrets.token_hex(6)}\nstyle={style}\nskin={skin}\n')
@@ -89,7 +106,10 @@ def wait_for_run(sha):
     raise RuntimeError(f'No Juniper push run found for {sha}. Check Actions and the request file.')
 
 
-def verify(archive):
+def verify(archive,run_id,sha,idea,take):
+    from delivery import validate_files,digest
+    from publishing import HEADINGS
+    if not all((run_id,sha,idea,take)):raise ValueError('Expected run, commit, request and take required')
     with zipfile.ZipFile(archive) as z:
         bad=z.testzip()
         if bad:
@@ -98,7 +118,14 @@ def verify(archive):
                     'Guide/Step-materials.csv','World/timeline.log','Portrait/timeline.log'):
             if z.getinfo(key).file_size==0:
                 raise ValueError('Empty Studio entry '+key)
-        actions=json.loads(z.read('Plan.json'))['clicks']
+        doc,record=validate_files(z.read,run_id,sha,idea,take)
+        seo=z.read('Publishing.txt')
+        record['files']['Publishing.txt']=digest(seo)
+        if json.loads(z.read('Recording.json'))!=record:
+            raise ValueError('Studio manifest does not match the requested recording')
+        if not all(h in seo.decode().splitlines() for h in HEADINGS) or doc['title'] not in seo.decode():
+            raise ValueError('Missing publishing copy')
+        actions=doc['clicks']
         for key in ('World','Portrait'):
             lines=z.read(key+'/timeline.log').decode().splitlines()
             numbers=[int(row.split()[2]) for row in lines if ' BLOCK ' in row]
@@ -108,12 +135,18 @@ def verify(archive):
         if (sum(int(r['Count']) for r in rows)!=len(actions) or
             sum(int(r['Count']) for r in rows if r['Unit']=='dug')!=sum(c['item']=='dig' for c in actions)):
             raise ValueError('Guide does not match the recorded work')
-        for name in ('Short.mp4','Tutorial.mp4'):
+        files=('Short.mp4','Tutorial.mp4','Publishing.txt','Recording.json')
+        if any((archive.parent/name).exists() for name in files):
+            raise ValueError('Use an empty directory for this take')
+        for name in files:
             with z.open(name) as src, (archive.parent/name).open('xb') as dst:
                 shutil.copyfileobj(src,dst)
 
 
-def collect(rid):
+def collect(rid,sha):
+    import base64
+    content=run('gh','api',f'repos/{REPO}/contents/luanti/request.txt?ref={sha}','--jq','.content')
+    idea,take=base64.b64decode(content).decode().splitlines()[:2]
     dest=ROOT/'Movies'/rid
     dest.parent.mkdir(exist_ok=True)
     with tempfile.TemporaryDirectory(dir=dest.parent) as temp:
@@ -128,7 +161,7 @@ def collect(rid):
         with path.open('xb') as stream:
             subprocess.run(['gh','api',f"{endpoint}/artifacts/{matches[0]['id']}/zip"],
                            stdout=stream,check=True)
-        verify(path)
+        verify(path,rid,sha,idea.strip(),take.strip())
         folder.rename(dest)
     print('Ready for visual review in',dest)
 
@@ -139,14 +172,25 @@ if __name__=='__main__':
     cmd.add_argument('--check',type=Path)
     cmd.add_argument('--submit',type=Path,help='Publish the approved plan and request to main and record')
     cmd.add_argument('--resume',help='Follow a submitted commit without resubmitting')
+    cmd.add_argument('--verify',type=Path,help='Verify a downloaded Studio ZIP in a fresh directory')
+    ap.add_argument('--run-id')
+    ap.add_argument('--sha')
+    ap.add_argument('--idea')
+    ap.add_argument('--take')
+    ap.add_argument('--retake',action='store_true',help='Record an explicitly requested design again')
     ap.add_argument('--style',choices=['woodland','juniper'],default='woodland')
     ap.add_argument('--skin',choices=['ember','glacier','original','custom'],default='ember')
     args=ap.parse_args()
-    if args.resume:
+    if args.verify:
+        if not all((args.run_id,args.sha,args.idea,args.take)):
+            ap.error('Pass --run-id, --sha, --idea and --take from the submitted request')
+        verify(args.verify,args.run_id,args.sha,args.idea,args.take)
+    elif args.resume:
         if not re.fullmatch('[0-9a-f]{40}',args.resume):
             ap.error('Supply the full recording commit SHA')
-        collect(wait_for_run(args.resume))
+        collect(wait_for_run(args.resume),args.resume)
     else:
         check(args.check or args.submit)
         if args.submit:
-            collect(wait_for_run(submit(args.submit,args.style,args.skin)))
+            sha=submit(args.submit,args.style,args.skin,args.retake)
+            collect(wait_for_run(sha),sha)

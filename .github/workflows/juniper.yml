@@ -8,7 +8,6 @@ on:
       build:
         description: Luanti build idea or check
         required: true
-        default: moonrise
       style:
         description: Original Juniper art direction
         type: choice
@@ -52,6 +51,7 @@ jobs:
           SINGLE: ${{ inputs.serial }}
         run: |
           python3 planner.py
+          python3 delivery.py stamp
           python3 review_plan.py --blueprint Blueprint.json
           python3 parallel.py matrix >> "$GITHUB_OUTPUT"
       - uses: actions/upload-artifact@v4
@@ -135,6 +135,7 @@ jobs:
             luanti/result/*.mp4
             luanti/result/Builder.png
             luanti/result/Guide/
+            luanti/result/World/Export.json
             luanti/result/World/edit.json
             luanti/result/World/timeline.log
             luanti/result/Plan.json
@@ -189,6 +190,7 @@ jobs:
             luanti/result/*.mp4
             luanti/result/Builder.png
             luanti/result/Guide/
+            luanti/result/World/Export.json
             luanti/result/World/edit.json
             luanti/result/World/timeline.log
             luanti/result/Plan.json
@@ -202,6 +204,9 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 6
     steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
       - uses: actions/download-artifact@v4
         with:
           pattern: Juniper-*-${{ github.run_id }}
@@ -213,6 +218,7 @@ jobs:
           import json, shutil
           wide, tall = [next(Path("takes").glob("Juniper-"+key+"-*")) for key in ("landscape","portrait")]
           a,b = [json.loads((p/"Plan.json").read_text()) for p in (wide,tall)]
+          assert a["recording"] == b["recording"]
           assert a["clicks"] == b["clicks"] and a["title"] == b["title"]
           assert (wide/'Builder.png').read_bytes()==(tall/'Builder.png').read_bytes()
           dest=Path("Studio")
@@ -227,6 +233,9 @@ jobs:
           (dest/"Credits.txt").write_text("Scripted Luanti gameplay with the Juniper mod and Minetest Game. Original Juniper music made with OpenAI Sound. Game media credits and terms in LICENSE.txt and media-license.txt.\n")
           print(a["title"],len(a["clicks"]),"identical placements")
           PY
+          python3 luanti/delivery.py package Studio
+          test -s Studio/Publishing.txt
+          test -s Studio/Recording.json
       - uses: actions/upload-artifact@v4
         with:
           name: Studio-${{ github.run_id }}
