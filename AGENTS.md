@@ -1,5 +1,7 @@
 ## Default production route • Luanti on main
 
+Use this repository’s Juniper workflow for Luanti videos. Read [the production steps](luanti/PRODUCTION.md) before offering topics. Check GitHub write access, Actions access and artifact downloads first. When authorized, handle the push, run and download yourself. If the requested action or access is missing, say exactly what is blocked. Do not switch engines, imitate a missing feature, make a substitute render or hand the creator a patch and Termux commands unless requested.
+
 Apply the [architectural review](luanti/MASTER-PROMPT.md) even for a short user prompt. For new walkable designs include the measured architecture section in the [compact plan](luanti/plans/moonrise.json). Verify destinations, openings and feature counts before filming. Check the rear and side elevations, stair profile, signature detail, night lighting and phone framing. Redesign weak areas before delivery. Use the selected builder skin across both edits and review the on-screen drawings against the ledger.
 
 For a building idea, read [the design brief](luanti/MASTER-PROMPT.md) and [the operating guide](luanti/README.md) first. The default job is **one original, detailed build and two finished videos**. Use the main branch and the [Juniper Luanti recording workflow](https://github.com/ysr-hameed/minecraft-build-studio/actions/workflows/juniper.yml). Label the footage as scripted Luanti gameplay. When the user explicitly requests a specific edition or a single format, follow that scope.

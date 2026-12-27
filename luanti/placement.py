@@ -139,7 +139,9 @@ def station(c, solid, last, props, water, indoor, following=None):
 
 def validate(doc):
     """Replay each take before recording, including imported Blueprint.json files."""
-    solid = set()
+    from excavation import earth
+    solid = earth(doc,full=True)
+    to_dig = solid-earth(doc)
     water = set(map(tuple,doc.get('water',[])))
     water.update(tuple(c['place']) for c in doc['clicks'] if c['item']=='water_bucket')
     seen = set()
@@ -158,13 +160,27 @@ def validate(doc):
             x,y,z = c['stride']
             base = x,round(y-.51),z
             occupied = solid.union(props) if props else solid
+            digging = c['item']=='dig'
             if (q in seen or q in props or c.get('flight') or list(c['stride'])!=feet(base)
                     or not all(isinstance(n,int) for n in base)
-                    or (props and props!=platform(base,solid)) or base in water
-                    or (x,base[1]+1,z) in water or not can_stand(base,occupied,q)
+                    or (props and props!=platform(base,solid)) or (not digging and (base in water
+                    or (x,base[1]+1,z) in water)) or not can_stand(base,occupied,q)
                     or list(c['eye'])!=eyes(base) or not .2<=c['delay']<=10
                     or (last and (not walk(last,base) or (last!=base and c['delay']<.32)))):
                 raise ValueError(f'Unsafe worker position or movement at action {index}, {q}')
+            if digging:
+                top=[q[0],q[1]+.5,q[2]]
+                if (q not in to_dig or list(q)!=c['anchor'] or c['hit']!=top or base==q
+                        or c['eye'][1]<=top[1] or math.dist(c['eye'],top)>REACH
+                        or not clear(c['eye'],top,occupied) or props or s['label']!='Dig'):
+                    raise ValueError(f'Unsafe excavation at action {index}, {q}')
+                solid.remove(q)
+                to_dig.remove(q)
+                last=base
+                index+=1
+                continue
+            if to_dig or q in solid or s['label']=='Dig':
+                raise ValueError(f'Uncleared ground at action {index}, {q}')
             pour = c['item']=='water_bucket'
             anchor = tuple(c['anchor'])
             face = aim(c['eye'],q,[anchor],occupied) if anchor in anchors(q,solid,pour) else None
@@ -175,5 +191,5 @@ def validate(doc):
             seen.add(q)
             last = base
             index += 1
-    if index!=len(doc['clicks'])+1:
+    if to_dig or index!=len(doc['clicks'])+1:
         raise ValueError('Incomplete camera list')

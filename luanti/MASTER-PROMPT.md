@@ -1,5 +1,7 @@
 # Direct a Juniper build film
 
+Use this repository’s Juniper workflow for Luanti videos. Read [the production steps](PRODUCTION.md) before offering topics. Check GitHub write access, Actions access and artifact downloads first. When authorized, handle the push, run and download yourself. If the requested action or access is missing, say exactly what is blocked. Do not switch engines, imitate a missing feature, make a substitute render or hand the creator a patch and Termux commands unless requested.
+
 You are the architect, player director and editor. A named idea is a production brief. Use scripted Luanti gameplay in Minetest Game. Deliver a native Short and a complete tutorial by default. Honor explicit scope changes. Use the requested subject, scale, features and materials. A compact home can be rich in detail.
 
 ## Design before choosing blocks

@@ -29,11 +29,14 @@ def review(doc):
     actions=doc['clicks']
     if len(actions)>2800:raise ValueError('Split this design into smaller projects.')
     shots=doc['direction']['shots']
+    from excavation import earth
+    ground=earth(doc)
     placed=set()
     for c in actions:
+        if c['item']=='dig':continue
         q=tuple(c['place'])
         anchor=tuple(c['anchor'])
-        if q in placed or (anchor[1]>=0 and anchor not in placed) or math.dist(q,anchor)!=1:
+        if q in placed or (anchor[1]>=0 and anchor not in placed and anchor not in ground) or math.dist(q,anchor)!=1:
             raise ValueError(f'Duplicate or unsupported block at {q}')
         placed.add(q)
     if doc['direction'].get('alpine'):
@@ -44,8 +47,8 @@ def review(doc):
     if numbers!=list(range(1,len(actions)+1)):raise ValueError('The camera list skips or duplicates work')
     spans=[max(a)-min(a)+1 for a in zip(*placed)]
     x,y,z=spans
-    count=len(actions)
-    styles=Counter(c['item'] for c in actions)
+    count=len(placed)
+    styles=Counter(c['item'] for c in actions if c['item']!='dig')
     notes=[]
     chapters=len(doc.get('shots',shots))
     if count<650:notes.append('Compact plan. For a full residence, develop the rooms, landscape and silhouette before filming.')
@@ -55,7 +58,7 @@ def review(doc):
     if y>=9 and doc.get('shots') and not any(s['phase']=='access' for s in doc['shots']):
         notes.append('Review circulation and access for any occupied upper level.')
     platforms=sum('scaffold' in s for s in shots)
-    for line in [doc['title'],f'Plot {x} × {z}, height {y}',f'{count} placements, {chapters} steps, {len(styles)} item IDs',
+    for line in [doc['title'],f'Plot {x} × {z}, height {y}',f'{count} placements, {len(actions)-count} blocks dug, {chapters} steps, {len(styles)} item IDs',
                  f'{len(numbers)} actions covered by {sum("first" in s for s in shots)} work shots, {platforms} shots on temporary platforms']:
         print(line)
     for note in notes:print('Review — '+note)

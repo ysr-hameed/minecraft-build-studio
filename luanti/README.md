@@ -1,5 +1,7 @@
 # Juniper for Luanti
 
+Use this repository’s Juniper workflow for Luanti videos. Read [the production steps](PRODUCTION.md) before offering topics. Check GitHub write access, Actions access and artifact downloads first. When authorized, handle the push, run and download yourself. If the requested action or access is missing, say exactly what is blocked. Do not switch engines, imitate a missing feature, make a substitute render or hand the creator a patch and Termux commands unless requested.
+
 Give the agent a building idea. It should design a complete project, run [Juniper Luanti recording](https://github.com/ysr-hameed/minecraft-build-studio/actions/workflows/juniper.yml) on main and return both videos. Review the [production brief](MASTER-PROMPT.md) first. The recorded game is Luanti running Minetest Game. The player follows a scripted route. No game account or paid inference key is required.
 
 ## What a finished project looks like
@@ -64,12 +66,20 @@ The manual Actions form also has a skin selector. Ember uses a vermilion scarf, 
 
 For local play run `JUNIPER_STYLE=woodland JUNIPER_BUILDER=ember node art.cjs` before building or copying the juniper mod. Run `JUNIPER_BUILDER=original JUNIPER_SKIN=ranger node art.cjs` to restore the base artwork.
 
+## Underground builds
+
+Use [the skylight base](plans/skylight-base.json) to see the full plan format. Add an optional `"excavation": {"x": -6, "z": -5, "width": 13, "length": 11, "depth": 6}` to a steps plan. X and Z mark the minimum corner. Width and length are at least 2. Depth is 1–12. Keep the whole footprint inside the rectangle. One removed block costs one of the 2,800 actions, including every layer. Use `air` only for cutting holes in boxes in the same step.
+
+The builder digs real ground from the top down. Plan level 0 is the floor layer at Luanti Y = −depth. The grass surface stays at Luanti Y = −1. Step counts with unit `dug` describe ground removed. The shopping list and finished blueprints exclude those blocks. This supports open pits that can be roofed over. It does not support arbitrary tunnelling under an intact ceiling.
+
+For an interior reveal add `room_view` inside `architecture`. Give integer `eye` and `target` coordinates, the floor block under the builder in `stand`, and a short movement vector in `slide`. Keep the camera path and its view clear. Use `python3 produce.py --check plans/skylight-base.json` to review the example without submitting a job.
+
 ## Planner modes
 
 - `moonrise` or `Japanese mountain house` selects the example inn. `solstice` or `modern house` selects the full 728-action pool house.
 - `large brick library with a blue roof`, `cafe`, `station`, `workshop`, `shrine`, `greenhouse`, `observatory` and `cottage` use the [hall and annex generator](atelier.py). It varies the roof, furnishing and feature by use. Explicit tiny requests use the compact pavilion.
 - Other catalogue options include castle, lighthouse, tower, pyramid, bridge, pagoda, villa and pool. Options vary. Use `check` for an eight-block diagnostic.
-- `ai:` invokes Qwen2.5-1.5B-Instruct on the runner CPU. Unknown ideas automatically try this route. The model selects parameters with a constrained grammar. A known design can still run when the model download fails. Matching is approximate. A highly specific subject needs an agent-authored custom plan. Check that the generated geometry matches every claim.
+- `ai:` invokes Qwen2.5-1.5B-Instruct on the runner CPU. Only use this mode on explicit request. The model selects parameters with a constrained grammar. If the model fails, planning stops. Matching is approximate. A highly specific subject needs an agent-authored custom plan. Check that the generated geometry matches every claim.
 - The runner also accepts single-line plan JSON. Keep model requests under 650 characters and minified JSON under 50,000. Plans allow up to 64 chapters and 2,800 placement actions. Each capture has a 45-minute job budget. Keep the estimate practical by splitting repeated work into readable passes. Reduce redundant cuts before sacrificing detail. Never silently drop the tutorial.
 
 ## Local testing and the playable mod

@@ -25,7 +25,8 @@ def mix(events,steps,duration,dest):
         last=t
         n=str(rng.integers(1,3))
         name='place_node_hard.'+n
-        if 'glass' in item:name='glass_footstep'
+        if item=='dig':name='dug_node.'+n
+        elif 'glass' in item:name='glass_footstep'
         elif 'planks' in item or 'shelf' in item:name='place_node.'+n
         elif 'leaves' in item:name='grass_footstep.'+n
         elif item=='water_bucket':name='water_footstep.'+n

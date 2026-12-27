@@ -1,0 +1,117 @@
+"""Test the repo's submission and excavation paths without publishing a request."""
+import copy
+import csv
+import json
+from pathlib import Path
+import tempfile
+import unittest
+from unittest.mock import patch
+import zipfile
+
+from designs import Unsupported
+from planner import compile_plan
+from placement import validate
+import produce
+import route
+import supplies
+
+
+class ProductionTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.base=compile_plan('underground skylight base')
+
+    def test_excavation_and_camera_coverage(self):
+        doc=self.base
+        digs=[c for c in doc['clicks'] if c['item']=='dig']
+        self.assertEqual(len(digs),13*11*6)
+        self.assertEqual(len({tuple(c['place']) for c in digs}),len(digs))
+        self.assertEqual(doc['clicks'][:len(digs)],digs)
+        self.assertEqual(sum(supplies.tally(doc['clicks']).values()),547)
+        for c in digs:
+            x,y,z=c['place']
+            self.assertEqual(c['hit'],[x,y+.5,z])
+            self.assertNotEqual((x,z),(c['stride'][0],c['stride'][2]))
+        from parallel import matrix,window
+        for portrait in (True,False):
+            d=route.frame(copy.deepcopy(doc),portrait)
+            parts=len(matrix(doc)['part'])
+            work=[]
+            for i in range(parts):
+                cfg=window(d,i,parts)
+                self.assertEqual(cfg['preroll']+1,cfg['shots'][0]['first'])
+                work.extend(cfg['shots'][cfg['skip']:])
+            self.assertEqual(work,d['direction']['shots'])
+            self.assertEqual(sum(s['label']=='Inside' for s in work),1)
+            for s in work:s.update(src_start=0,src_end=4)
+            edit=route.edit(work,portrait)
+            self.assertIn('Dig',[s['label'] for s in edit])
+            if portrait:self.assertLess(sum(s['weight'] for s in edit),60)
+
+    def test_bad_geometry(self):
+        from excavation import bounds
+        for bad in (0,-1,13,True,2.3):
+            with self.assertRaises(ValueError):
+                bounds(dict(x=1,z=1,width=3,length=3,depth=bad))
+        d=copy.deepcopy(self.base)
+        d['clicks'][0]['hit'][1]-=1
+        with self.assertRaisesRegex(ValueError,'Unsafe excavation'):validate(d)
+        from architecture import verify
+        bad=copy.deepcopy(d['architecture'])
+        bad['room_view']['eye']=[0,2,-1]
+        with self.assertRaisesRegex(ValueError,'Obstructed'):verify(d,bad)
+
+    def test_no_substitute(self):
+        with patch('planner.subprocess.run') as sub:
+            for s in ('underwater railway house','underground castle','cafe with working elevator'):
+                with self.assertRaises(Unsupported):compile_plan(s)
+            sub.assert_not_called()
+            sub.side_effect=OSError('unavailable')
+            with self.assertRaisesRegex(Unsupported,'No alternate'):compile_plan('ai: cottage')
+
+    def test_guide_counts(self):
+        from plates import insert,drawing
+        doc=copy.deepcopy(self.base)
+        edit=route.frame(doc,False)['direction']['shots']
+        for i,s in enumerate(edit):
+            s.update(index=i+1,at=i*4,frames=100,src_start=0,src_end=4)
+        ordered=route.edit(edit,False)
+        insert(ordered,sum(s['weight'] for s in ordered))
+        for s in ordered:
+            if 'plate' in s:drawing(doc,s)
+        with tempfile.TemporaryDirectory() as td:
+            supplies.cards(doc,ordered,Path(td))
+            with (Path(td)/'Step-materials.csv').open() as f:
+                rows=list(csv.DictReader(f))
+            self.assertEqual(sum(int(r['Count']) for r in rows if r['Unit']=='dug'),858)
+            self.assertEqual(sum(int(r['Count']) for r in rows),len(doc['clicks']))
+
+    def test_watch_uses_exact_sha(self):
+        sha='c'*40
+        runs=[dict(headSha='x'*40,databaseId=9,url='wrong'),dict(headSha=sha,databaseId=12,url='expected')]
+        with patch('produce.gh',return_value=json.dumps(runs)) as gh,patch('produce.subprocess.run') as watch:
+            self.assertEqual(produce.wait_for_run(sha),'12')
+            self.assertIn('push',gh.call_args.args)
+            self.assertIn('juniper.yml',gh.call_args.args)
+            self.assertIn('12',watch.call_args.args[0])
+            self.assertIn('--exit-status',watch.call_args.args[0])
+
+    def test_verify_pair(self):
+        with tempfile.TemporaryDirectory() as temp:
+            folder=Path(temp)
+            for complete in (False,True):
+                archive=folder/'Studio.zip'
+                with zipfile.ZipFile(archive,'w') as z:
+                    z.writestr('Plan.json',json.dumps(dict(clicks=[dict(item='stone')])))
+                    z.writestr('Guide/Materials.csv','Stone')
+                    z.writestr('Guide/Step-materials.csv','Count,Unit\n1,blocks\n')
+                    for file in ('Short.mp4','Tutorial.mp4'):z.writestr(file,b'test entry')
+                    z.writestr('World/timeline.log','1 BLOCK 1\n2 DONE\n')
+                    z.writestr('Portrait/timeline.log','1 BLOCK 1\n'+('2 DONE\n' if complete else ''))
+                if complete:
+                    produce.verify(archive)
+                    for file in ('Short.mp4','Tutorial.mp4'):
+                        self.assertEqual((folder/file).read_bytes(),b'test entry')
+                else:
+                    with self.assertRaisesRegex(ValueError,'Incomplete'):produce.verify(archive)
+                    self.assertFalse((folder/'Short.mp4').exists())

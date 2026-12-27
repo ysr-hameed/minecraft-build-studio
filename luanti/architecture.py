@@ -13,7 +13,7 @@ def verify(doc,brief):
     require(isinstance(brief,dict),'Expected a design brief')
     for key in ('concept','approach','roof','night'):
         require(isinstance(brief.get(key),str) and brief[key].strip(),f'Explain {key}')
-    cells={tuple(c['place']):c['item'] for c in doc['clicks']}
+    cells={tuple(c['place']):c['item'] for c in doc['clicks'] if c['item']!='dig'}
     support={p for p,v in cells.items() if v!='water_bucket'}
     walk=reachable(support,point(brief.get('entry')))
     require(walk,'Entry lacks a floor or headroom')
@@ -21,6 +21,22 @@ def verify(doc,brief):
     require(isinstance(rooms,dict) and rooms,'Name a destination on every occupied level')
     for label,loc in rooms.items():
         require(point(loc) in walk,f'Cannot walk from entry to {label} at {loc}')
+    if 'room_view' in brief:
+        from placement import clear
+        from excavation import earth
+        room=brief['room_view']
+        stand=point(room.get('stand'))
+        require(stand in walk,'Room view needs a walkable spot for the builder')
+        eye=point(room.get('eye'))
+        target=point(room.get('target'))
+        slide=point(room.get('slide'))
+        solid=support|earth(doc)
+        require(max(map(abs,slide))<=4 and any(slide),'Use a short camera slide')
+        for t in range(21):
+            pos=tuple(a+b*t/20 for a,b in zip(eye,slide))
+            require(all(-32<=pos[i]<=32 for i in (0,2)) and 1<=pos[1]<=39,'Camera outside plot')
+            require(clear(pos,target,solid) and pos!=target,'Obstructed interior view')
+            require(abs(pos[0]-stand[0])+abs(pos[2]-stand[2])>1,'Camera touches builder')
     features=brief.get('details')
     require(isinstance(features,list) and features,'Specify the defining details')
     for part in features:
