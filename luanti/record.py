@@ -10,6 +10,9 @@ def capture(world,take,engine):
     shutil.copytree(here/'film',world/'worldmods/film')
     shutil.copytree(here/"juniper",world/"worldmods/juniper")
     shutil.copyfile(here/'run.conf',world/'view.conf')
+    if json.loads(take.read_bytes()).get('direction',{}).get('alpine'):
+        view=world/'view.conf'
+        view.write_text(view.read_text().replace('viewing_range = 60','viewing_range = 112').replace('enable_fog = true','enable_fog = false'))
     if PORTRAIT:
         view=world/'view.conf'
         view.write_text(view.read_text().replace('screen_w = 1280','screen_w = 720').replace('screen_h = 720','screen_h = 1280').replace('fov = 54','fov = 65'))

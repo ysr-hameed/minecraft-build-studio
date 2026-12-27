@@ -47,21 +47,30 @@ local function site()
    if dist<=6 then y=-1 end
    if dist>6 and dist<9 then y=-2 end
   end
+  local peak=0
+  if config.alpine and z>scenery+2 then
+   peak=math.max(0,math.floor(32-1.22*math.sqrt((x+6)^2+(z-39)^2)
+     +1.7*math.sin(.47*x)+1.2*math.cos(.56*z)))
+   if peak>0 then y=math.max(y,peak) end
+  end
   local shore=(not field and dist>5 and dist<=9)
   for iy=-7,y-1 do set(x,iy,z,iy<y-3 and 'default:stone' or 'default:dirt') end
   set(x,y,z,(shore or y< -2) and 'default:sand' or 'default:dirt_with_grass')
+  if peak>6 then
+   set(x,y,z,peak>20+2*math.sin(x*.6) and 'default:snowblock' or 'default:stone')
+  end
   for iy=y+1,-3 do set(x,iy,z,'default:water_source') end
   if field and (math.abs(x)>scenery-4 or math.abs(z)>scenery-3) and rng:next(1,7)==1 then
    set(x,y+1,z,flora[rng:next(1,#flora)])
   end
-  if not field and not shore and y>=-1 then
+  if not field and not shore and y>=-1 and peak<8 then
    if (dist>25 and rng:next(1,32)==1) or (dist<=4 and z> -7 and not config.grounded and rng:next(1,29)==1) then
     table.insert(trees,{x=x,y=y,z=z})
    elseif rng:next(1,9)==1 then set(x,y+1,z,flora[rng:next(1,#flora)])
    elseif rng:next(1,4)==1 then set(x,y+1,z,'default:grass_'..rng:next(1,4)) end
   end
  end end
- if config.mode=="adaptive" then
+ if not config.alpine and config.mode=="adaptive" then
   -- Keep close foliage outside the working cameras, including portrait angles.
   local r=scenery+3
   for _,s in ipairs(config.shots) do
@@ -179,6 +188,7 @@ local function place(i)
   if core.get_node(p).name~=n then error("Placement failed at "..i.." "..core.pos_to_string(p)) end
  end
 end
+local settle=#plan.clicks>=650 and .67 or 1.03
 local function shoot()
  local clicks=plan.clicks
  worker=core.add_entity(V(0,1,0),"film:worker")
@@ -239,7 +249,7 @@ local function shoot()
    act(i,false)
    core.after(plan.clicks[i].delay or shot.dt,step)
   end
-  core.after(config.grounded and 1.03 or .65,function()
+  core.after(config.grounded and settle or .65,function()
    uncover()
    if config.grounded then
     local starting=loc(plan.clicks[i].stride)

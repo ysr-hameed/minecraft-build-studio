@@ -8,7 +8,7 @@ on:
       build:
         description: Luanti build idea or check
         required: true
-        default: solstice
+        default: moonrise
 permissions:
   contents: read
 jobs:
@@ -45,7 +45,7 @@ jobs:
     env:
       JUNIPER_LAYOUT: ${{ matrix.layout }}
       LP_NUM_THREADS: 3
-    timeout-minutes: 20
+    timeout-minutes: 45
     container: debian:trixie
     steps:
       - name: Install game and recording dependencies
@@ -111,6 +111,10 @@ jobs:
           shutil.copytree(wide,dest)
           shutil.copy(tall/"Short.mp4",dest)
           shutil.copytree(tall/"World",dest/"Portrait")
+          import csv
+          with (dest/'Guide/Step-materials.csv').open() as f:
+              assert sum(int(row['Count']) for row in csv.DictReader(f))==len(a['clicks'])
+          assert any('page' in s for s in json.loads((dest/'World/edit.json').read_text()))
           assert (dest/"Tutorial.mp4").stat().st_size and (dest/"Guide/Materials.csv").exists()
           (dest/"Credits.txt").write_text("Scripted Luanti gameplay with the Juniper mod and Minetest Game. Original Juniper music made with OpenAI Sound. Game media credits and terms in LICENSE.txt and media-license.txt.\n")
           print(a["title"],len(a["clicks"]),"identical placements")

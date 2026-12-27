@@ -74,6 +74,7 @@ def guide(doc,edit,dest):
     for i,s in enumerate(groups):
         start=s['at']
         stop=groups[i+1]['at'] if i+1<len(groups) else sum(t['frames'] for t in edit)/25
+        if not i:stop=s['at']+s['frames']/25
         if 'hero' in s and i:
             if s['label']=='Courtyard':chapters.append(f'{stamp(start)}  Finished build')
             continue

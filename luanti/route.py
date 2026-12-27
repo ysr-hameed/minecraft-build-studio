@@ -7,6 +7,7 @@ def stage(doc):
     blocks=set()
     actions=doc['clicks']
     shots=[]
+    large=len(actions)>=650
     for chap in doc['shots']:
         start=chap['from']
         def shot(stop):
@@ -54,22 +55,36 @@ def stage(doc):
                     if 'telescope' in chap['guide']:
                         cost=math.hypot(dx,dz+1)+4*abs(h-4)+.5*delta
                     choices.append((cost,foot))
-            if choices:foot=min(choices)[1]
+            if large and last and choices:
+                # Prefer a nearby station over jumping to the next side. Reject diagonal
+                # shortcuts through structural posts and the just-placed cube.
+                def penalty(pair):
+                    cost,f=pair
+                    gap=math.dist(last,f)
+                    if f[1]!=last[1] or gap>1.51:return cost+5.5
+                    if gap>1.1:
+                        h=round(last[1]+.3)
+                        for a,b in ((f[0],last[2]),(last[0],f[2])):
+                            if (a,h,b) in blocks or (a,h+1,b) in blocks:return cost+10
+                    return cost+gap*.23
+                foot=min(choices,key=penalty)[1]
+            elif choices:foot=min(choices)[1]
             else:
                 # Explicitly mark high-work creative positions from the validated ray planner.
                 u,v,w=c['eye']
                 foot=[u,v-1.62,w]
                 c['flight']=True
             gap=math.dist(last,foot) if last else 0
-            if last and (gap>1.51 or abs(last[1]-foot[1])>.1 or i-start>=25 or
+            if last and (gap>1.51 or abs(last[1]-foot[1])>.1 or i-start>=(32 if large else 25) or
                          (i-start>=4 and math.dist(actions[i-1]['place'],c['place'])>2)):
                 shot(i)
                 gap=0
-            c.update(stride=foot,delay=round(max(.20,gap*.224),3))
+            c.update(stride=foot,delay=round(max(.13,gap*.165) if large else max(.20,gap*.224),3))
             blocks.add((x,y,z))
         shot(chap['end'])
     doc['direction']=dict(mode='adaptive',grounded=True,shots=shots,
         radius=max(10,5+max(abs(c['place'][a]) for c in actions for a in (0,2))))
+    if doc['title']=='Moonrise Inn':doc['direction']['alpine']=True
     return doc
 
 def camera(points,angle,pitch,portrait,hero=False):
@@ -89,10 +104,19 @@ def camera(points,angle,pitch,portrait,hero=False):
     d=max(5.1,max(map(extent,points)))+(.8 if hero else 0)
     return dict(eye=[a+b*d for a,b in zip(mid,view)],target=mid)
 
+def blocked(eye,point,masonry):
+    # Sample the open ray to the active face. Transparent panes stay visible.
+    n=math.ceil(math.dist(eye,point)*3)
+    for i in range(1,n):
+        q=tuple(round(a+(b-a)*i/n) for a,b in zip(eye,point))
+        if q!=tuple(point) and q in masonry:return True
+    return False
+
 def frame(doc,portrait):
     cfg=doc['direction']
     shots=cfg['shots']
     clicks=doc['clicks']
+    masonry=set()
     for j,s in enumerate(shots):
         cs=clicks[s['first']-1:s['last']]
         points=[p for c in cs for p in (c['place'],c['stride'],[c['stride'][0],c['stride'][1]+1.9,c['stride'][2]])]
@@ -107,21 +131,55 @@ def frame(doc,portrait):
             continue
         az+=[-24,25,-16,18][j%4]*(2 if portrait else 1)
         if 'telescope' in s['guide']:az,pitch=62,54
-        s.update(camera(points,az,pitch,portrait))
+        if cfg.get('alpine'):
+            ch=s['chapter']
+            if ch in (10,11,12,14,18,21,22,23,24,25,26,27,28,29,30,31,34,39):pitch=68
+            if ch in (3,8,16):az=170 if j%2 else 195
+            if ch in (4,9,19,20,32,33,38):az=18 if j%2 else -18
+            if ch in (6,17):az=-90 if cs[0]['place'][0]<0 else 90
+            if ch in (36,37):az=-34
+            if ch in (15,19,20):pitch=20
+        best=camera(points,az,pitch,portrait)
+        if len(clicks)>=650:
+            sample=cs[::max(1,len(cs)//5)]+[cs[-1]]
+            def misses(cam):
+                eye=cam['eye']
+                return sum(3*blocked(eye,c['place'],masonry)+
+                    blocked(eye,[c['stride'][0],c['stride'][1]+1.6,c['stride'][2]],masonry) for c in sample)
+            score=misses(best)
+            for turn,tilt in [(0,68),(60,47),(-60,47),(140,56),(-120,38),(0,82)]:
+                if not score:break
+                alt=camera(points,az+turn,tilt,portrait)
+                loss=misses(alt)
+                if loss<score:best,score=alt,loss
+            masonry.update(tuple(c['place']) for c in cs if 'glass' not in c['item'])
+        s.update(best)
     points=[c['place'] for c in clicks]
     front=max(p[2] for p in points)
     for label,ang,el,sun,hold in [('Courtyard',-35,17,.43,3),('Lanterns',22,12,.785,4),('Preview',-24,24,.36,2.6)]:
         shots.append(dict(label=label,hero=[-1,-.49,front+1],sun=sun,hold=hold,weight=hold,
                           **camera(points,ang,el,portrait,True)))
+    if cfg.get('alpine'):
+        # Keep both gables and the foreground pond inside the native frame.
+        for s,angle,el in zip(shots[-3:],(-31,13,23),(17,8,13)):
+            s.update(camera(points,angle,el,portrait,True))
+            s['hero']=[0,.51,10]
+        shots[-2]['sun']=.772
     return doc
 
 def edit(shots,portrait):
     main=shots[:-3]
     if portrait:
         # Keep the first example of each step then sample repeated passes.
-        first={s['chapter']:s for s in reversed(main)}
-        chosen=list(first.values())[::-1]
-        if len(chosen)>29:chosen=[chosen[round(i*(len(chosen)-1)/28)] for i in range(29)]
+        first={}
+        for s in main:
+            k=s['chapter']
+            if k not in first or s['last']-s['first']>first[k]['last']-first[k]['first']:first[k]=s
+        chosen=list(first.values())
+        if len(chosen)>29:
+            picks={round(i*(len(chosen)-1)/26) for i in range(27)}
+            picks.update([i for i,s in enumerate(chosen) if 'moon lantern' in s['guide'] or 'scarlet' in s['guide']][:2])
+            chosen=[chosen[i] for i in sorted(picks)]
         extra=[s for s in main if s not in chosen and s['last']-s['first']>=4]
         remaining=min(28-len(chosen),len(extra))
         for i in range(remaining):chosen.append(extra[i*len(extra)//remaining])

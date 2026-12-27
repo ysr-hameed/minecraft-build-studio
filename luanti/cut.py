@@ -90,6 +90,16 @@ def movie(world):
     duration=(56 if PORTRAIT else 184) if directed and len(main)>30 else min(60,round(sum(s['src_end']-s['src_start'] for s in ordered)))
     total=sum(s['weight'] for s in ordered)
     if adaptive:duration=round(total)
+    if not PORTRAIT and directed:
+        from supplies import pages
+        cards=pages(json.loads((world/'take.json').read_text()))
+        # Insert before construction so every subsequent timestamp includes the list.
+        # Use a separate copy without placement audio for each supply screen.
+        for page in range(len(cards)):
+            ordered.insert(1+page,dict(ordered[0],index=-page-1,page=page,events=[],
+                                       label='Build list',weight=6*total/duration))
+        total=sum(s['weight'] for s in ordered)
+        duration+=6*len(cards)
     accum=0;elapsed=0;events=[];steps=[]
     for s in ordered:
         accum+=s['weight']
@@ -120,6 +130,8 @@ def movie(world):
                 src=world/'retake/raw.mkv' if s.get('alternate') else world/'raw.mkv'
                 n=s['frames'];span=s['src_end']-s['src_start']
                 vf=f'setpts=(PTS-STARTPTS)*{n/(FPS*span):.7f},fps={FPS},tpad=stop_mode=clone:stop_duration=0.4'
+                if 'page' in s:
+                    vf+=',eq=brightness=-0.13:saturation=0.6'
                 if directed and not PORTRAIT and 'first' in s:
                     # A restrained lateral slide follows the direction of work.
                     sign=1 if s['index']%2 else -1

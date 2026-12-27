@@ -73,6 +73,9 @@ def pavilion(spec):
     return dict(title=title,chapters=chapters,social=social(title))
 
 def resolve(idea,model=None):
+    if idea.lower() in ('moonrise','moonrise inn','japanese mountain house','japanese mountain inn'):
+        from tsukimi import inn
+        return inn()
     if idea.startswith('{'):
         data=json.loads(idea)
         if 'steps' in data:

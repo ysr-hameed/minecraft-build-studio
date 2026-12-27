@@ -135,7 +135,9 @@ def guide(data,edit,dest):
     for j,(i,label,note) in enumerate(lessons):
         start=shots[i]['at']
         end=shots[lessons[j+1][0]]['at'] if j+1<len(lessons) else shots[67]['at']
-        if i==69:start+=.45
+        if i==69:
+            start+=.45
+            end=shots[i]["at"]+shots[i]["frames"]/25
         def event(layer,body):
             out.append(f'Dialogue: {layer},{cue(start)},{cue(end-.05)},Text,,0,0,0,,{{\\fad(100,110)}}'+body)
         w=max(430,int(ImageFont.truetype('/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf',26).getlength(note))+55)

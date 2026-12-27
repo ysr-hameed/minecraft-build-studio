@@ -18,7 +18,9 @@ def finish(folder):
     if not portrait and doc.get('direction',{}).get('grounded'):
         if doc["direction"].get("mode")=="adaptive":from fieldguide import guide
         else:from lessons import guide
-        guide(doc,edit,root/'Guide')
+        from supplies import cards
+        guide(doc,[s for s in edit if 'page' not in s],root/'Guide')
+        cards(doc,edit,root/'Guide')
         sp.run(['ffmpeg','-v','error','-nostdin','-y','-i',movie.resolve(),'-vf','ass=Guide.ass','-c:v','libx264',
                 '-preset','veryfast','-threads','4','-crf','18','-c:a','copy','-movflags','+faststart',target.resolve()],cwd=root/'Guide',check=True)
     else:
