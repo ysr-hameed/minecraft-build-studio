@@ -3,3 +3,7 @@ __pycache__/
 Movies/
 result/
 juniper/textures/
+
+node_modules/
+*.gguf
+proposal.json
