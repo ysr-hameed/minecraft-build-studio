@@ -1,4 +1,4 @@
 plan:deepglass-mansion
-Take 1 — The Deepglass Mansion: a luminous underwater-inspired glass mansion with a central aquarium, transparent roof, and glass entrance bridge, with corrected supported block palette
+Take 1 — The Deepglass Mansion: a luminous underwater-inspired glass mansion with a central aquarium, transparent roof, and glass entrance bridge, with corrected block palette and supported phases
 style=woodland
 skin=ember
