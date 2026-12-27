@@ -7,3 +7,8 @@ juniper/textures/
 node_modules/
 *.gguf
 proposal.json
+
+Blueprint.json
+Design.json
+CameraSheet.csv
+minescript/

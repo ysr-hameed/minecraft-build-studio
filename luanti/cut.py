@@ -76,7 +76,11 @@ def movie(world):
     end=[s for s in data if 'hero' in s]
     ordered=[end[-1]]+main+end[:-1]
     directed='label' in end[-1]
-    if directed:
+    adaptive=json.loads((world/'shot.json').read_text()).get('mode')=='adaptive'
+    if adaptive:
+        from route import edit
+        ordered=edit(data,PORTRAIT)
+    elif directed:
         from direction import select
         ordered=select(data,PORTRAIT)
     if not directed:
@@ -85,6 +89,7 @@ def movie(world):
         if len(end)>2:end[1]['weight']=3.2
     duration=(56 if PORTRAIT else 184) if directed and len(main)>30 else min(60,round(sum(s['src_end']-s['src_start'] for s in ordered)))
     total=sum(s['weight'] for s in ordered)
+    if adaptive:duration=round(total)
     accum=0;elapsed=0;events=[];steps=[]
     for s in ordered:
         accum+=s['weight']

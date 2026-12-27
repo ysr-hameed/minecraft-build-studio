@@ -1,4 +1,4 @@
-"""Generate measured Solstice teaching materials and publish the correct layout."""
+"""Generate measured teaching materials and publish the correct layout."""
 from pathlib import Path
 import subprocess as sp
 import json,os,shutil,sys
@@ -16,7 +16,8 @@ def finish(folder):
     assert [int(r[2]) for r in events if r[1]=='BLOCK']==list(range(1,len(doc['clicks'])+1))
     target=root/('Short.mp4' if portrait else 'Tutorial.mp4')
     if not portrait and doc.get('direction',{}).get('grounded'):
-        from lessons import guide
+        if doc["direction"].get("mode")=="adaptive":from fieldguide import guide
+        else:from lessons import guide
         guide(doc,edit,root/'Guide')
         sp.run(['ffmpeg','-v','error','-nostdin','-y','-i',movie.resolve(),'-vf','ass=Guide.ass','-c:v','libx264',
                 '-preset','veryfast','-threads','4','-crf','18','-c:a','copy','-movflags','+faststart',target.resolve()],cwd=root/'Guide',check=True)
@@ -27,6 +28,14 @@ def finish(folder):
     assert (v['width'],v['height'])==((720,1280) if portrait else (1280,720))
     assert int(v['nb_frames'])==sum(s['frames'] for s in edit)
     assert any(s['codec_type']=='audio' and s['channels']==2 for s in streams)
-    sp.run(['ffmpeg','-v','error','-xerror','-i',target,'-f','null','-'],check=True)
+    import numpy as np
+    raw=sp.check_output(['ffmpeg','-v','error','-xerror','-i',target,'-vf','scale=96:54,format=gray','-f','rawvideo','-'])
+    frames=np.frombuffer(raw,dtype=np.uint8).reshape(-1,54,96)
+    assert len(frames)==int(v['nb_frames']) and frames.mean(axis=(1,2)).min()>5, 'Blank frame or incomplete decode'
+    same=np.flatnonzero(np.diff(np.r_[False,(frames[1:]==frames[:-1]).all(axis=(1,2)),False])).reshape(-1,2)
+    longest=max([int(b-a) for a,b in same]+[0])
+    print(len(frames),'verified frames. Longest static run in downsample:',longest)
+    assert longest<35,'Stalled video'
+    sp.run(['ffmpeg','-v','error','-xerror','-i',target,'-map','0:a','-f','null','-'],check=True)
 
 if __name__=='__main__':finish(sys.argv[1])

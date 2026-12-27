@@ -2,7 +2,7 @@ local function tex(s) return 'jun_'..s..'.png' end
 local function node(id,t)
  core.override_item("default:"..id,{tiles={tex(t)}})
 end
-for id,t in pairs({silver_sandstone_block='chalk',tinblock='linen',obsidian_block='slate',steelblock='zinc',stone='rock',stonebrick='stonebrick',cobble='cobble',brick='brick',copperblock='copper',sand='sand',sandstone='sand',dirt='earth',wood='oak',pine_wood='pine',junglewood='walnut',acacia_wood='cedar',aspen_wood='birch',meselamp='lantern',leaves='leaf',aspen_leaves='leaf2',pine_needles='needle'}) do node(id,t) end
+for id,t in pairs({silver_sandstone_block='chalk',tinblock='linen',obsidian_block='slate',steelblock='zinc',stone='rock',stonebrick='stonebrick',cobble='cobble',brick='brick',goldblock='gilt',mossycobble='lichen',copperblock='copper',sand='sand',sandstone='sand',dirt='earth',wood='oak',pine_wood='pine',junglewood='walnut',acacia_wood='cedar',aspen_wood='birch',meselamp='lantern',leaves='leaf',aspen_leaves='leaf2',pine_needles='needle'}) do node(id,t) end
 core.override_item('default:dirt_with_grass',{tiles={tex('meadow'),tex('earth'),tex('edge')},overlay_tiles={}})
 for id,t in pairs({glass='glass',obsidian_glass='lagoon'}) do
  core.override_item("default:"..id,{drawtype="glasslike",tiles={tex(t)},use_texture_alpha="blend"})

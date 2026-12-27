@@ -3,6 +3,16 @@ import csv,json,sys,math
 from pathlib import Path
 from collections import Counter
 from PIL import Image,ImageDraw,ImageFont
+HEADER='''[Script Info]
+ScriptType: v4.00+
+PlayResX: 1280
+PlayResY: 720
+ScaledBorderAndShadow: yes
+[V4+ Styles]
+Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
+Style: Text,DejaVu Sans,29,&H00FFFFFF,&H00FFFFFF,&H001B1710,&H00000000,-1,0,0,0,100,100,0,0,1,0,0,7,0,0,0,1
+[Events]
+Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text'''
 palette={
  'white_concrete':('Silver sandstone block','default:silver_sandstone_block','S','ECE5D7'),
  'oak_planks':('Wooden planks','default:wood','W','DDA15E'),
@@ -121,16 +131,7 @@ def guide(data,edit,dest):
                 c=data['clicks'][k-1];x,y,z=c['place'];u,v,t=c['stride']
                 w.writerow([k,i,y,x+8,11-z,x,y,-z,palette[c['item']][1],round(u,3),v,round(-t,3),s['at']])
     sheets(dest,data)
-    out=['''[Script Info]
-ScriptType: v4.00+
-PlayResX: 1280
-PlayResY: 720
-ScaledBorderAndShadow: yes
-[V4+ Styles]
-Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
-Style: Text,DejaVu Sans,29,&H00FFFFFF,&H00FFFFFF,&H001B1710,&H00000000,-1,0,0,0,100,100,0,0,1,0,0,7,0,0,0,1
-[Events]
-Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text''']
+    out=[HEADER]
     for j,(i,label,note) in enumerate(lessons):
         start=shots[i]['at']
         end=shots[lessons[j+1][0]]['at'] if j+1<len(lessons) else shots[67]['at']

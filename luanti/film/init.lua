@@ -55,12 +55,18 @@ local function site()
    set(x,y+1,z,flora[rng:next(1,#flora)])
   end
   if not field and not shore and y>=-1 then
-   if (dist>25 and rng:next(1,32)==1) or (dist<=4 and z> -7 and not config.grounded and rng:next(1,29)==1) then
+   if (dist>25 and rng:next(1,32)==1) or (dist<=4 and ((z> -7 and not config.grounded) or (config.mode=="adaptive" and z>6)) and rng:next(1,29)==1) then
     table.insert(trees,{x=x,y=y,z=z})
    elseif rng:next(1,9)==1 then set(x,y+1,z,flora[rng:next(1,#flora)])
    elseif rng:next(1,4)==1 then set(x,y+1,z,'default:grass_'..rng:next(1,4)) end
   end
  end end
+ if config.mode=="adaptive" then
+  local r=scenery+1
+  for _,offset in ipairs({-8,-3,4,9}) do
+   table.insert(trees,{x=offset,y=-1,z=r})
+  end
+ end
  vm:set_data(v);vm:write_to_map()
  local base=core.get_modpath("default").."/schematics/"
  local tnames={'apple_tree','aspen_tree','pine_tree','small_pine_tree'}
@@ -105,6 +111,7 @@ core.register_globalstep(function(dt)
   m.elapsed=math.min(m.elapsed+dt,m.span)
   local k=m.elapsed/m.span
   worker:move_to(m.a+(m.b-m.a)*k,true)
+  if m.turn then worker:set_yaw(m.yaw+m.turn*k*k*(3-2*k)) end
   if k>=1 then travel=nil end
  end
  if not drift or not player or not player:is_player() then return end
@@ -133,7 +140,12 @@ local function act(i,immediate)
   end
   local face=loc(c.place)-dest
   if math.abs(face.x)+math.abs(face.z)>.45 then
-   worker:set_yaw(core.dir_to_yaw(face))
+   local yaw=core.dir_to_yaw(face)
+   if immediate then worker:set_yaw(yaw)
+   else
+    travel.yaw=worker:get_yaw()
+    travel.turn=(yaw-travel.yaw+math.pi)%(2*math.pi)-math.pi
+   end
   end
   local tilt=math.atan2(face.y-1.48,math.max(1,math.sqrt(face.x^2+face.z^2)))
   worker:set_bone_override("Head",{rotation={vec=V(tilt*.62,0,0),absolute=false,interpolation=.13}})

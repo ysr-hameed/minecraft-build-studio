@@ -8,26 +8,26 @@ from designs import design
 def run():
     p=argparse.ArgumentParser(description=__doc__)
     p.add_argument('idea',nargs='*')
+    p.add_argument('--blueprint',type=Path)
     p.add_argument('--plan',type=Path)
     p.add_argument('--out',type=Path)
     p.add_argument('--prepare-only',action='store_true')
     a=p.parse_args()
-    brief=' '.join(a.idea).strip() or (a.plan.stem if a.plan else input('What should the character build? ').strip())
+    brief=' '.join(a.idea).strip() or a.blueprint or (a.plan.stem if a.plan else input('What should the character build? ').strip())
     if not brief:raise ValueError('Enter a building idea.')
     out=(a.out or HERE/'Movies'/datetime.datetime.now().strftime('%Y%m%d-%H%M%S-%f')).resolve()
     out.mkdir(exist_ok=False,parents=True)
-    if not a.plan and brief.lower() in ('solstice','solstice house','full modern house'):
-        from solstice import plan
-        from direction import direct
-        doc=direct(plan(),os.getenv("JUNIPER_LAYOUT")=="portrait")
-        (out/'minescript').mkdir()
-        (out/'minescript/take.json').write_text(json.dumps(doc))
-        print(doc['title'],len(doc['clicks']),'placements,',len(doc['direction']['shots']),'views',flush=True)
-    else:
-        obj=json.loads(a.plan.read_bytes()) if a.plan else design(brief)[0]
-        for name in ['prepare.cjs','Build.schema.json']:shutil.copy(HERE/name,out/name)
-        (out/'Design.json').write_text(json.dumps(obj,indent=2))
-        subprocess.run(['node','prepare.cjs','Design.json'],cwd=out,check=True)
+    from planner import compile_plan
+    from route import frame
+    from direction import direct
+    if a.blueprint:doc=json.loads(a.blueprint.read_text())
+    elif a.plan:doc=compile_plan(a.plan.read_text().strip())
+    else:doc=compile_plan(brief)
+    director=frame if doc['direction'].get('mode')=='adaptive' else direct
+    director(doc,os.getenv("JUNIPER_LAYOUT")=="portrait")
+    (out/'minescript').mkdir()
+    (out/'minescript/take.json').write_text(json.dumps(doc))
+    print(doc['title'],len(doc['clicks']),'placements,',len(doc['direction']['shots']),'views',flush=True)
     if a.prepare_only:return
     cache=HERE/'.runtime'
     root=stage(cache)

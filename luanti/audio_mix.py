@@ -32,6 +32,31 @@ def mix(events,steps,duration,dest):
         hit(t,name,rng.uniform(.34,.51),x)
     for t,ground,x in steps:
         hit(t,ground+'_footstep.'+str(rng.integers(1,3)),.19,x)
+    # One bar of equal-power overlap at 120 BPM keeps the loop on the beat.
+    bed=np.frombuffer(subprocess.check_output(['ffmpeg','-v','error','-i',
+        Path(__file__).parent/'audio/Juniper.ogg','-ac','2','-ar',str(RATE),
+        '-f','f32le','pipe:1']),np.float32).reshape(-1,2)
+    import os
+    short=os.getenv('JUNIPER_LAYOUT')=='portrait'
+    overlap=RATE*2
+    hop=len(bed)-overlap
+    assert hop>overlap
+    bar=np.linspace(0,np.pi/2,overlap,dtype=np.float32)[:,None]
+    loop=bed[:-overlap].copy()
+    loop[:overlap]=bed[-overlap:]*np.cos(bar)+bed[:overlap]*np.sin(bar)
+    offset=RATE*(12 if short else 2)
+    duck=np.ones(duration*100,np.float32)
+    for t,_,_ in events:
+        a=max(0,int(100*t)-3)
+        duck[a:a+22]=.72
+    gain=np.convolve(duck,np.ones(16)/16,'same')
+    for i in range(0,len(track),RATE):
+        j=(offset+i)%hop
+        music=loop[j:j+RATE]
+        if len(music)<RATE:music=np.concatenate([music,loop[:RATE-len(music)]])
+        volume=np.repeat(gain[i//480:i//480+100],480)
+        track[i:i+RATE]+=music*(.67 if short else .49)*volume[:,None]
+    track[:RATE//8]*=np.linspace(0,1,RATE//8)[:,None]
     track[-RATE:]*=np.linspace(1,0,RATE)[:,None]
     with wave.open(str(dest),'wb') as f:
         f.setparams((2,2,RATE,0,'NONE','NONE'))

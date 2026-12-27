@@ -42,7 +42,7 @@ tile('lantern',0xf7a947,(p,b)=>{for(let [i,c] of [[0,0x6b402b],[1,0xd98936],[2,0
  b(7,6,2,4,0xffffff)
 })
 img('scout',64,32,(p,b)=>{
- const hair=0x432a2b,skin=0xc98357,coat=0x106b78,navy=0x20344a,orange=0xf58625
+ const hair=0x432a2b,skin=0xc98357,coat=process.env.JUNIPER_SKIN==="ranger"?0x27664d:process.env.JUNIPER_SKIN==="artisan"?0x93422f:0x106b78,navy=0x20344a,orange=0xf58625
  b(0,0,32,16,hair);b(8,8,8,8,skin);b(8,8,8,2,hair);b(8,10,1,2,hair);b(15,10,1,2,hair)
  for(let x of [9,13]){b(x,11,2,1,0xfff2d5);p(x+1,11,0x142637);b(x,13,2,1,0xae5641)}
  b(11,14,2,1,hair);b(0,0,32,9,orange);b(0,8,32,1,0xffb52c);b(11,8,2,1,0xffedac);b(40,9,8,1,0xffb834)
@@ -112,3 +112,15 @@ img('belt',540,62,(p,b)=>{b(0,0,540,62,0x201f20,0,200);for(let i=0;i<9;i++){
  let x=i*60;b(x+1,1,58,59,0xbbbab0);b(x+2,3,56,56,0x514c46);b(x+5,6,50,50,0x333230,0,223);b(x+5,55,50,2,0x827b70)}})
 img('focus',64,64,(p,b)=>{for(let j=0;j<5;j++){let c=[0x342b21,0xfff6cd,0xffffff,0xe9ce90,0x81674b][j]
  for(let k of [j,63-j]){b(k,j,1,64-2*j,c);b(j,k,64-2*j,1,c)}}})
+// Hammered copper plates, gold leaf, and moss creeping through stone.
+for (const [name,base,shadow,shine] of [['copper',0xcd6b3f,0x85432d,0xffb870],['gilt',0xe9a52b,0xb56121,0xffea93]]) {
+ tile(name,base,(p,b)=>{
+  b(0,0,16,1,shine);b(0,1,1,14,shine);b(0,15,16,1,shadow);b(15,1,1,14,shadow)
+  for(let x of [2,12])for(let y of [2,12]){b(x,y,2,2,shadow);p(x,y,shine)}
+  for(let k=0;k<8;k++)b(4+R(6),4+R(7),2+R(3),1,base,R(26)-13)
+ },8)
+}
+tile('lichen',0x798578,(p,b)=>{
+ for(let y=0;y<16;y+=4){b(0,y,16,1,0x414f48);for(let x=(y%8?4:0);x<16;x+=8)b(x,y,1,4,0x414f48)}
+ for(let i=0;i<22;i++)b(R(16),R(16),R(3)+1,R(3)+1,0x55753c,R(40)-20)
+},13)

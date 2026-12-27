@@ -12,8 +12,31 @@ on:
 permissions:
   contents: read
 jobs:
+  plan:
+    if: github.ref == 'refs/heads/main' && github.repository == 'ysr-hameed/minecraft-build-studio' && !github.event.repository.private && !contains(github.event.head_commit.message, '[setup-only]')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Plan and validate one shared route
+        working-directory: luanti
+        env:
+          IDEA: ${{ inputs.build }}
+        run: python3 planner.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: blueprint-${{ github.run_id }}
+          path: luanti/Blueprint.json
+          retention-days: 3
+          overwrite: true
+          if-no-files-found: error
   capture:
-    if: github.repository == 'ysr-hameed/minecraft-build-studio' && !github.event.repository.private && !contains(github.event.head_commit.message, '[setup-only]')
+    needs: plan
     runs-on: ubuntu-24.04
     strategy:
       fail-fast: false
@@ -32,21 +55,20 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: blueprint-${{ github.run_id }}
+          path: luanti
       - name: Build a fresh world and record the client
         working-directory: luanti
         env:
-          IDEA: ${{ inputs.build }}
+          JUNIPER_SKIN: ranger
           LIBGL_ALWAYS_SOFTWARE: '1'
         run: |
           set -eu
           trap 'if [ -f result/World/server.log ]; then tail -25 result/World/server.log; fi' EXIT
           node art.cjs
-          if [ -z "$IDEA" ]; then IDEA=$(head -n 1 request.txt); fi
-          if [ "$IDEA" = check ]; then
-            python3 build.py --plan Practice.json --out result
-          else
-            python3 build.py --out result -- "$IDEA"
-          fi
+          python3 build.py --blueprint Blueprint.json --out result
           test -s result/Play/map.sqlite
           python3 finish.py result
           cp result/World/take.json result/Plan.json
@@ -56,6 +78,7 @@ jobs:
           cp .runtime/games/minetest_game/mods/default/license.txt result/media-license.txt
       - uses: actions/upload-artifact@v4
         with:
+          overwrite: true
           name: Juniper-${{ matrix.layout }}-${{ github.run_id }}
           path: |
             luanti/result/*.mp4
@@ -66,4 +89,37 @@ jobs:
             luanti/result/LICENSE.txt
             luanti/result/media-license.txt
           retention-days: 3
+          if-no-files-found: error
+  package:
+    needs: capture
+    runs-on: ubuntu-24.04
+    timeout-minutes: 6
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: Juniper-*-${{ github.run_id }}
+          path: takes
+      - name: Compare every action and assemble the final pair
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import json, shutil
+          wide, tall = [next(Path("takes").glob("Juniper-"+key+"-*")) for key in ("landscape","portrait")]
+          a,b = [json.loads((p/"Plan.json").read_text()) for p in (wide,tall)]
+          assert a["clicks"] == b["clicks"] and a["title"] == b["title"]
+          dest=Path("Studio")
+          shutil.copytree(wide,dest)
+          shutil.copy(tall/"Short.mp4",dest)
+          shutil.copytree(tall/"World",dest/"Portrait")
+          assert (dest/"Tutorial.mp4").stat().st_size and (dest/"Guide/Materials.csv").exists()
+          (dest/"Credits.txt").write_text("Scripted Luanti gameplay with the Juniper mod and Minetest Game. Original Juniper music made with OpenAI Sound. Game media credits and terms in LICENSE.txt and media-license.txt.\n")
+          print(a["title"],len(a["clicks"]),"identical placements")
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Studio-${{ github.run_id }}
+          path: Studio/
+          retention-days: 3
+          overwrite: true
+          compression-level: 0
           if-no-files-found: error
