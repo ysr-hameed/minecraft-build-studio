@@ -1,2 +1,2 @@
 moonrise
-Take 3 — benchmark parallel capture
+Take 4 — preload terrain across reverse angles

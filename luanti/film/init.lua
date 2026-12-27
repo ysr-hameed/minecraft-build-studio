@@ -268,8 +268,15 @@ local function shoot()
   end)
  end
  act(config.shots[1].first or 1,true)
- camera(loc(config.shots[1].eye),loc(config.shots[1].target))
- core.after(3,take)
+ local function ready()
+  camera(loc(config.shots[1].eye),loc(config.shots[1].target))
+  core.after(3,take)
+ end
+ if config.scenery_shots and config.preroll>0 then
+  -- Warm the plot from above before the overlap. No warmup frames enter the cut.
+  camera(V(0,32,-1),V(0,0,0))
+  core.after(4,ready)
+ else ready() end
 end
 core.register_on_joinplayer(function(p)
  player=p

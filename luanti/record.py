@@ -22,6 +22,13 @@ def capture(world,take,engine,part=0,parts=1):
     if parts>1:
         from parallel import window
         shots=window(doc,part,parts)
+        # A late camera can start above a finished roof. Stream the terrain
+        # behind it too, before a reverse angle uncovers the far side.
+        with (world/'view.conf').open('a') as f:
+            f.write('\nserver_side_occlusion_culling = false\n'
+                    'block_send_optimize_distance = 13\n'
+                    'full_block_send_enable_min_time_from_building = 0\n'
+                    'max_simultaneous_block_sends_per_client = 96\n')
     (world/'shot.json').write_text(json.dumps(shots,indent=1))
     (world/'world.mt').write_text('gameid = minetest\nbackend = sqlite3\nplayer_backend = sqlite3\nauth_backend = sqlite3\nmod_storage_backend = sqlite3\ncreative_mode = true\nenable_damage = false\n')
     log=(world/'server.log').open('w')
