@@ -1,4 +1,4 @@
-plan:skylight-base
-Take 5 — Full HD Short with closer views for detail work
+medium stone copper observatory garden
+Take 1 — Copper Observatory: build a telescope room beneath a stepped copper dome, with a garden approach and a dusk reveal
 style=woodland
 skin=ember
