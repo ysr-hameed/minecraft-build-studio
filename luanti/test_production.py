@@ -48,6 +48,47 @@ class ProductionTests(unittest.TestCase):
             self.assertIn('Dig',[s['label'] for s in edit])
             if portrait:self.assertLess(sum(s['weight'] for s in edit),60)
 
+    def test_bucket_and_builder_fit_both_crops(self):
+        import math
+        for portrait in (True,False):
+            doc=route.frame(copy.deepcopy(self.base),portrait)
+            s=next(t for t in doc['direction']['shots'] if t['label']=='Water')
+            x,y,z=s['eye']
+            a,b,c=[u-v for u,v in zip(s['target'],s['eye'])]
+            r=math.hypot(a,c)
+            d=math.hypot(r,b)
+            vf=math.tan(math.radians(65 if portrait else 54)/2)
+            hf=vf*(9/16 if portrait else 16/9)
+            for action in doc['clicks'][s['first']-1:s['last']]:
+                u,v,w=action['stride']
+                for i,j,k in (action['place'],action['stride'],(u,v+1.9,w)):
+                    along=((i-x)*a+(k-z)*c)/r
+                    depth=(along*r+(j-y)*b)/d
+                    self.assertGreater(depth,0)
+                    self.assertLess(abs((i-x)*c-(k-z)*a)/r,depth*hf*.93)
+                    self.assertLess(abs((j-y)*r-along*b)/d,depth*vf*.75)
+
+    def test_dig_progress_tracks_all_six_layers(self):
+        from handbook import excavation_layers
+        doc=route.frame(copy.deepcopy(self.base),False)
+        shots=doc['direction']['shots']
+        for s in shots:s.update(src_start=0,src_end=5)
+        ordered=route.edit(shots,False)
+        cursor=0
+        for s in ordered:
+            s['at']=cursor/25
+            s['frames']=round(25*s['weight'])
+            cursor+=s['frames']
+        digs=[s for s in ordered if s['label']=='Dig']
+        self.assertEqual(len(digs),66)
+        self.assertGreater(digs[0]['frames'],digs[1]['frames'])
+        layers=list(excavation_layers(doc,ordered))
+        self.assertEqual(len(layers),6)
+        for i,(start,length,label) in enumerate(layers):
+            self.assertEqual(label,f'Dig · Layer {i+1} of 6')
+            self.assertEqual(start,round(digs[11*i]['at']*25))
+            self.assertEqual(length,sum(s['frames'] for s in digs[11*i:11*i+11]))
+
     def test_bad_geometry(self):
         from excavation import bounds
         for bad in (0,-1,13,True,2.3):

@@ -1,4 +1,4 @@
 plan:skylight-base
-Take 1 — Underground Skylight Base
+Take 2 — Keep the pond in frame and show each layer
 style=woodland
 skin=ember

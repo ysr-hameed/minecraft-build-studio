@@ -288,7 +288,10 @@ local function shoot()
     mark("BLOCK "..i)
     if i>=shot.last then
      core.after(.24,function() worker:set_animation({x=0,y=79},25,0,true) end)
-     core.after(.57,advance)
+     -- Allow the last pour to spread across the basin before cutting away.
+     local last_pour=clicks[i].item=="water_bucket" and
+         (not clicks[i+1] or clicks[i+1].item~="water_bucket")
+     core.after(last_pour and 2.6 or .57,advance)
      return
     end
     i=i+1

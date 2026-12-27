@@ -91,6 +91,45 @@ def blocked(eye,point,masonry):
         if q!=tuple(point) and q in masonry:return True
     return False
 
+def room_camera(points, walls, glass, portrait):
+    """Find a clear view inside a finished room, within the final crop."""
+    points=sorted(set(map(tuple,points)))
+    low=list(map(min,zip(*points)))
+    high=list(map(max,zip(*points)))
+    center=[(a+b)/2 for a,b in zip(low,high)]
+    # Leave space for head, hands, edges of blocks and the tutorial strip.
+    horizontal,vertical=(.32,.55) if portrait else (.82,.36)
+    # Look at the top surface of recessed blocks, above the surrounding rim.
+    targets=[(x,y+.45 if y==low[1] else y,z) for x,y,z in points]
+    best=None
+    for dy in (2,3,4,1):
+        for angle in range(0,360,15):
+            x,z=math.sin(math.radians(angle)),math.cos(math.radians(angle))
+            for radius in (4,5,6,7,3,8):
+                eye=[round(center[0]+radius*x),round(low[1])+dy,round(center[2]+radius*z)]
+                if tuple(eye) in walls or tuple(eye) in glass:continue
+                a,b,c=[v-u for u,v in zip(eye,center)]
+                flat=math.hypot(a,c)
+                dist=math.hypot(flat,b)
+                if not flat:continue
+                sx,sz=a/flat,c/flat
+                st,ct=b/dist,flat/dist
+                size=0
+                for p in points:
+                    u,v,w=[n-m for n,m in zip(p,eye)]
+                    along=u*sx+w*sz
+                    depth=along*ct+v*st
+                    if depth<=0:break
+                    size=max(size,(abs(u*sz-w*sx)+.4)/(depth*horizontal),
+                             (abs(v*ct-along*st)+.26)/(depth*vertical))
+                    if size>1:break
+                else:
+                    if any(blocked(eye,p,walls) for p in targets):continue
+                    score=abs(.88-size)+.02*dist-.08*dy
+                    if best is None or score<best[0]:
+                        best=(score,dict(eye=eye,target=center))
+    if best:return best[1]
+
 def frame(doc,portrait):
     cfg=doc['direction']
     shots=cfg['shots']
@@ -140,6 +179,10 @@ def frame(doc,portrait):
                 alt=camera(points,az+turn,tilt,portrait)
                 loss=misses(alt)
                 if loss<score:best,score=alt,loss
+            if score and (s['label']=='Interior' or 'excavation' in doc):
+                inside=room_camera(points,walls,glass,portrait)
+                if inside:
+                    best,score=inside,0
             if score and (s['label']=='Interior' or 'excavation' in doc):
                 # A close view from inside the room avoids looking down through the roof.
                 middle=cs[len(cs)//2]
@@ -209,6 +252,7 @@ def edit(shots,portrait):
         for i in range(remaining):chosen.append(extra[i*len(extra)//remaining])
         main=sorted(chosen,key=lambda s:s['first'])
     ordered=[reveals[-1],*main,*reveals[:-1]]
+    dig_rows=[s for s in main if s['label']=='Dig']
     for s in ordered:
         span=s['src_end']-s['src_start']
         if 'hero' in s:
@@ -216,6 +260,11 @@ def edit(shots,portrait):
         else:
             target=min(1.5,span*.76) if portrait else min(7.5,span*.96)
             s['weight']=max(1,round(2*target)/2)
+            if not portrait and s['label']=='Dig' and s is not dig_rows[0]:
+                # Teach the first row at normal speed. Keep every repeated
+                # row in the tutorial, with about three frames per block.
+                blocks=s['last']-s['first']+1
+                s['weight']=min(s['weight'],max(1,blocks*3/25+.2))
             if portrait and ('moon lantern' in s['guide'] or 'red leaves' in s['guide'] or 'scarlet' in s['guide']):s['weight']=2
     if not portrait:
         # Hold the instruction long enough to read, even on one-click steps.

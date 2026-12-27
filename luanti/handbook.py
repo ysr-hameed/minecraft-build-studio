@@ -184,6 +184,20 @@ def gameplay(art, idx, count, phase, note, items):
     return im
 
 
+def excavation_layers(doc, edit):
+    """Group the filmed rows by depth without assuming a fixed row length."""
+    depth=doc['excavation']['depth']
+    layers={}
+    for s in edit:
+        if s.get('label')!='Dig':continue
+        level=doc['clicks'][s['first']-1]['place'][1]
+        start=round(s['at']*25)
+        row=layers.setdefault(depth-level,[start,0])
+        row[1]=start+s['frames']-row[0]
+    for layer,(start,length) in layers.items():
+        yield start,length,f'Dig · Layer {layer} of {depth}'
+
+
 def timeline(doc, edit):
     """Emit one RGBA overlay per change, timed in absolute video frames."""
     art = Inventory(doc)
@@ -206,6 +220,10 @@ def timeline(doc, edit):
         phase,note = (a.get('topic',a['label']),a['guide']) if 'guide' in a else descriptions[key]
         items = list(tally(doc['clicks'][a['first']-1:b['last']]).items())
         frames = at(b)+b['frames']-at(a)
+        if a['label']=='Dig' and 'excavation' in doc:
+            for start,length,title in excavation_layers(doc,edit):
+                yield start,length,gameplay(art,i,len(groups),title,note,[])
+            continue
         parts = max(1,math.ceil(len(items)/3))
         for j in range(parts):
             start = round(j*frames/parts)
