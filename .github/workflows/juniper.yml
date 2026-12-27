@@ -18,6 +18,11 @@ on:
         description: Use one recorder per layout for limited runner capacity
         type: boolean
         default: false
+      skin:
+        description: Builder outfit
+        type: choice
+        options: [ember, glacier, original, custom]
+        default: ember
 permissions:
   contents: read
 jobs:
@@ -26,6 +31,7 @@ jobs:
       matrix: ${{ steps.schedule.outputs.matrix }}
       parts: ${{ steps.schedule.outputs.parts }}
       style: ${{ steps.schedule.outputs.style }}
+      skin: ${{ steps.schedule.outputs.skin }}
     if: github.ref == 'refs/heads/main' && github.repository == 'ysr-hameed/minecraft-build-studio' && !github.event.repository.private && !contains(github.event.head_commit.message, '[setup-only]')
     runs-on: ubuntu-24.04
     timeout-minutes: 8
@@ -42,6 +48,7 @@ jobs:
         env:
           IDEA: ${{ inputs.build }}
           JUNIPER_STYLE: ${{ inputs.style }}
+          JUNIPER_BUILDER: ${{ inputs.skin }}
           SINGLE: ${{ inputs.serial }}
         run: |
           python3 planner.py
@@ -63,6 +70,7 @@ jobs:
     env:
       JUNIPER_LAYOUT: ${{ matrix.layout }}
       JUNIPER_STYLE: ${{ needs.plan.outputs.style }}
+      JUNIPER_BUILDER: ${{ needs.plan.outputs.skin }}
       PARTS: ${{ needs.plan.outputs.parts }}
       PART: ${{ matrix.part }}
       LP_NUM_THREADS: 3
@@ -89,8 +97,10 @@ jobs:
           set -eu
           trap 'if [ -f result/World/server.log ]; then tail -25 result/World/server.log; fi' EXIT
           node art.cjs
+          python3 -c "from PIL import Image; im=Image.open('juniper/textures/jun_scout.png'); assert im.format=='PNG' and im.size==(64,32); im.load()"
           python3 build.py --blueprint Blueprint.json --out result --part "$PART" --parts "$PARTS"
           test -s result/World/map.sqlite
+          cp juniper/textures/jun_scout.png result/World/Builder.png
       - uses: actions/upload-artifact@v4
         if: needs.plan.outputs.parts != '1'
         with:
@@ -102,6 +112,7 @@ jobs:
           path: |
             luanti/result/World/raw.mkv
             luanti/result/World/ranges.json
+            luanti/result/World/Builder.png
             luanti/result/World/take.json
             luanti/result/World/timeline.log
       - name: Finish small projects directly
@@ -110,6 +121,7 @@ jobs:
         run: |
           test -s result/Play/map.sqlite
           python3 finish.py result
+          cp result/World/Builder.png result/Builder.png
           cp result/World/take.json result/Plan.json
           cp .runtime/games/minetest_game/LICENSE.txt result/
           cp .runtime/games/minetest_game/mods/default/license.txt result/media-license.txt
@@ -121,6 +133,7 @@ jobs:
           name: Juniper-${{ matrix.layout }}-${{ github.run_id }}
           path: |
             luanti/result/*.mp4
+            luanti/result/Builder.png
             luanti/result/Guide/
             luanti/result/World/edit.json
             luanti/result/World/timeline.log
@@ -162,6 +175,7 @@ jobs:
           done
           python3 setup_runtime.py
           python3 parallel.py "$PARTS"
+          cp parts/0/Builder.png result/Builder.png
           python3 finish.py result
           cp result/World/take.json result/Plan.json
           cp .runtime/games/minetest_game/LICENSE.txt result/
@@ -173,6 +187,7 @@ jobs:
           name: Juniper-${{ matrix.layout }}-${{ github.run_id }}
           path: |
             luanti/result/*.mp4
+            luanti/result/Builder.png
             luanti/result/Guide/
             luanti/result/World/edit.json
             luanti/result/World/timeline.log
@@ -199,6 +214,7 @@ jobs:
           wide, tall = [next(Path("takes").glob("Juniper-"+key+"-*")) for key in ("landscape","portrait")]
           a,b = [json.loads((p/"Plan.json").read_text()) for p in (wide,tall)]
           assert a["clicks"] == b["clicks"] and a["title"] == b["title"]
+          assert (wide/'Builder.png').read_bytes()==(tall/'Builder.png').read_bytes()
           dest=Path("Studio")
           shutil.copytree(wide,dest)
           shutil.copy(tall/"Short.mp4",dest)

@@ -205,3 +205,42 @@ if(process.env.JUNIPER_STYLE==='woodland'){
   }
  })
 }
+
+// A 64 × 32 Luanti player atlas. The worker and Workshop share jun_scout.
+const builder=process.env.JUNIPER_BUILDER||'ember'
+if(builder==='custom'){
+ const src=__dirname+'/skins/custom.png'
+ const atlas=fs.readFileSync(src)
+ if(atlas.length>262144||atlas.subarray(0,8).toString('hex')!=='89504e470d0a1a0a'||
+    atlas.readUInt32BE(16)!==64||atlas.readUInt32BE(20)!==32)
+  throw Error('Provide your own 64 × 32 Luanti skin at luanti/skins/custom.png')
+ fs.writeFileSync(dir+'jun_scout.png',atlas)
+}else if(builder!=='original'){
+ if(!['ember','glacier'].includes(builder))throw Error('Unknown builder')
+ img('scout',64,32,(p,b)=>{
+  const [coat,trim,scarf,lit]=builder==='ember'
+    ?[0x243057,0x368e97,0xd94b28,0xffbc46]:[0x192f41,0x5177b6,0x20bdb8,0xb7ffee]
+  const hair=0x251c2a,lock=0x51303a,skin=0xc7845a,boot=0x432835
+  b(0,0,32,16,hair)
+  for(let i of [0,3,9,15,19,24,29])b(i,3,2,5,lock,-9)
+  b(8,8,8,8,skin);b(8,8,8,2,hair);b(8,10,1,3,lock);b(15,10,1,2,hair)
+  b(9,10,2,1,hair);p(11,10,lock);p(14,10,hair)
+  for(let x of [9,13]){b(x,11,2,1,0xffeed5);p(x===9?10:13,11,0x143043)}
+  p(11,12,0xad6447);b(11,13,2,1,0x783e37)
+  b(0,8,32,1,0x8d4625);b(0,14,32,2,scarf);b(0,14,32,1,scarf,26)
+  for(let x of [8,12]){
+   b(x,8,4,2,lit);b(x+1,8,2,2,0x204358);p(x+1,8,0x85f2ee);p(x+2,9,0x4787a1)
+  }
+  b(0,16,16,16,0x28324a);b(4,20,1,8,0x394261);b(5,25,3,1,trim)
+  b(0,27,16,5,boot);b(0,28,16,1,0x97512e);b(0,31,16,1,0x211b2e);p(5,28,lit)
+  b(16,16,40,16,coat);b(16,20,40,2,trim);b(16,20,24,2,scarf)
+  b(21,22,6,1,scarf,20);b(22,23,3,1,scarf);p(23,24,lit)
+  for(let x of [20,27])b(x,22,1,7,trim)
+  b(16,29,24,2,0x784029);b(23,29,2,2,lit);b(17,28,2,3,0x9e633b)
+  b(40,24,16,2,trim);b(40,26,16,3,skin);b(40,29,16,3,boot);b(40,29,16,1,lit)
+  b(32,22,8,8,coat,-12)
+  // A rising sun above a pair of ridges, readable from a rear camera.
+  const crest=['...oo...','..oyyo..','.oyyyyo.','..yy..y.','...t.t..','..ttttt.','.tt..ttt','tt....tt']
+  crest.forEach((r,y)=>[...r].forEach((v,x)=>{if(v!=='.')p(32+x,22+y,{t:trim,o:scarf,y:lit}[v])}))
+ })
+}

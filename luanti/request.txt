@@ -1,2 +1,4 @@
 moonrise
-Take 5 — warm distant scenery before camera cuts
+Take 6 — Ember, measured details and a lantern reveal
+style=woodland
+skin=ember

@@ -66,6 +66,7 @@ def assemble(root,world,parts):
     for part in range(parts):
         src=root/str(part)
         assert (src/'take.json').read_bytes()==(root/'0/take.json').read_bytes()
+        assert (src/'Builder.png').read_bytes()==(root/'0/Builder.png').read_bytes()
         rows=json.loads((src/'ranges.json').read_text())
         assert len(rows)==cuts[part+1]-cuts[part]
         (world/str(part)).symlink_to(src.resolve(),target_is_directory=True)
@@ -100,6 +101,9 @@ if __name__=='__main__':
         style=os.getenv('JUNIPER_STYLE') or ('woodland' if 'style=woodland' in Path('request.txt').read_text().splitlines()[1:] else 'juniper')
         if style not in ('juniper','woodland'):raise ValueError('Unknown style')
         print('style='+style)
+        skin=os.getenv('JUNIPER_BUILDER') or next((s[5:].strip() for s in Path('request.txt').read_text().splitlines()[1:] if s.startswith('skin=')),'ember')
+        if skin not in ('ember','glacier','original','custom'):raise ValueError('Unknown skin')
+        print('skin='+skin)
         print('matrix='+json.dumps(m))
         print('parts='+str(len(m['part'])))
     else:

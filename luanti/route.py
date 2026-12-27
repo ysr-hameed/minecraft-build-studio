@@ -165,32 +165,55 @@ def frame(doc,portrait):
             s.update(camera(points,angle,el,portrait,True))
             s['hero']=[0,.51,10]
         shots[-2]['sun']=.772
+        # A close look at the maker between the two exterior reveals.
+        shots.insert(-2,dict(label='Builder',hero=[0,.51,10],sun=.43,hold=3,
+                            weight=3,eye=[-1.6,2.5,14.7 if not portrait else 15.2],
+                            target=[0,1.58,9.7]))
     return doc
 
 def edit(shots,portrait):
-    main=shots[:-3]
+    main=[s for s in shots if 'first' in s]
+    reveals=[s for s in shots if 'hero' in s]
     if portrait:
-        # Keep the first example of each step then sample repeated passes.
+        # Protect the signature detail and the first example of each phase.
         first={}
         for s in main:
             k=s['chapter']
             if k not in first or s['last']-s['first']>first[k]['last']-first[k]['first']:first[k]=s
         chosen=list(first.values())
         if len(chosen)>29:
-            picks={round(i*(len(chosen)-1)/26) for i in range(27)}
-            picks.update([i for i,s in enumerate(chosen) if 'moon lantern' in s['guide'] or 'scarlet' in s['guide']][:2])
+            picks={0,len(chosen)-1}
+            seen=set()
+            for i,s in enumerate(chosen):
+                if s['label'] not in seen:picks.add(i)
+                seen.add(s['label'])
+            import re
+            detail=r'\b(moon lantern|scarlet|beacon|telescope|finials?|arch|waterfall|dome|skylight|balcony|treads|lanterns|spire|ridge|pillows)\b'
+            for i,s in enumerate(chosen):
+                if len(picks)<19 and re.search(detail,s['guide'],re.I):picks.add(i)
+            while len(picks)<28:
+                picks.add(max(range(len(chosen)),key=lambda i:(min(abs(i-j) for j in picks),chosen[i]['weight'])))
             chosen=[chosen[i] for i in sorted(picks)]
         extra=[s for s in main if s not in chosen and s['last']-s['first']>=4]
         remaining=min(28-len(chosen),len(extra))
         for i in range(remaining):chosen.append(extra[i*len(extra)//remaining])
         main=sorted(chosen,key=lambda s:s['first'])
-    ordered=[shots[-1],*main,*shots[-3:-1]]
+    ordered=[reveals[-1],*main,*reveals[:-1]]
     for s in ordered:
         span=s['src_end']-s['src_start']
         if 'hero' in s:
-            s['weight']={'Courtyard':2,'Lanterns':3.5,'Preview':1.5}[s['label']] if portrait else s['hold']
+            s['weight']={'Courtyard':2,'Builder':1.5,'Lanterns':3.5,'Preview':1.5}[s['label']] if portrait else s['hold']
         else:
             target=min(1.5,span*.76) if portrait else min(7.5,span*.96)
             s['weight']=max(1,round(2*target)/2)
+            if portrait and ('moon lantern' in s['guide'] or 'scarlet' in s['guide']):s['weight']=2
+    if not portrait:
+        # Hold the instruction long enough to read, even on one-click steps.
+        for chapter in sorted({s['chapter'] for s in main}):
+            group=[s for s in main if s['chapter']==chapter]
+            want=min(7,max(3.5,len(group[0]['guide'].split())*.38))
+            span=sum(s['weight'] for s in group)
+            if span<want:
+                for s in group:s['weight']*=min(want/span,2.2)
     ordered[-1]['weight']+=(-sum(s['weight'] for s in ordered))%1
     return ordered

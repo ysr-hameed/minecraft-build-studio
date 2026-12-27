@@ -100,6 +100,8 @@ def movie(world,data=None):
                                        label='Build list',weight=6*total/duration))
         total=sum(s['weight'] for s in ordered)
         duration+=6*len(cards)
+        from plates import insert
+        duration=insert(ordered,duration)
     accum=0;elapsed=0;events=[];steps=[]
     for s in ordered:
         accum+=s['weight']
@@ -125,13 +127,18 @@ def movie(world,data=None):
         mix(events,steps,duration,fx)
         title=json.loads((world/"take.json").read_text())["title"]
         args=['ffmpeg','-v','error','-nostdin','-y','-f','rawvideo','-pix_fmt','yuv420p','-s',SIZE,'-framerate',str(FPS),'-i','pipe:0','-i',fx,'-map','0:v','-map','1:a','-vf','eq=gamma=1.13:saturation=1.045:contrast=1.03','-c:v','libx264','-preset','veryfast','-crf','19','-maxrate','2600k','-bufsize','5500k','-threads','4','-c:a','aac','-b:a','192k','-movflags','+faststart','-t',str(duration),'-metadata','title='+title+' | Luanti • Minetest Game','-metadata','comment=Scripted gameplay capture. Minetest Game media by Perttu Ahola, MirceaKitsune, Jordach, and Minetest Game contributors. https://github.com/luanti-org/minetest_game | https://creativecommons.org/licenses/by-sa/3.0/ | Juniper build recorder.',world/'Movie.mp4']
+        kind='Build timelapse' if PORTRAIT else 'Step-by-step tutorial'
+        args[args.index('-metadata')+1]='title='+title+' | '+kind
+        args[-1:-1]=['-metadata','artist=Juniper Build Studio',
+                     '-metadata','genre=Voxel building',
+                     '-metadata','description=Minecraft-inspired build in Luanti with Minetest Game. Scripted, time-compressed gameplay. AI-assisted production. Original music made with OpenAI Sound.']
         with subprocess.Popen(args,stdin=subprocess.PIPE) as encode:
             for s in ordered:
                 src=world/'retake/raw.mkv' if s.get('alternate') else world/'raw.mkv'
                 if 'part' in s:src=world/str(s['part'])/'raw.mkv'
                 n=s['frames'];span=s['src_end']-s['src_start']
                 vf=f'setpts=(PTS-STARTPTS)*{n/(FPS*span):.7f},fps={FPS},tpad=stop_mode=clone:stop_duration=0.4'
-                if 'page' in s:
+                if 'page' in s or 'plate' in s:
                     vf+=',eq=brightness=-0.13:saturation=0.6'
                 if directed and not PORTRAIT and 'first' in s:
                     # A restrained lateral slide follows the direction of work.

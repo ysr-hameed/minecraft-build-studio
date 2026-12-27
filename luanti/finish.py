@@ -19,13 +19,19 @@ def finish(folder):
         if doc["direction"].get("mode")=="adaptive":from fieldguide import guide
         else:from lessons import guide
         from supplies import cards
-        guide(doc,[s for s in edit if 'page' not in s],root/'Guide')
+        guide(doc,[s for s in edit if 'page' not in s and 'plate' not in s],root/'Guide')
         cards(doc,edit,root/'Guide')
+        from plates import render
+        render(doc,edit,root/'Guide')
         sp.run(['ffmpeg','-v','error','-nostdin','-y','-i',movie.resolve(),'-vf','ass=Guide.ass','-c:v','libx264',
                 '-preset','veryfast','-threads','4','-crf','18','-c:a','copy','-movflags','+faststart',target.resolve()],cwd=root/'Guide',check=True)
     else:
         shutil.copyfile(movie,target)
-    streams=json.loads(sp.check_output(['ffprobe','-v','error','-show_streams','-of','json',target]))['streams']
+    info=json.loads(sp.check_output(['ffprobe','-v','error','-show_streams','-show_format','-of','json',target]))
+    streams=info['streams']
+    tags=info['format']['tags']
+    if 'Juniper Build Studio'==tags.get('artist'):
+        assert 'Luanti' in tags['description'] and 'Scripted' in tags['comment']
     v=streams[0]
     assert v['codec_name']=='h264' and v['avg_frame_rate']=='25/1'
     assert (v['width'],v['height'])==((720,1280) if portrait else (1280,720))
