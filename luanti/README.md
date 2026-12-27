@@ -1,35 +1,41 @@
 # Juniper for Luanti
 
-Tell the agent a building idea and ask for both videos. The agent changes the first line of [request.txt](request.txt) on main. A different second line can request a retake. You can also run [Juniper Luanti recording](https://github.com/ysr-hameed/minecraft-build-studio/actions/workflows/juniper.yml) manually on main. Requests, logs and artifacts are public. Downloads expire after three days. Keep private data out of the request.
+Give the agent a building idea. It should design a complete project, run [Juniper Luanti recording](https://github.com/ysr-hameed/minecraft-build-studio/actions/workflows/juniper.yml) on main and return both videos. Review the [production brief](MASTER-PROMPT.md) first. The recorded game is Luanti running Minetest Game. The player follows a scripted route. No game account or paid inference key is required.
 
-## What comes back
+## What a finished project looks like
 
-Choose the **Studio** artifact for the complete pair. The portrait and landscape artifacts are also available separately. Each video is a fresh scripted Luanti client recording in Minetest Game. No game login, personal laptop, paid inference key or music subscription is part of the workflow.
+[Moonrise Inn](tsukimi.py) demonstrates a 20 × 18 plot, 39 lessons and 1,125 actions. Two furnished floors connect by a staircase. Gold tips lift the two roofs, and an eleven-lamp moon lights the front screen. A maple frames the approach beside a lantern pond. A snow-capped mountain rises behind the inn. Use the [editable plan](plans/moonrise.json) to study the sequence. For a new commission, change the layout, signature feature, circulation, rooms and landscape to match the brief.
 
-- **Short.mp4** opens on the finished build, compresses repeated work and ends with a lighting change. The camera is framed in a 720 × 1280 game window. No text or HUD is burned in.
-- **Tutorial.mp4** uses a separate 1280 × 720 recording. It includes all construction stages and timed instructions. Both exports use 25 fps, stereo AAC and H.264.
-- **Guide** contains instructions, timestamps, an action ledger, material counts, the subtitle source and a numbered map for each level. Material names in the game can differ from the planner's block IDs. Look up the Luanti node in Materials.csv.
-- **Plan.json** and the two edit and event logs show the route, camera cuts and completed actions. The package job checks that both placement lists match before release.
+| Output | What to check |
+| --- | --- |
+| Short.mp4 | Native 720 × 1280 edit, early reveal, selected building passes and an unobstructed finish |
+| Tutorial.mp4 | Separate 1280 × 720 capture, complete shopping list after the reveal, one instruction and material counts for each step |
+| Guide/Step-materials.csv | Start time, exact Luanti material, node ID, quantity and unit per step |
+| Guide/Materials.csv and Blocks.csv | Project ledger and exact locations. Several creative IDs can map to one Luanti node. The shopping list combines them. |
+| Guide/Blueprints | Numbered levels with the front at row 1. Follow the letter key on each sheet. |
+| Studio ZIP | Both edits, guide, source cues, licenses and logs for checking the capture |
 
-The shared music cue in audio/Juniper.ogg was made with OpenAI Sound for this project. The editor changes its start point, loops it with a two-second crossfade and turns it down during building sounds. A new composition is not generated on each run.
+Both edits use 25 fps H.264 and stereo AAC. The editor reuses an original OpenAI Sound cue, adjusts the mix around footsteps and placements and crossfades the loop. No fresh track is generated per run. Quantities are placed blocks. The water line counts pours from a reusable bucket. For example, a 6 × 4 pond can take nine pours and cover 24 cells.
 
-## How ideas become plans
+## From idea to video
 
-- Use `solstice` for the full 728-action modern house with a pool and handcrafted camera paths.
-- Try `tiny copper observatory with a telescope and a garden`, `large brick library with a blue roof`, `greenhouse`, `cafe`, `workshop`, `shrine`, `station` or `cottage`. These share a pavilion design with selectable scale, materials, furnishing, roof and landscaping. A pool, path or garden can be requested.
-- Other designs include a villa, modern house, cabin, lighthouse, castle, tower, bridge, pagoda, pyramid and pool. Options vary by design. Use `check` for a short diagnostic.
-- Prefix a natural-language request with `ai:` to run Qwen2.5-1.5B-Instruct Q4_K_M on the planner CPU. Unknown ideas automatically try this route. The model chooses from the fields in [concept.mjs](concept.mjs). Named designs take priority. A novel idea may be approximated by a catalogue design. The model does not write executable code or claim to solve arbitrary architecture. A failed model download falls back to known designs.
-- For an original shape, an agent or smaller model can put a single-line JSON plan in request.txt. Use [Build.schema.json](Build.schema.json) or the compact form below. The first chapter must be a foundation. Supply one or more boxes per chapter, each as block ID, X, Y, depth coordinate, width, height and depth. Y starts at zero. Positive depth faces the approach. The recorder flips depth to get Luanti Z. Each chapter supplies the actual teaching text. Use a fresh line only for the optional retake ID.
+1. For a new custom idea write a fresh plan in `luanti/plans/<name>.json`. Use lowercase letters, digits, hyphens and underscores for the name. Start with the full [schema](Build.schema.json) or use the shorter [Moonrise steps format](plans/moonrise.json). A step contains a phase, a specific instruction and a list of boxes. Each box gives the block ID, X, Y, depth, width, height and length. Y starts at zero and positive depth points toward the front. Use air only to cut holes in the current step.
+2. From luanti run `python3 review_plan.py --plan plans/<name>.json`. Inspect the dimensions, support, unique placements, covered actions, Creative positions and design warnings. A warning prompts a design review. A small build explicitly requested by the creator can stay small. Check clear entrances, stairs, interiors, feature placement and final views separately. An automated count cannot establish visual quality.
+3. Set the first line of `luanti/request.txt` to `plan:<name>`. Change the second line to a new take number for repeat runs. With write access and authorization, commit the plan and changed request together to main. A new plan file alone does not start recording. The manual workflow accepts the same input. Requests, code, logs and artifacts are public. Do not include private material.
+4. Follow the run for that commit through planning, portrait, landscape and packaging. Slow local rendering is a reason to use the hosted workflow. Preserve both captures, music, head movement, lesson graphics and construction stages. A remote run may take many minutes. Read the log before retrying failed jobs. Artifacts expire after three days.
+5. Download the **Studio** artifact, inspect both videos and return the two MP4s and ZIP. Preserve the attribution files. If a job fails or a host lacks permission, describe the blocker, link the run when available and state what remains. Do not claim completion for a local preview or one video.
 
-```json
-{"title":"Reading nook","steps":[["foundation","Lay a 5 × 3 oak floor.",[["oak_planks",-2,0,-1,5,1,3]]],["shell","Build a two-high shelf at the back.",[["bookshelf",-2,1,-1,5,2,1]]],["roof","Cap the shelves with a dark beam.",[["dark_oak_planks",-2,3,-1,5,1,1]]]]}
-```
+## Planner modes
 
-Keep requests under 650 characters for the CPU model, or 50,000 for JSON. The workflow caps plans at 2,800 actions. Smaller designs film faster. Keep the number of camera cuts reasonable for the 20-minute capture timeout. The planner validates box bounds, supports and item IDs. The actor is animated separately from the invisible camera. It changes workstations between shots. Hard-to-reach custom plans may use Creative positions marked in the ledger. Watch the final result for clipping, framing and the intended design before publishing.
+- `moonrise` or `Japanese mountain house` selects the example inn. `solstice` or `modern house` selects the full 728-action pool house.
+- `large brick library with a blue roof`, `cafe`, `station`, `workshop`, `shrine`, `greenhouse`, `observatory` and `cottage` use the [hall and annex generator](atelier.py). It varies the roof, furnishing and feature by use. Explicit tiny requests use the compact pavilion.
+- Other catalogue options include castle, lighthouse, tower, pyramid, bridge, pagoda, villa and pool. Options vary. Use `check` for an eight-block diagnostic.
+- `ai:` invokes Qwen2.5-1.5B-Instruct on the runner CPU. Unknown ideas automatically try this route. The model selects parameters with a constrained grammar. A known design can still run when the model download fails. Matching is approximate. A highly specific subject needs an agent-authored custom plan. Check that the generated geometry matches every claim.
+- The runner also accepts single-line plan JSON. Keep model requests under 650 characters and minified JSON under 50,000. Plans allow up to 64 chapters and 2,800 placement actions. Each capture has a 45-minute job budget. Keep the estimate practical by splitting repeated work into readable passes. Reduce redundant cuts before sacrificing detail. Never silently drop the tutorial.
 
 ## Local testing and the playable mod
 
-Run `python3 -m unittest test_planner` from luanti with Node available. On Debian 13 x86-64 with the workflow dependencies, run `JUNIPER_SKIN=ranger node art.cjs`, then `IDEA='tiny observatory' python3 planner.py`. Run `python3 build.py --blueprint Blueprint.json --out result` and `python3 finish.py result`. For vertical, export JUNIPER_LAYOUT=portrait and use a new output folder for both commands. Only run the film mod through build.py in a fresh throwaway world. It replaces terrain and exits automatically.
+Run `python3 -m unittest test_planner` from luanti with Node available. On Debian 13 x86-64 with the workflow dependencies, run `JUNIPER_SKIN=ranger node art.cjs`, then `IDEA='moonrise' python3 planner.py`. Run `python3 build.py --blueprint Blueprint.json --out result` and `python3 finish.py result`. For vertical, export JUNIPER_LAYOUT=portrait and use a new output folder for both commands. Only run the film mod through build.py in a fresh throwaway world. It replaces terrain and exits automatically.
 
 For normal play use the Play export or install the generated juniper folder in Luanti's mods directory and enable it for Minetest Game. Creative mode includes the Workshop, a nine-slot hotbar, a 36-slot pack and selectable Pine, Clay and Tide outfits. All Juniper artwork is original. Changing the outfit in a local world does not alter the filmed character. The workflow uses Pine.
 

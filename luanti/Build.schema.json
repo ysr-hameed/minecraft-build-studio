@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "title": "Block Director 5 • creative building video",
-  "description": "Creative building plan. Run node prepare.cjs MyBuild.json to check support, body clearance, reach, item names and order. This format is compatible with the Suncrest plan.",
+  "title": "Juniper • detailed scripted Luanti build",
+  "description": "Use a fresh, original design and two edits. The planner validates coordinates, supports, clearance, order and item IDs. See MASTER-PROMPT.md.",
   "type": "object",
   "additionalProperties": false,
   "properties": {
@@ -315,20 +315,23 @@
     }
   },
   "x-usage": [
-    "Use the last prompt with this schema. Save the returned object as a new plan.",
-    "node prepare.cjs MyBuild.json",
-    "Copy the new take.json into the Minescript folder alongside director.py. Use a new empty plot and mark it."
+    "Read MASTER-PROMPT.md and README.md in luanti. Compose a project-specific plan.",
+    "Use python3 build.py --prepare-only --plan New.json --out preview in luanti.",
+    "When authorized, submit the minified single-line plan in luanti/request.txt on main. Follow Juniper Luanti recording through the Studio package."
   ],
   "x-planning-rules": [
     "Coordinates count block centres. +Y is up. The front looks toward +Z. Flat ground supports every Y=0 cell. X and Z must stay between -32 and 32, Y between 0 and 39 including each far edge. End = start + size - 1. Stay near the origin.",
     "Plan the footprint, front door, stair run, upstairs landing, floor heights and wall openings before writing boxes. Keep the walkable routes two blocks tall or more. For each level, reserve openings with air in the SAME chapter before filling the rest. Never overlap previous chapters. A cut cannot remove completed work.",
-    "Each box grows from an exposed face. The planner can postpone cells within one chapter. No floating starts. Build supports first. Cover the foundation before walls. Build ground floor shell, stairs or access, upper floors and walls, final roof, furnishings, landscaping, water. Use enum order. Skip unused phases, repeat phases for separate tasks. No furniture before the roof.",
+    "Each box grows from an exposed face. The planner can postpone cells within one chapter. No floating starts. Build supports first. Cover the foundation before walls. Build ground floor shell, stairs or access, upper floors and walls, final roof, furnishings, landscaping, water. Use enum order. Skip unused phases, repeat phases for separate tasks. Fit built-in furnishings during the shell or upper step while visible. Use the interior phase for later fixtures.",
     "Use only listed IDs. All placement items are full cubes except the water bucket. Do not ask for falling blocks, entities, doors, slabs, actual bed items, circuitry or other unsupported physics. Model a platform bed with wool. Make functional openings by leaving air. Use stable full block stairs with one-block rises.",
     "Water needs a solid base and all four sides closed with solid blocks in previous chapters. The water box is one high. Do not fill the same basin twice. Use one water chapter at the end. For an 11 by 5 pool the L method takes 15 pours with one reusable bucket.",
     "Keep connected runs in one chapter. Show one building operation at a time. Alternate rear shoulder shots, front views, first-person close-ups and observer overviews. Prefer first for interiors and observer for planes. Each guide is one practical instruction with counts or dimensions, maximum 150 characters.",
-    "For small models plan 6–12 chapters with 1–8 boxes each. Use fewer than 2500 final cells. Total engine limits are 12000 clicks, 150000 box writes and 64 chapters. Do not include camera paths unless the user requests a tour and there is room. Never include generated character coordinates, camera keyframes for clicks, timing or inventory totals."
+    "For a full residence aim for 24–48 teachable chapters and roughly 900–2200 placements. Use a different scale for a user-requested small build or a different subject. Compose in passes. Use nested outlines and air to form usable rooms. Avoid solid filled roofs or bulk for its own sake. Maxima are 64 chapters, 2800 placements in Actions, 150000 box writes and 50000 input characters. Leave character coordinates, cameras, clock times and counts to the engine.",
+    "Make the silhouette identifiable from the first frame. Choose an unusual but supported landmark, a smaller connected volume, a recessed entry and at least two depths of trim. Give each elevation a purpose. Plan where light and negative space will shape the night view.",
+    "Allow a walkable route from the site entrance to each functional area. Place furniture and lights with purpose. Give the site a foreground, a transition to the door and an unobstructed view from two angles. Use local character cues and a feature the viewer sees being built.",
+    "Write precise construction directions tied to each chapter, with offsets, counts or repeats. The editor displays the actual material names and counts. Never invent those quantities. No generic instructions like add details."
   ],
-  "x-social-prompt": "Write social using only the actual design and the requested language. youtubeShorts needs a short searchable title with the main build and a visual payoff, and a one or two sentence description with 2–3 relevant hashtags. instagram needs a lively caption, one specific build detail, a natural save or comment invitation and relevant hashtags. youtubeLong needs a keyword-led title, an original description that opens with what viewers will build, accurate materials, useful steps and a question, plus 3–10 distinct tags. Describe the recording as automated Creative building in Java Edition. Mention that a script drives the player. Do not claim the build was done by hand. Avoid guaranteed virality, misleading measurements, fake download links, unverified timestamps and keyword stuffing.",
+  "x-social-prompt": "Write social using only the actual design and the requested language. youtubeShorts needs a short searchable title with the main build and a visual payoff, and a one or two sentence description with 2–3 relevant hashtags. instagram needs a lively caption, one specific build detail, a natural save or comment invitation and relevant hashtags. youtubeLong needs a keyword-led title, an original description that opens with what viewers will build, accurate materials, useful steps and a question, plus 3–10 distinct tags. Describe the recording as scripted Luanti gameplay in Minetest Game. Mention that a script drives the player. Do not claim the build was done by hand. Avoid guaranteed virality, misleading measurements, fake download links, unverified timestamps and keyword stuffing.",
   "x-repair-prompt": "I ran the engine check and got [ERROR]. Here is the plan [JSON]. Return a complete corrected JSON object. Preserve earlier valid work, resolve the indicated coordinates or unsupported cell and recheck the remaining chapters. Update the social text if the build changed. No Markdown or explanations.",
-  "x-prompt": "Design an original block build for this brief: [BRIEF]. Return one JSON object matching this schema, with title, chapters, optional tour and social. Follow x-planning-rules and x-social-prompt. Think through coordinates and supports before answering. Start with an empty plot. Work from structure to details. Use exact IDs and seven-value boxes. Check every box end, passage and stair opening. Vary the four views and keep the player actions to the engine. Omit tour if uncertain. Respond with JSON only, without fences, commentary, prompts or schema keys."
+  "x-prompt": "Create a new detailed build for [BRIEF]. First consider three different rooflines and layouts, then implement the strongest readable silhouette. Preserve the requested features. Change the floor plan, structure and signature detail for every new idea. Return one JSON object matching this schema. Use x-planning-rules and x-social-prompt. Leave out tour and any explanatory text."
 }

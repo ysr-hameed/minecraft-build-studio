@@ -18,7 +18,7 @@ class Tests(unittest.TestCase):
                     anchor=tuple(click['anchor'])
                     self.assertTrue(anchor[1]==-1 or anchor in placed)
                     placed.add(cell)
-                if name=='solstice':continue
+                if doc['direction'].get('mode')!='adaptive':continue
                 for portrait in (True,False):
                     shots=frame(copy.deepcopy(doc),portrait)['direction']['shots']
                     for s in shots:s.update(src_start=0,src_end=4)
@@ -42,3 +42,50 @@ class Tests(unittest.TestCase):
     def test_compact(self):
         raw=dict(title='Wall',steps=[['foundation','Add the base.',[['stone',0,0,0,5,1,3]]]])
         self.assertEqual(len(compile_plan(json.dumps(raw))['clicks']),15)
+
+    def test_landmark(self):
+        from review_plan import review
+        d=compile_plan('plan:moonrise')
+        self.assertEqual(d['clicks'],compile_plan('Japanese mountain house')['clicks'])
+        self.assertEqual(review(d),[])
+        self.assertEqual(len(d['shots']),39)
+        self.assertEqual(len(d['clicks']),1125)
+        blocks={tuple(c['place']):c['item'] for c in d['clicks']}
+        for y in range(1,6):
+            self.assertIn((5,y,3-y),blocks)
+            for h in (1,2):self.assertNotIn((5,y+h,3-y),blocks)
+        self.assertTrue(all((0,y,z) not in blocks for z in range(1,10) for y in (1,2)))
+        self.assertEqual(sum(v=='sea_lantern' and z==3 and y>=7 for (x,y,z),v in blocks.items()),11)
+        with self.assertRaises(ValueError):compile_plan('plan:../foo')
+    def test_materials(self):
+        import csv, tempfile, supplies, direction
+        from pathlib import Path
+        for key in ('moonrise','solstice','check'):
+            d=compile_plan(key)
+            shots=(direction.direct if key=='solstice' else frame)(d,False)['direction']['shots']
+            for i,s in enumerate(shots):s.update(index=i+1,src_start=0,src_end=3)
+            cut=(direction.select if key=='solstice' else edit)(shots,False)
+            pages=supplies.pages(d)
+            self.assertTrue(all(1<=len(page)<=12 for page in pages))
+            for j in range(len(pages)):cut.insert(j+1,dict(page=j))
+            for i,s in enumerate(cut):s.update(at=i*5,frames=125)
+            with tempfile.TemporaryDirectory() as tmp:
+                dest=Path(tmp)
+                supplies.cards(d,cut,dest)
+                with (dest/'Step-materials.csv').open() as f:rows=list(csv.DictReader(f))
+                totals=supplies.Counter()
+                for row in rows:totals[row['Luanti node']]+=int(row['Count'])
+                self.assertEqual(totals,supplies.tally(d['clicks']))
+                ass=(dest/'Guide.ass').read_text()
+                for node,q in totals.items():
+                    self.assertIn(supplies.name(node),ass)
+                    self.assertIn(f'× {q}',ass)
+                if key=='moonrise':
+                    self.assertEqual(totals['wool:red'],100)
+                    self.assertEqual(totals['default:water_source'],9)
+                    self.assertIn('Stone bricks × 48',ass)
+    def test_full_size(self):
+        for name in ('library','shrine','greenhouse','observatory','cafe','cottage','station','workshop'):
+            doc=compile_plan(name)
+            self.assertGreaterEqual(len(doc['shots']),24)
+            self.assertGreater(len(doc['clicks']),700)

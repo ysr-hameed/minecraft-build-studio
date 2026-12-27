@@ -1,6 +1,12 @@
-## Luanti recording on main
+## Default production route • Luanti on main
 
-For a Luanti request or the free automated studio, follow [Juniper's production brief](luanti/MASTER-PROMPT.md) and [recording guide](luanti/README.md). Use **Juniper Luanti recording** for the two independent videos. The Java capture instructions below apply to Minecraft Java requests only.
+For a building idea, read [the design brief](luanti/MASTER-PROMPT.md) and [the operating guide](luanti/README.md) first. The default job is **one original, detailed build and two finished videos**. Use the main branch and the [Juniper Luanti recording workflow](https://github.com/ysr-hameed/minecraft-build-studio/actions/workflows/juniper.yml). Label the footage as scripted Luanti gameplay. When the user explicitly requests a specific edition or a single format, follow that scope.
+
+1. Design for the actual request. Sketch three distinct silhouettes, choose one and write an original, measured plan. A renamed catalogue build, a bigger box or a few props on a standard house do not fulfill a custom idea. Use [Moonrise Inn](luanti/tsukimi.py) as an example of detail and construction order. Create a fresh design for a new subject.
+2. With repository write access and authorization, commit the validated project and a changed `luanti/request.txt` to main together. Follow the run for that SHA through plan, both captures and package. A slow laptop, limited local runtime or different local engine is a reason to use Actions. Keep the full landscape tutorial, movement, music and graphics. Do not shorten production to a local vertical test.
+3. Inspect and return the actual **Short.mp4**, **Tutorial.mp4** and **Studio ZIP**. Verify full-build and per-step block names and quantities on the video. If blocked, report the missing permission or failed step and the run link. A request file or one completed format is partial progress.
+
+**End of Luanti instructions.** The remaining sections apply only to explicit Minecraft Java projects.
 
 ## Real Minecraft capture required
 

@@ -14,7 +14,7 @@ const choices={
   yard:['garden','pool','path']
 }
 const grammar=await llama.createGrammarForJsonSchema({type:'object',properties:Object.fromEntries(Object.entries(choices).map(([k,v])=>[k,{enum:v}]))})
-const question='Design one small block building. Match the request to the nearest constructible building. Choose materials for its walls and roof, scale, furnishing and landscape. For a stargazing theme choose observatory and telescope. Return one object with these fields and allowed options: '+JSON.stringify(choices)+'\nBuilding request: '+JSON.stringify(process.env.IDEA)
+const question='Plan an ambitious, furnished architectural landmark from the available systems. Match the main function first. Use large for a detailed build, medium for a restrained design and tiny only when expressly requested. Choose a contrasting structure, roof and landscaped approach. Stargazing calls for an observatory with telescope, reading for a library with bookshelves, transit for a station with bench. Preserve explicit preferences. Return one object with these fields and allowed options: '+JSON.stringify(choices)+'\nBuilding request: '+JSON.stringify(process.env.IDEA)
 const raw=await session.prompt(question,{grammar,temperature:0,maxTokens:175})
 const obj=grammar.parse(raw)
 for(const [key,values] of Object.entries(choices)) if(!values.includes(obj[key]))throw Error('Invalid '+key)

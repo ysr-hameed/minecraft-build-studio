@@ -84,15 +84,22 @@ def resolve(idea,model=None):
         if 'chapters' in data:return data
         model=data
         idea=''
-    if idea.lower() in ('solstice','solstice house','full modern house'):return None
+    if idea.lower() in ('solstice','solstice house','full modern house','modern house','modern house with pool'):return None
     if idea=='check':return json.loads((ROOT/'Practice.json').read_text())
     words=set(re.findall('[a-z]+',idea.lower()))
     kind=next((k for k in KIT if k in words),None)
     if words.intersection({'small','mini','little'}):words.add('tiny')
     if words.intersection({'huge','big','giant'}):words.add('large')
+    if not kind and {'mountain','japanese'}<=words and words.intersection({'inn','house','ryokan','retreat'}):
+        from tsukimi import inn
+        return inn()
     if kind is None and idea:
         # Direct catalogue hits take precedence over a model's approximate classification.
-        try:return design(idea)[0]
+        try:
+            if words.intersection({'house','hut','home','cabin','bungalow'}) and not words.intersection(
+                {'tiny','small','little','modern','castle','tower','villa','pool','bridge','japanese','pagoda'}):
+                kind='cottage'
+            else:return design(idea)[0]
         except Unsupported:pass
     if not kind and not model:return design(idea)[0]
     s=dict(model or {})
@@ -103,11 +110,23 @@ def resolve(idea,model=None):
         s[key]=next((v for v in options if v in words),s.get(key,default))
     if kind=='observatory':s['detail']='telescope'
     elif s['detail']=='telescope':s['detail']=KIT.get(kind,'bench')
-    if kind in KIT:return pavilion(s)
+    if kind in KIT:
+        if 'tiny' not in words and s['size']=='tiny' and idea:s['size']='medium'
+        if s['size']=='tiny':return pavilion(s)
+        from atelier import hall
+        return hall(s,WOOD[s['material']],ROOF[s['roof']])
     return design(' '.join(s[k] for k in ['size','material','roof','building','yard']))[0]
 
 def compile_plan(idea):
     idea=idea.strip()
+    if idea.startswith('plan:'):
+        key=idea[5:].strip()
+        if not re.fullmatch(r'[a-z0-9][a-z0-9_-]{0,63}',key):
+            raise ValueError('Use plan: followed by a lowercase plan name')
+        path=ROOT/'plans'/(key+'.json')
+        if path.is_symlink() or path.resolve().parent!=ROOT/'plans':
+            raise ValueError('Use a regular file inside luanti/plans')
+        idea=json.dumps(json.loads(path.read_text()),separators=(',',':'),ensure_ascii=False)
     if not idea or len(idea)>50000:raise ValueError('Empty or oversized request')
     ai=idea.lower().startswith('ai:')
     if ai:idea=idea[3:].strip()

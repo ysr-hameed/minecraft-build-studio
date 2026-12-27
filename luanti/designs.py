@@ -103,5 +103,5 @@ def design(brief):
         ch('water','Pour along two adjacent edges to fill the basin.',box('water_bucket',-4,0,z+1,9,1,5))
     return dict(title=title,chapters=chapters,social=social(title)),False
 def social(title):
-    desc=f'Watch {title} take shape block by block in this original 3D time-lapse. #VoxelArt #BuildIdeas'
+    desc=f'Watch {title} take shape block by block in this scripted Luanti time-lapse. #VoxelArt #BuildIdeas'
     return dict(youtubeShorts=dict(title=title+' | Block build #Shorts',description=desc),instagram=dict(caption=desc),youtubeLong=dict(title=title+' | Block by block',description=desc,tags=['voxel art','building','timelapse']))
