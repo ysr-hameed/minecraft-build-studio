@@ -1,4 +1,4 @@
-medium stone copper observatory garden
-Take 1 — Copper Observatory: build a telescope room beneath a stepped copper dome, with a garden approach and a dusk reveal
+plan:deepglass-mansion
+Take 1 — The Deepglass Mansion: a luminous underwater-inspired glass mansion with a central aquarium, transparent roof, and glass entrance bridge
 style=woodland
 skin=ember
