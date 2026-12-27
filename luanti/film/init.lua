@@ -244,6 +244,7 @@ local function shoot()
   travel=nil
   platform(shot.scaffold)
   if shot.sun then core.set_timeofday(shot.sun) end
+  player:set_fov(shot.fov or 0, false, 0)
   camera(loc(shot.eye),loc(shot.target))
   local function advance()
    mark("END "..index)

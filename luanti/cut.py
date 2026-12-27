@@ -147,12 +147,6 @@ def movie(world,data=None):
                 vf=f'setpts=(PTS-STARTPTS)*{n/(FPS*span):.7f},fps={FPS},tpad=stop_mode=clone:stop_duration=0.4'
                 if 'page' in s or 'plate' in s:
                     vf+=',eq=brightness=-0.13:saturation=0.6'
-                if directed and not PORTRAIT and 'first' in s:
-                    # A restrained lateral slide follows the direction of work.
-                    sign=1 if s['index']%2 else -1
-                    vf+=f',scale=1600:900:flags=bilinear,crop=1520:856:40+{sign}*38*(2*n/{n}-1):22:exact=1,scale=1280:720:flags=bicubic'
-                if directed and PORTRAIT:
-                    vf+=f',crop=692:1230:14:24+21*(1-2*n/{n}):exact=1,scale=720:1280:flags=bicubic'
                 cmd=['ffmpeg','-v','error','-nostdin','-threads','2','-ss',str(s['src_start']),'-t',str(span),'-i',src,'-vf',vf,'-frames:v',str(n),'-pix_fmt','yuv420p','-f','rawvideo','pipe:1']
                 subprocess.run(cmd,stdout=encode.stdin,check=True)
             encode.stdin.close()

@@ -1,5 +1,6 @@
 """A single placement ledger, separately framed for each aspect ratio."""
 import math
+from itertools import groupby
 from placement import station, walk, validate
 
 
@@ -66,7 +67,7 @@ def stage(doc, excavation=None):
     validate(doc)
     return doc
 
-def camera(points,angle,pitch,portrait,hero=False):
+def camera(points,angle,pitch,portrait,hero=False,wide=False):
     lo=list(map(min,zip(*points)))
     hi=list(map(max,zip(*points)))
     mid=[(a+b)/2 for a,b in zip(lo,hi)]
@@ -74,14 +75,16 @@ def camera(points,angle,pitch,portrait,hero=False):
     x,z=math.sin(az),math.cos(az)
     t,r=math.sin(el),math.cos(el)
     view=(x*r,t,z*r)
+    hf,vf=((.4,.71) if wide else (.30,.54)) if portrait else ((.98,.47) if wide else (.79,.36))
     def extent(p):
         a,b,c=[i-j for i,j in zip(p,mid)]
         across=abs(z*a-x*c)
         up=abs(b*r-t*(a*x+c*z))
-        return (a*x+c*z)*r+b*t+max((across+.72)/(.295 if portrait else .76),
-                                      (up+.8)/(.525 if portrait else .36))
+        return (a*x+c*z)*r+b*t+max((across+.65)/hf,(up+.65)/vf)
     d=max(5.1,max(map(extent,points)))+(.8 if hero else 0)
-    return dict(eye=[a+b*d for a,b in zip(mid,view)],target=mid)
+    cam=dict(eye=[a+b*d for a,b in zip(mid,view)],target=mid)
+    if wide:cam['fov']=80 if portrait else 66
+    return cam
 
 def blocked(eye,point,masonry):
     # Sample the open ray to the active face. Transparent panes stay visible.
@@ -130,73 +133,199 @@ def room_camera(points, walls, glass, portrait):
                         best=(score,dict(eye=eye,target=center))
     if best:return best[1]
 
+def pit_camera(spec, portrait, level):
+    """Keep the complete opening in frame from a corner of the rim.
+
+    For the deepest layer the ray from the nearest top face must cross
+    ground level before reaching either bank. Limit the overhang using
+    similar triangles, then fit the perspective view around the pit.
+    """
+    w,l,h=spec['width'],spec['length'],spec['depth']
+    cx,cz=spec['x']+(w-1)/2,spec['z']+(l-1)/2
+    # Keep the same composition for two complete layers at a time.
+    high=h-1-2*((h-1-level)//2)
+    low=max(0,high-1)
+    fov=77 if portrait else 63
+    corners=[(x,y,z) for x in (-w/2,w/2) for y in (low+.35,high+2.45) for z in (-l/2,l/2)]
+    vf=math.tan(math.radians(fov)/2)
+    hf=vf*(9/16 if portrait else 16/9)
+    for i in range(1,500):
+        height=max(high+4,h)+i*.25
+        extra=.39*(height-low-.5)/max(.25,h-1-low)
+        x=min((w-1)/2+extra,(.84 if portrait else .42)*(height-low))
+        z=min((l-1)/2+extra,(.42 if portrait else .82)*(height-low))
+        flat=math.hypot(x,z)
+        # Aim halfway between the upper and lower extremes in screen space.
+        angles=[math.atan2(height-b,flat-(a*x+c*z)/flat) for a,b,c in corners]
+        pitch=(min(angles)+max(angles))/2
+        if pitch<math.radians(36):continue
+        st,ct=math.sin(pitch),math.cos(pitch)
+        for a,b,c in corners:
+            f=flat-(a*x+c*z)/flat
+            d=f*ct+(height-b)*st
+            if (abs(a*z-c*x)/flat>.94*d*hf or
+                    abs(f*st-(height-b)*ct)>(.91 if portrait else .77)*d*vf):
+                break
+        else:
+            return dict(eye=[cx+x,height,cz+z],
+                        target=[cx,height-flat*math.tan(pitch),cz],
+                        fov=fov)
+    raise ValueError('Cannot frame the excavation')
+
+def action_points(actions):
+    points=[]
+    for c in actions:
+        x,y,z=c['stride']
+        points.extend((c['place'],c['stride'],(x,y+1.9,z)))
+    return points
+
+
+def fits(cam,points,portrait):
+    x,y,z=cam['eye']
+    a,b,c=[u-v for u,v in zip(cam['target'],cam['eye'])]
+    flat=math.hypot(a,c)
+    length=math.hypot(flat,b)
+    vf=math.tan(math.radians(cam.get('fov',65 if portrait else 54))/2)
+    hf=vf*(9/16 if portrait else 16/9)
+    for i,j,k in points:
+        along=((i-x)*a+(k-z)*c)/flat
+        depth=(along*flat+(j-y)*b)/length
+        if (abs((i-x)*c-(k-z)*a)/flat+.27>depth*hf*.97
+                or abs((j-y)*flat-along*b)/length+.25>depth*vf*(.95 if portrait else .78)):
+            return False
+    return True
+
+
+def visibility(cam, actions, walls, glass, platforms, strict=False):
+    """Check the work and builder in sequence, including the growing wall."""
+    eye=cam['eye']
+    cell=tuple(map(round,eye))
+    if cell in walls or cell in glass or cell in platforms:return math.inf
+    solid=walls.union(platforms)
+    misses=0
+    for c in actions:
+        q=tuple(c['place'])
+        if cell==q:return math.inf
+        x,y,z=c['stride']
+        if blocked(eye,q,solid):misses+=3
+        if blocked(eye,(x,y+1.55,z),solid):misses+=1
+        if strict and misses:return math.inf
+        if 'glass' not in c['item']:solid.add(q)
+    return misses
+
+
+def work_views(doc,portrait):
+    """Keep one tripod for several worker cuts and reuse its bearing."""
+    from excavation import earth
+    walls=earth(doc)
+    glass=set()
+    shots=doc['direction']['shots']
+    clicks=doc['clicks']
+    pit=doc.get('excavation')
+    heading=40
+    layers={}
+    j=0
+    while j<len(shots):
+        first=shots[j]
+        if first['label']=='Dig':
+            # Establish the direction of travel before pulling back to the rim.
+            if j==0 and pit['width']>=8 and pit['length']>=6:
+                start=camera(action_points(clicks[:shots[1]['last']]),60 if portrait else 30,34,portrait)
+                for s in shots[:2]:s.update(start)
+                j+=2
+                continue
+            level=clicks[first['first']-1]['place'][1]
+            if level not in layers:layers[level]=pit_camera(pit,portrait,level)
+            first.update(layers[level])
+            j+=1
+            continue
+
+        actions=clicks[first['first']-1:first['last']]
+        if (first['label']=='Foundation' and 0 in layers and not first.get('scaffold')
+                and all(c['place'][1]==0 and c['stride'][1]<=.51 for c in actions)
+                and fits(layers[0],action_points(actions),portrait)
+                and visibility(layers[0],actions,walls,glass,set())==0):
+            first.update(layers[0])
+            for c in actions:
+                (glass if 'glass' in c['item'] else walls).add(tuple(c['place']))
+            j+=1
+            continue
+
+        # Keep nearby work together, including short changes of step.
+        stop=j+1
+        while (stop<min(j+32,len(shots)) and shots[stop]['label']==first['label']
+               and shots[stop]['chapter']-first['chapter']<3 and shots[stop]['last']-first['first']<165
+               and not (first.get('scaffold') or shots[stop].get('scaffold'))):
+            stop+=1
+        platforms=set(map(tuple,first.get('scaffold',[])))
+        angles=list(dict.fromkeys((heading,40,15,70,-30,-70,140,-140)))
+        # Fit a run first. Shorten it only if the view is obstructed or
+        # the builder would be too small to see at the wider distance.
+        choice=None
+        sizes={min(k,stop-j) for k in (32,12,6,4,3,2,1)}
+        for count in sorted(sizes,reverse=True):
+            cs=clicks[first['first']-1:shots[j+count-1]['last']]
+            points=action_points(cs)
+            best=None
+            bearing=heading
+            loss=math.inf
+            for az in angles:
+                turn=abs((az-heading+180)%360-180)
+                if turn/7>=loss:continue
+                for pitch in (34,47,58):
+                    cam=camera(points,az,pitch,portrait)
+                    if math.dist(cam['eye'],cam['target'])>12:
+                        cam=camera(points,az,pitch,portrait,wide=True)
+                    distance=math.dist(cam['eye'],cam['target'])
+                    if count>1 and distance>(22 if portrait else 19):continue
+                    error=visibility(cam,cs,walls,glass,platforms,strict=count>1)
+                    cost=error*100+turn/7+(pitch-34)/9+distance*.33
+                    if cost<loss:
+                        loss,best,bearing=cost,cam,az
+                if loss<9:break
+            if 0 in layers and count>1 and loss>=10:
+                # For work along opposite banks, share the existing view
+                # from the rim rather than reversing the camera.
+                overview=layers[0]
+                if (first['label'] in ('Shell','Access') and fits(overview,points,portrait)
+                        and visibility(overview,cs,walls,glass,platforms)==0):
+                    loss,best,bearing=10,overview,40
+            merit=loss-6*math.log2(count)
+            if (choice is None and count==1) or (loss<100 and (choice is None or merit<choice[0])):
+                choice=(merit,loss,best,count,cs,points,bearing)
+            if loss<=10 and count>=3:break
+        _,loss,best,count,cs,points,bearing=choice
+
+        if loss>=100:
+            # Look from inside a covered room before considering a high angle.
+            inside=room_camera(points,walls.union(platforms),glass,portrait)
+            if inside:
+                best=inside
+            else:
+                for pitch in (67,76):
+                    cam=camera(points,heading,pitch,portrait)
+                    cost=visibility(cam,cs,walls,glass,platforms)*100+pitch
+                    if cost<loss:
+                        loss,best,bearing=cost,cam,heading
+                    if loss<100:break
+        if best and j and count==1 and first['label']==shots[j-1]['label']:
+            prev=shots[j-1]
+            if fits(prev,points,portrait) and visibility(prev,cs,walls,glass,platforms)==0:
+                best={k:prev[k] for k in ('eye','target','fov') if k in prev}
+                bearing=heading
+        if not best:raise ValueError(f"Camera inside a block at action {first['first']}")
+        for s in shots[j:j+count]:s.update(best)
+        if loss<100 and abs(bearing)<=70:heading=bearing
+        for c in cs:
+            (glass if 'glass' in c['item'] else walls).add(tuple(c['place']))
+        j+=count
+
+
 def frame(doc,portrait):
     cfg=doc['direction']
     shots=cfg['shots']
     clicks=doc['clicks']
-    from excavation import earth
-    masonry=earth(doc)
-    glass=set()
-    for j,s in enumerate(shots):
-        cs=clicks[s['first']-1:s['last']]
-        points=[p for c in cs for p in (c['place'],c['stride'],[c['stride'][0],c['stride'][1]+1.9,c['stride'][2]])]
-        x,z=[sum(c['stride'][a]-c['place'][a] for c in cs) for a in (0,2)]
-        az=math.degrees(math.atan2(x,z))
-        pitch=[34,23,40,29][j%4]
-        if s['label']=='Dig':
-            # Look along each row from above the open cut, clear of the banks.
-            s.update(camera(points,90 if portrait else 0,86,portrait))
-            continue
-        if s['label'] in ('Roof','Foundation','Upper'):pitch=52 if j%2 else 63
-        if 'at the back' in s['guide']:pitch=68
-        az+=[-24,25,-16,18][j%4]*(2 if portrait else 1)
-        if 'telescope' in s['guide']:az,pitch=62,54
-        if cfg.get('alpine'):
-            ch=s['chapter']
-            if ch in (10,11,12,14,18,21,22,23,24,25,26,27,28,29,30,31,34,39):pitch=68
-            if ch in (3,8,16):az=170 if j%2 else 195
-            if ch in (4,9,19,20,32,33,38):az=18 if j%2 else -18
-            if ch in (6,17):az=-90 if cs[0]['place'][0]<0 else 90
-            if ch in (36,37):az=-34
-            if ch in (15,19,20):pitch=20
-        # A side view shows the worker's hands and the top of a growing post.
-        if len(cs)>1 and len({(c['place'][0],c['place'][2]) for c in cs})==1:
-            az=math.degrees(math.atan2(x,z))+(62 if j%2 else -62)
-            pitch=24
-        best=camera(points,az,pitch,portrait)
-        if masonry or s.get('scaffold'):
-            sample=cs[::max(1,len(cs)//5)]+[cs[-1]]
-            walls=masonry.union(map(tuple,s.get('scaffold',[])))
-            def misses(cam):
-                eye=cam['eye']
-                if tuple(map(round,eye)) in walls or tuple(map(round,eye)) in glass:
-                    return 10000
-                return sum(3*blocked(eye,c['place'],walls)+
-                    blocked(eye,[c['stride'][0],c['stride'][1]+1.6,c['stride'][2]],walls) for c in sample)
-            score=misses(best)
-            for turn,tilt in [(0,68),(60,47),(-60,47),(140,56),(-120,38),(0,82),(0,89.8)]:
-                if not score:break
-                alt=camera(points,az+turn,tilt,portrait)
-                loss=misses(alt)
-                if loss<score:best,score=alt,loss
-            if score and (s['label']=='Interior' or 'excavation' in doc):
-                inside=room_camera(points,walls,glass,portrait)
-                if inside:
-                    best,score=inside,0
-            if score and (s['label']=='Interior' or 'excavation' in doc):
-                # A close view from inside the room avoids looking down through the roof.
-                middle=cs[len(cs)//2]
-                ex,ey,ez=middle['eye']
-                tx,ty,tz=middle['place']
-                for side in (1,-1,1.5,-1.5):
-                    cam=dict(eye=[ex+side*(ez-tz),ey+.3,ez-side*(ex-tx)],target=middle['place'])
-                    loss=misses(cam)
-                    if loss<score:best,score=cam,loss
-            if score>=10000:
-                raise ValueError(f"Camera inside a block at action {s['first']}")
-        glass.update(tuple(c['place']) for c in cs if 'glass' in c['item'])
-        masonry.update(tuple(c['place']) for c in cs if 'glass' not in c['item'])
-        s.update(best)
+    work_views(doc,portrait)
     points=[c['place'] for c in clicks]
     front=max(p[2] for p in points)
     for label,ang,el,sun,hold in [('Courtyard',-35,17,.43,3),('Lanterns',22,12,.785,4),('Preview',-24,24,.36,2.6)]:
@@ -204,8 +333,9 @@ def frame(doc,portrait):
                           **camera(points,ang,el,portrait,True)))
     if 'excavation' in doc:
         spec=doc['excavation']
-        for s,angle,el in zip(shots[-3:],(-35,55,20),(64,72,66)):
-            s.update(camera(points,angle,el,portrait,True))
+        surface=[p for p in points if p[1]>=spec['depth']-1]
+        for s,angle,el in zip(shots[-3:],(35,40,40),(33,40,40)):
+            s.update(camera(surface,angle,el,portrait,True))
             s['hero']=[spec['x']+spec['width']//2,spec['depth']-.49,front+1]
     room=doc.get('architecture',{}).get('room_view')
     if room:
@@ -274,5 +404,13 @@ def edit(shots,portrait):
             span=sum(s['weight'] for s in group)
             if span<want:
                 for s in group:s['weight']*=min(want/span,2.2)
+    # A one-block cut should not flash a new angle for a fraction of a second.
+    # Budget time by camera position, without slowing every individual action.
+    for _,group in groupby(main,key=lambda s:(s['eye'],s['target'],s.get('fov'))):
+        run=list(group)
+        span=sum(s['weight'] for s in run)
+        minimum=1.5 if portrait else 2.5
+        if span<minimum:
+            for s in run:s['weight']*=minimum/span
     ordered[-1]['weight']+=(-sum(s['weight'] for s in ordered))%1
     return ordered

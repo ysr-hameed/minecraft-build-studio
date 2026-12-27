@@ -31,6 +31,10 @@ Both video layouts use the same list of placements. The builder walks one block 
 
 The planner checks headroom, footing, reach and the view to the exact face before every placement. Glass blocks the builder’s reach. The game checks the face again before placing the block. If the plan leaves no safe position, move the furniture step before the roof or leave a larger opening. Recompile older blueprints from the original plan before recording.
 
+## Camera views
+
+The camera stays on the same side of the work when possible. Several cuts can share a fixed view while the builder moves to a new position. The recorder checks the view against the walls already built and moves closer for indoor work. During digging it shows the pit from a corner and adjusts for depth every two layers. Both video shapes use their own framing.
+
 ## From idea to video
 
 For a custom walkable project use [the full design review](MASTER-PROMPT.md) and the compact [reviewed plan](plans/moonrise.json). Its optional `architecture` field adds real preflight tests. The older full schema and catalogue remain compatible without this field. The review checks positions on solid blocks in authored X, level, depth coordinates. Give the supporting block under the player for `entry` and each named destination. List open positions in `clear`. Define each detail by inclusive minimum and maximum coordinates and the expected counts for selected planner block IDs. Region counts cover the whole finished ledger, while tutorial counts cover only the current step. The program checks declared places and counts. It cannot judge the style or discover an undeclared room.

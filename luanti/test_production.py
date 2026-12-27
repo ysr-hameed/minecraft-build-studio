@@ -101,6 +101,35 @@ class ProductionTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError,'topic'):
             compile_plan(json.dumps(bad))
 
+    def test_steady_views_in_both_edits(self):
+        from itertools import groupby
+        import math
+        for portrait in (False,True):
+            doc=route.frame(copy.deepcopy(self.base),portrait)
+            shots=doc['direction']['shots']
+            for s in shots:s.update(src_start=0,src_end=1)
+            cut=route.edit(shots,portrait)
+            work=[s for s in cut if 'first' in s]
+            def setup(s):return (s['eye'],s['target'],s.get('fov'))
+            groups=[list(g) for _,g in groupby(work,key=setup)]
+            self.assertLessEqual(len(groups),14 if portrait else 24)
+            for group in groups:
+                self.assertGreaterEqual(sum(s['weight'] for s in group),1.5 if portrait else 2.5)
+            for s in work:
+                x,y,z=[v-t for v,t in zip(s['eye'],s['target'])]
+                self.assertLess(math.degrees(math.atan2(y,math.hypot(x,z))),68)
+                self.assertTrue(route.fits(s,route.action_points(doc['clicks'][s['first']-1:s['last']]),portrait),s['first'])
+            self.assertEqual(doc['clicks'],self.base['clicks'])
+
+    def test_other_builds_reuse_the_view(self):
+        for name in ('bridge','tiny cabin'):
+            for portrait in (False,True):
+                doc=route.frame(compile_plan(name),portrait)
+                work=[s for s in doc['direction']['shots'] if 'first' in s]
+                changes=sum(a['eye']!=b['eye'] for a,b in zip(work,work[1:]))
+                self.assertLess(changes,len(work)//2)
+                validate(doc)
+
     def test_bad_geometry(self):
         from excavation import bounds
         for bad in (0,-1,13,True,2.3):

@@ -1,4 +1,4 @@
 plan:skylight-base
-Take 3 — Show the right heading for every tutorial step
+Take 4 — Steady three-quarter views for the full build
 style=woodland
 skin=ember
