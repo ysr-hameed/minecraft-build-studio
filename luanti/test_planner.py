@@ -92,3 +92,30 @@ class Tests(unittest.TestCase):
             doc=compile_plan(name)
             self.assertGreaterEqual(len(doc['shots']),24)
             self.assertGreater(len(doc['clicks']),700)
+
+    def test_parallel_camera_coverage(self):
+        from parallel import matrix,window
+        from direction import direct
+        for key in ('moonrise','solstice','check','cafe with pool'):
+            d=compile_plan(key)
+            parts=len(matrix(d)['part'])
+            if key=='check':self.assertEqual(parts,1)
+            if key=='moonrise':self.assertEqual(parts,6)
+            for phone in (False,True):
+                doc=copy.deepcopy(d)
+                (direct if key=='solstice' else frame)(doc,phone)
+                work=[]
+                for part in range(parts):
+                    cfg=window(doc,part,parts)
+                    self.assertEqual(cfg['preroll']+1,cfg['shots'][0]['first'])
+                    self.assertEqual(cfg['skip'],int(part>0))
+                    self.assertEqual(cfg['offset'],len(work))
+                    work.extend(cfg['shots'][cfg['skip']:])
+                    if part+1<parts:
+                        self.assertTrue(cfg['close_slate'])
+                        self.assertNotIn('hero',work[-1])
+                        self.assertFalse(any(c['item']=='water_bucket'
+                                             for c in doc['clicks'][:work[-1]['last']]))
+                self.assertEqual(work,doc['direction']['shots'])
+                self.assertEqual([i for s in work if 'first' in s for i in range(s['first'],s['last']+1)],
+                                 list(range(1,len(doc['clicks'])+1)))

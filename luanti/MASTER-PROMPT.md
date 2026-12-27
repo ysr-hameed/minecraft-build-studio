@@ -24,6 +24,10 @@ For a model with a small context, work in passes. Save the occupied cells after 
 
 ## Film, edit and deliver
 
+For a classic voxel or Minecraft-inspired visual request, add `style=woodland` on its own line below the idea and take number. The Woodland artwork is original. Keep the Juniper default for continuity with earlier films unless the creator asks to change the look. Label both as scripted Luanti footage.
+
+Leave the automatic parallel schedule enabled for normal production. On long projects check every capture job, both edits and the final package. Inspect each change of part for visible cuts, camera settling and placement continuity. Only the Studio artifact contains the finished pair.
+
 Use **Juniper Luanti recording** on main. The request file starts production when changed. With write access and user authorization, push the complete plan and trigger together. Watch the run for the exact commit. The workflow plans once, records landscape and portrait in parallel, and assembles the Studio package. The recording can take many minutes. Do not replace it with an abbreviated local timelapse, remove head movements, rewrite the engine for an old local version, or leave the user to push a file when you have access. If a job fails, read its logs and correct the cause. Retry the failed work or submit a fresh take. Keep generated media, saves and credentials out of Git.
 
 - **Short** opens on the full silhouette, returns to the empty site, cuts repetitive work, features the signature operation and closes with a lighting change. Keep native vertical framing and no HUD or captions.

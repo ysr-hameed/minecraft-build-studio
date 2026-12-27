@@ -25,6 +25,28 @@ Both edits use 25 fps H.264 and stereo AAC. The editor reuses an original OpenAI
 4. Follow the run for that commit through planning, portrait, landscape and packaging. Slow local rendering is a reason to use the hosted workflow. Preserve both captures, music, head movement, lesson graphics and construction stages. A remote run may take many minutes. Read the log before retrying failed jobs. Artifacts expire after three days.
 5. Download the **Studio** artifact, inspect both videos and return the two MP4s and ZIP. Preserve the attribution files. If a job fails or a host lacks permission, describe the blocker, link the run when available and state what remains. Do not claim completion for a local preview or one video.
 
+## Faster recording on main
+
+The planner assigns one to six recorders per layout based on the camera list. Long builds split at existing cuts. Each runner creates a fresh world, replays the preceding placements and records one extra lead-in shot at joins. The editor discards that overlap and measures the usable frames between slates. Water and final views stay together. The same editor assembles all shots for a layout and mixes the soundtrack once. Frame rate, resolution, encoding presets, camera moves, tutorial cards and material counts stay the same.
+
+The two layouts can occupy up to 12 concurrent runners during recording. More runners and temporary raw recordings trade extra compute and storage for a shorter wait. The film artifacts expire after a day. Studio expires after three days. Queue time varies. For a constrained account use the manual workflow's single-recorder option. Small projects already use one recorder per layout. Local build.py also defaults to a single recorder. Only a complete single-recorder run exports a local Play save.
+
+Check the Studio artifact after the package job. In parallel mode each edit entry carries a zero-based part number. Its source times are relative to that part's raw recording. The combined timeline rebases each runner's clock. Each film artifact retains its own original timeline. Frame timing, clouds and animation can differ between real-time takes.
+
+## Choose the look
+
+Use **woodland** for a classic pixel-block look. It adds original 16 × 16 grass edges, cutout foliage, large masonry courses, warm plank grain, clearer windows, a scarf and satchel for the builder and a neutral nine-slot hotbar for play. The film camera keeps the HUD hidden. The default **juniper** style retains the existing art.
+
+Select the style in the manual Actions form or add a separate line below the idea and take number in request.txt.
+
+```text
+moonrise
+Take 4
+style=woodland
+```
+
+For local play run `JUNIPER_STYLE=woodland JUNIPER_SKIN=ranger node art.cjs` before building or copying the juniper mod. Run `JUNIPER_SKIN=ranger node art.cjs` to restore the base artwork.
+
 ## Planner modes
 
 - `moonrise` or `Japanese mountain house` selects the example inn. `solstice` or `modern house` selects the full 728-action pool house.

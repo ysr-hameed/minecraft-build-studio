@@ -125,3 +125,83 @@ tile('lichen',0x798578,(p,b)=>{
  for(let y=0;y<16;y+=4){b(0,y,16,1,0x414f48);for(let x=(y%8?4:0);x<16;x+=8)b(x,y,1,4,0x414f48)}
  for(let i=0;i<22;i++)b(R(16),R(16),R(3)+1,R(3)+1,0x55753c,R(40)-20)
 },13)
+
+// Woodland is a separate original 16px palette. Generate the base set first so
+// switching back in the same checkout restores every overridden sprite.
+if(process.env.JUNIPER_STYLE==='woodland'){
+ seed=4812
+ const flecks=(n,c,light,dark)=>tile(n,c,(p,b)=>{
+  for(let i=0;i<42;i++)b(R(16),R(16),1+R(3),1+R(2),i%3?dark:light,R(16)-8)
+ },11)
+ flecks('meadow',0x75af42,0x93be54,0x65983e)
+ flecks('earth',0x865939,0xaa7951,0x694533)
+ flecks('rock',0x828280,0x939494,0x727272)
+ tile('edge',0x865939,(p,b)=>{
+  for(let i=0;i<65;i++)b(R(16),R(16),1+R(3),1,i%3?0x714a33:0xa47853,R(22)-11)
+  for(let x=0;x<16;x++){let d=3+R(3)+(x%7==2?2:0)
+   b(x,0,1,d+1,0x553828);b(x,0,1,d,0x4f812f,R(24)-12);b(x,0,1,d-1,0x76aa41,R(25)-12)
+   p(x,0,0x94bf52,R(26)-13)}
+ },17)
+ for(const [n,c] of Object.entries({leaf:0x488532,leaf2:0x71a337,needle:0x346346})){
+  img(n,16,16,(p,b)=>{
+   b(0,0,16,16,c,-28)
+   for(let i=0;i<84;i++){
+    let x=R(16),y=R(16),u=R(45)-19
+    b(x,y,2+R(2),2,c,u);b(x+1,y-1,2,1,c,u+19);p(x,y+2,c,-33)
+   }
+   for(let i=0;i<26;i++)b(R(16),R(16),1+R(2),1,c,0,0)
+  })
+ }
+ for(const [n,c] of Object.entries({oak:0xc0975e,pine:0x956438,birch:0xe3cc92,walnut:0x66422c,cedar:0xb55c36})){
+  tile(n,c,(p,b)=>{
+   for(let j=0;j<4;j++){
+    let y=j*4,x=[4,12,1,9][j]
+    b(0,y,16,1,c,-47);b(0,y+1,16,1,c,19)
+    for(let k=0;k<9;k++)b(R(16),y+1+R(3),2+R(5),1,c,R(34)-18)
+    b(x,y+1,1,3,c,-41);p(x+1,y+1,c,26);p(x+2,y+2,c,-29)
+   }
+  },10)
+ }
+ for(const [n,c,h] of [['stonebrick',0x888886,8],['brick',0xa85743,4],['slate',0x34323a,8]]){
+  tile(n,c,(p,b)=>{
+   for(let y=0;y<16;y+=h){
+    b(0,y,16,1,c,-43);b(0,y+1,16,1,c,17);b(0,y+h-1,16,1,c,-18)
+    for(let x=(y/h)%2?4:0;x<16;x+=(h===8?16:8)){
+     b(x,y,1,h,c,-42);b(x+1,y+1,1,h-2,c,13);p(x+2,y+2,c,-19)
+    }
+   }
+  },14)
+ }
+ tile('clay',0xae3830,(p,b)=>{for(let i=0;i<38;i++)b(R(16),R(16),2,1,0xc24635,R(17)-14)},12)
+ for(const [n,c,a] of [['glass',0xd8f5fa,9],['lagoon',0x8acddd,42]])img(n,16,16,(p,b)=>{
+  b(0,0,16,16,c,0,a)
+  for(let j of [0,15]){b(j,0,1,16,c,-10,168);b(0,j,16,1,c,-10,168)}
+  for(let j of [2,3,4,6,10,11,12,13])p(j,15-j,0xf8ffff,0,190)
+  for(let j of [3,4,9,10])p(j,17-j,0xd6fbff,0,154)
+ })
+ // Forest guide with a red scarf, rolled cuffs and a cross-body satchel.
+ img('scout',64,32,(p,b)=>{
+  b(0,0,32,16,0x422a25);b(8,8,8,8,0xce895d);b(8,8,8,2,0x422a25)
+  for(let x of [8,9,12,15])b(x,9,1,x===8?4:2,0x4f3026)
+  for(let x of [9,13]){b(x,11,2,1,0xfff1d1);p(x+(x===9?1:0),11,0x203435)}
+  b(11,12,2,1,0xb56b45);b(10,14,4,1,0x733e32);b(0,15,32,1,0x812727)
+  b(0,16,16,16,0x38415c);b(0,26,16,2,0x2c344a);b(0,28,16,4,0x553327)
+  b(0,29,16,1,0x835237);b(0,31,16,1,0x2c2123)
+  b(16,16,40,16,0x24736b);b(16,20,24,2,0xc7442a);b(23,22,2,2,0xe56636)
+  b(16,29,24,3,0x38415c);b(16,28,24,1,0x543323);b(23,28,2,1,0xffbe55)
+  for(let i=0;i<7;i++){b(20+i,21+i,2,1,0x633925);b(37-i,21+i,2,1,0x633925)}
+  b(32,24,5,5,0x573423);b(32,25,5,3,0xa45e2a);p(34,26,0xffdf71)
+  b(40,24,16,2,0x55aa91);b(40,26,16,6,0xce895d);b(40,29,16,1,0x894424)
+ })
+ img('belt',540,62,(p,b)=>{
+  b(0,0,540,62,0x211f21,0,214)
+  for(let x=0;x<540;x+=60){b(x+1,1,58,60,0xaba89f);b(x+3,4,54,55,0x484343)
+   b(x+5,6,50,51,0x282724,0,176);b(x+5,55,50,2,0x69635d)}
+ })
+ img('focus',64,64,(p,b)=>{
+  for(let j=0;j<5;j++)for(let k of [j,63-j]){
+   const ink=[0x201b1b,0xfffbe9,0xf1eee5,0xccc9c1,0x77736f][j]
+   b(k,j,1,64-2*j,ink);b(j,k,64-2*j,1,ink)
+  }
+ })
+}
