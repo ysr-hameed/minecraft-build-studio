@@ -24,6 +24,8 @@ def reachable(blocks, start):
     return seen
 
 def review(doc):
+    from placement import validate
+    validate(doc)
     actions=doc['clicks']
     if len(actions)>2800:raise ValueError('Split this design into smaller projects.')
     shots=doc['direction']['shots']
@@ -52,9 +54,9 @@ def review(doc):
     if not set(styles).intersection({'sea_lantern','glowstone'}):notes.append('Check the night reveal. No placed light source.')
     if y>=9 and doc.get('shots') and not any(s['phase']=='access' for s in doc['shots']):
         notes.append('Review circulation and access for any occupied upper level.')
-    flight=sum(bool(c.get('flight')) for c in actions)
+    platforms=sum('scaffold' in s for s in shots)
     for line in [doc['title'],f'Plot {x} × {z}, height {y}',f'{count} placements, {chapters} steps, {len(styles)} item IDs',
-                 f'{len(numbers)} actions covered by {sum("first" in s for s in shots)} work shots, {flight} Creative positions']:
+                 f'{len(numbers)} actions covered by {sum("first" in s for s in shots)} work shots, {platforms} shots on temporary platforms']:
         print(line)
     for note in notes:print('Review — '+note)
     return notes

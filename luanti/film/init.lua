@@ -20,8 +20,7 @@ local names={
  stone="default:stone",stone_bricks="default:stonebrick",cobblestone="default:cobble",bricks="default:brick",polished_blackstone="default:obsidian_block",prismarine_bricks="wool:cyan",gold_block="default:goldblock",moss_block="default:mossycobble",cut_copper="default:copperblock",water_bucket="default:water_source"
 }
 for id in pairs(plan.items) do assert(core.registered_nodes[names[id]],id) end
--- No target outline on the invisible camera.
-for _,n in pairs(names) do core.override_item(n,{pointable=false}) end
+-- Keep blocks pointable for the worker ray. The camera outline is off in view.conf.
 local scenery=config.radius
 local function site()
  local rng=PseudoRandom(6934)
@@ -141,42 +140,59 @@ local function equip(id)
  if id=="water_bucket" then n="bucket:bucket_water" end
  held:set_properties({wield_item=n,textures={n}})
 end
+-- Build and remove the temporary work platform while the shutter is closed.
+-- It never serves as an anchor for the finished building.
+local scaffold={}
+local function platform(cells)
+ for _,q in ipairs(scaffold) do core.remove_node(loc(q)) end
+ scaffold=cells or {}
+ for _,q in ipairs(scaffold) do
+  local p=loc(q)
+  assert(core.get_node(p).name=="air","Occupied scaffold at "..core.pos_to_string(p))
+  core.set_node(p,{name="default:wood"})
+ end
+end
+
 local function act(i,immediate)
  local c=plan.clicks[i]
- if c.stride then
-  local dest=loc(c.stride)
-  local prev=immediate and dest or loc(plan.clicks[i-1].stride)
-  if immediate then
-   worker:set_pos(dest)
-   worker:set_animation({x=0,y=79},25,0,true)
-   travel=nil
+ local dest=loc(c.stride)
+ local face=loc(c.hit)-loc(c.eye)
+ local yaw=core.dir_to_yaw(face)
+ if immediate then
+  worker:set_pos(dest)
+  worker:set_animation({x=0,y=79},25,0,true)
+  worker:set_yaw(yaw)
+  travel=nil
+ else
+  local prev=loc(plan.clicks[i-1].stride)
+  local current=worker:get_yaw()
+  travel={a=prev,b=dest,span=c.delay-.1,elapsed=0,yaw=current,
+          turn=(yaw-current+math.pi)%(2*math.pi)-math.pi}
+  if vector.distance(prev,dest)>.01 then
+   worker:set_animation({x=168,y=187},32,0,true)
   else
-   travel={a=prev,b=dest,span=c.delay,elapsed=0}
+   worker:set_animation({x=0,y=79},25,0,true)
   end
-  local face=loc(c.place)-dest
-  if math.abs(face.x)+math.abs(face.z)>.45 then
-   local yaw=core.dir_to_yaw(face)
-   if immediate then worker:set_yaw(yaw)
-   else
-    travel.yaw=worker:get_yaw()
-    travel.turn=(yaw-travel.yaw+math.pi)%(2*math.pi)-math.pi
-   end
-  end
-  local tilt=math.atan2(face.y-1.48,math.max(1,math.sqrt(face.x^2+face.z^2)))
-  worker:set_bone_override("Head",{rotation={vec=V(tilt*.62,0,0),absolute=false,interpolation=.13}})
-  equip(c.item)
-  return
  end
- local pos=loc(c.eye)-V(0,1.62,0)
- local target=loc(c.place)
- if target.y==0 and pos.y>0 then
-  local p=vector.round(pos)
-  pos.y=core.get_node(V(p.x,0,p.z)).name=="air" and -.48 or .52
- elseif target.y==1 and pos.y>1 then pos.y=.55 end
- if immediate or c.cut then worker:set_pos(pos) else worker:move_to(pos,true) end
- worker:set_yaw(core.dir_to_yaw(target-pos))
+ local tilt=math.atan2(face.y,math.sqrt(face.x^2+face.z^2))
+ worker:set_bone_override("Head",{rotation={vec=V(tilt*.8,0,0),absolute=false,interpolation=.1}})
  equip(c.item)
 end
+
+local function check_pose(c,i)
+ local pos=worker:get_pos()
+ local eye=pos+V(0,1.62,0)
+ local hit=loc(c.hit)
+ local support=core.get_node(vector.round(pos-V(0,.51,0))).name
+ assert(core.registered_nodes[support].walkable and vector.distance(eye,loc(c.eye))<.02,
+        "Worker off station at "..i)
+ assert(vector.distance(eye,hit)<=4.51,"Out of reach at "..i)
+ local ray=core.raycast(eye,hit+vector.direction(eye,hit)*.03,false,false)
+ local pointed=ray:next()
+ assert(pointed and vector.equals(pointed.under,loc(c.anchor)) and vector.equals(pointed.above,loc(c.place)),
+        "Blocked face at "..i.." "..core.pos_to_string(loc(c.place)))
+end
+
 local function place(i)
  local c=plan.clicks[i];local p=loc(c.place)
  local n=names[c.item]
@@ -207,6 +223,7 @@ local function shoot()
   end
   drift=nil
   travel=nil
+  platform(shot.scaffold)
   if shot.sun then core.set_timeofday(shot.sun) end
   camera(loc(shot.eye),loc(shot.target))
   local function advance()
@@ -240,31 +257,28 @@ local function shoot()
   end
   act(i,true)
   local function step()
-   place(i)
-   mark("BLOCK "..i)
-   if i>=shot.last then
-    if config.grounded then
-     worker:set_animation({x=189,y=198},27,0,true)
+   -- A slow server tick must not place the next block while the worker is
+   -- still travelling. Finish the turn, swing, then make contact.
+   if travel then core.after(.03,step);return end
+   worker:set_animation({x=189,y=198},32,0,false)
+   core.after(.1,function()
+    check_pose(clicks[i],i)
+    place(i)
+    mark("BLOCK "..i)
+    if i>=shot.last then
      core.after(.24,function() worker:set_animation({x=0,y=79},25,0,true) end)
+     core.after(.57,advance)
+     return
     end
-    core.after(config.grounded and .57 or .32,advance)
-    return
-   end
-   i=i+1
-   act(i,false)
-   core.after(plan.clicks[i].delay or shot.dt,step)
+    i=i+1
+    act(i,false)
+    core.after(clicks[i].delay-.1,step)
+   end)
   end
-  core.after(config.grounded and settle or .65,function()
+  core.after(settle,function()
    uncover()
-   if config.grounded then
-    local starting=loc(plan.clicks[i].stride)
-    local stop=loc(plan.clicks[shot.last].stride)
-    local speed=vector.distance(starting,stop)/((shot.last-i+1)*shot.dt)
-    if speed<.01 then worker:set_animation({x=189,y=198},22,0,true)
-    else worker:set_animation({x=200,y=219},math.min(42,21+speed*6),0,true) end
-   end
    mark('SHOT '..index)
-   core.after(config.grounded and .38 or .18,step)
+   core.after(.28,step)
   end)
  end
  act(config.shots[1].first or 1,true)

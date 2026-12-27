@@ -29,13 +29,13 @@ def pavilion(spec):
     add('foundation',f'Outline a {n} × {n} square. Count the corners once.',*ring(stone,r,0))
     add('foundation',f'Fill the {n-2} × {n-2} centre in alternating rows.',box('oak_planks',1-r,0,1-r,n-2,1,n-2))
     add('shell','Raise a 3-block post on each corner.',*[box(beam,x,1,z,1,3) for x,z in [(-r,r),(r,r),(r,-r),(-r,-r)]])
-    add('shell','Run the sill around three sides. Leave a 3-wide entry.',
+    add('shell','Lay one row along three sides. Leave a doorway 3 blocks wide.',
         box(wall,1-r,1,r,r-2),box(wall,2,1,r,r-2),
         *[box(wall,r,1,z) for z in range(r-1,-r,-1)],
         *[box(wall,x,1,-r) for x in range(r-1,-r,-1)],box(wall,-r,1,1-r,1,1,n-2))
-    add('shell',f'Glaze both sides and the back, {n-2} wide and 2 high.',
+    add('shell',f'Add glass on both sides and the back, {n-2} wide and 2 high.',
         box(glass,-r,2,1-r,1,2,n-2),box(glass,1-r,2,-r,n-2,2),box(glass,r,2,1-r,1,2,n-2))
-    add('shell','Fit two front windows. Bridge the door at level 3.',
+    add('shell','Add two front windows and a beam above the door at level 3.',
         box(glass,1-r,2,r,r-2,2),box(beam,-1,3,r,3),box(glass,2,2,r,r-2,2))
     detail=spec['detail']
     # Install fixtures before closing the ceiling so the filming camera has a sightline.
@@ -44,7 +44,7 @@ def pavilion(spec):
         bench=('acacia_planks',3,1),telescope=('bookshelf',3,1))
     mat,w,h=fittings[detail]
     add('shell',f'Centre a {w} × {h} {mat.replace("_"," ")} run at the back.',box(mat,-(w//2),1,1-r,w,h))
-    add('upper','Trace the top of the walls with a continuous beam.',*ring(beam,r,4))
+    add('upper','Add a row of beams along the top of the walls.',*ring(beam,r,4))
     add('upper',f'Cover the {n-2} × {n-2} opening from one edge.',box(glass if kind=='greenhouse' else 'spruce_planks',1-r,4,1-r,n-2,1,n-2))
     if kind=='observatory':
         k=r-1
@@ -54,7 +54,7 @@ def pavilion(spec):
         add('roof','Set the beacon on the centre of the dome.',box(lamp,0,5+k,-1))
     else:
         for i in range(r,0,-1):
-            add('roof',f'Step inward to a {2*i+1}-wide roof course.',
+            add('roof',f'Build the next roof layer {2*i+1} blocks wide.',
                 box(glass if kind=='greenhouse' else roof,-i,5+r-i,1-r,2*i+1,1,n-2),
                 *[box(wall,-i,5+r-i,z,2*i+1) for z in (-r,r)])
         add('roof','Cap the ridge with a single beam.',box(roof,0,5+r,-r,1,1,n))
@@ -65,7 +65,7 @@ def pavilion(spec):
     add('exterior','Extend the doorway with a 3 × 3 landing.',box('birch_planks',-1,0,r+1,3,1,3))
     if spec['yard']=='pool':
         add('exterior','Line a 5 × 3 basin beyond the landing.',box(stone,-3,0,r+4,7,1,5),box('air',-2,0,r+5,5,1,3))
-        add('water','Pour along two adjacent edges.',box('water_bucket',-2,0,r+5,5,1,3))
+        add('water','Pour water along two sides that meet at a corner.',box('water_bucket',-2,0,r+5,5,1,3))
     else:
         for x,side in [(-2,'left'),(2,'right')]:
             add('exterior','Light the '+side+' edge of the approach.',

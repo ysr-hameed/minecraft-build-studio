@@ -35,7 +35,7 @@ def guide(doc,edit,dest):
             for i in range(shot['first'],shot['last']+1):
                 c=actions[i-1]
                 x,y,z=c['place']
-                out.writerow([i,c['chapter'],y,x-min(xs)+1,max(zs)-z+1,x,y,-z,nodes[c['item']],shot['at'],'creative' if c.get('flight') else 'supported'])
+                out.writerow([i,c['chapter'],y,x-min(xs)+1,max(zs)-z+1,x,y,-z,nodes[c['item']],shot['at'],'platform' if shot.get('scaffold') else 'supported'])
     def font(size):
         return ImageFont.truetype('/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf',size)
     mint,ivory='#88efd0','#fff8e8'
@@ -46,9 +46,9 @@ def guide(doc,edit,dest):
         pen=ImageDraw.Draw(canvas)
         def line(x,y,s,size=22,color=ivory,anchor='lm'):
             pen.text((x,y),s,font=font(size),fill=color,anchor=anchor)
-        line(64,55,'JUNIPER    /    LUANTI      •      LEVEL '+str(y),21,mint)
+        line(64,55,'Level '+str(y),21,mint)
         line(64,108,title[:46],32)
-        line(970,109,'MATERIALS     /     CELLS',19,mint)
+        line(970,109,'Materials and counts',19,mint)
         for i,(mat,total) in enumerate(level.items()):
             line(970,171+40*i,codes[mat],22,mint)
             line(1010,171+40*i,nodes[mat].split(':')[1].replace('_',' ').title(),20)
@@ -78,8 +78,8 @@ def guide(doc,edit,dest):
         if 'hero' in s and i:
             if s['label']=='Courtyard':chapters.append(f'{stamp(start)}  Finished build')
             continue
-        label=title[:40] if not i else f"{i:02}   /   {len(doc['shots']):02}     {s['label']}"
-        note=f'{cols} × {rows} plot    •    {len(actions)} placements' if not i else clean(s['guide'])
+        label=title[:40] if not i else f"Step {i} of {len(doc['shots'])}    {s.get('topic',s['label'])}"
+        note=f'{cols} × {rows} blocks' if not i else clean(s['guide'])
         chapters.append(f'{stamp(start)}  {label}   {note}')
         steps.append(f'{stamp(start)}   {label}\n{note}\n')
         lines=textwrap.wrap(note,65) or ['']
@@ -89,7 +89,7 @@ def guide(doc,edit,dest):
             ass.append(f'Dialogue: {layer},{cue(start)},{cue(stop)},Text,,0,0,0,,{{\\fad(90,80)}}'+body)
         event(0,r'{\pos(34,28)\p1\1c&H2C2012&\alpha&H18&}m 0 0 l %d 0 %d %d 0 %d'%(width,width,height,height))
         event(1,r'{\pos(34,28)\p1\1c&HCBED83&}m 0 0 l 5 0 5 %d 0 %d'%(height,height))
-        event(2,r'{\pos(56,39)\fs21\1c&HCBED83&}'+label.upper())
+        event(2,r'{\pos(56,39)\fs21\1c&HCBED83&}'+label)
         for k,l in enumerate(lines):event(2,r'{\pos(55,%d)\fs28}'%(67+31*k)+l)
         length=int(1210*i/len(doc['shots']))
         if length:event(1,r'{\pos(35,696)\p1\1c&HCBED83&}m 0 0 l %d 0 %d 4 0 4'%(length,length))

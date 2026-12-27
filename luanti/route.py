@@ -1,90 +1,67 @@
 """A single placement ledger, separately framed for each aspect ratio."""
 import math
-from itertools import product
+from placement import station, walk, validate
 
-SIDES=[(0,1),(1,0),(0,-1),(-1,0)]
+
 def stage(doc):
-    blocks=set()
+    solid=set()
     actions=doc['clicks']
+    water=set(map(tuple,doc.get('water',[])))
+    water.update(tuple(c['place']) for c in actions if c['item']=='water_bucket')
+    counts={}
     shots=[]
     large=len(actions)>=650
     for chap in doc['shots']:
         start=chap['from']
+        last=None
+        props=[]
         def shot(stop):
             nonlocal start
             if stop==start:return
             route=actions[start:stop]
-            shots.append(dict(label=chap['phase'].title(),chapter=chap['chapter'],
+            take=dict(label=chap['phase'].title(),chapter=chap['chapter'],
                 first=start+1,last=stop,guide=chap['guide'],dt=.21,
-                weight=sum(c['delay'] for c in route)+.75))
+                weight=sum(c['delay'] for c in route)+.75)
+            if chap.get('label'):take['topic']=chap['label']
+            if props:take['scaffold']=list(map(list,props))
+            shots.append(take)
             start=stop
+
+        # Preserve the authored order unless a block needs support or workspace.
+        # Complete a post from its base before placing the block above it.
+        pending=actions[start:chap['end']]
+        remaining={tuple(c['place']) for c in pending}
         for i in range(start,chap['end']):
-            c=actions[i]
-            x,y,z=c['place']
-            assert (x,y,z) not in blocks
-            assert c['anchor'][1]<0 or tuple(c['anchor']) in blocks
-            last=actions[i-1]['stride'] if i>start else None
-            # Favour the working side. On a roof move along the previous course.
-            axis=max(SIDES,key=lambda v:x*v[0]+z*v[1])
-            if chap['phase']=='foundation' and chap['chapter']>1:axis=(0,1)
-            if 'at the back' in chap['guide']:axis=(0,1)
-            if last and i+1<chap['end']:
-                a,b,d=actions[i+1]['place']
-                if abs(a-x)==1 and abs(z)==abs(x):axis=(0,1 if z>=0 else -1)
-                if abs(d-z)==1 and abs(z)==abs(x):axis=(1 if x>=0 else -1,0)
-            floor=chap['phase']=='foundation' and chap['chapter']>1
-            deck='Cover the' in chap['guide']
-            dome='dome' in chap['guide']
-            if floor or deck or dome:axis=(0,-1) if not dome else (0,1)
-            choices=[]
-            for dx,dz in product(range(-3,4),repeat=2):
-                if not 1<=math.hypot(dx,dz)<=3.4:continue
-                u,w=x+dx,z+dz
-                for h in range(max(-1,y-4),y+2):
-                    if h>=0 and (u,h,w) not in blocks:continue
-                    if (u,h+1,w) in blocks or (u,h+2,w) in blocks:continue
-                    if math.dist((u,h+2,w),(x,y,z))>=4.88:continue
-                    foot=[u,h+.51,w]
-                    delta=math.dist(last,foot) if last else 0
-                    cost=math.hypot(dx-2*axis[0],dz-2*axis[1])+.45*abs(h-y+1)+.33*delta
-                    if last and (delta>1.5 or abs(last[1]-foot[1])>.2):cost+=1.1
-                    if floor or deck:
-                        cost=math.hypot(dx,dz+1)+(0 if h==y else 5)+delta*.5
-                    if dome:
-                        cost=math.hypot(dx,dz-1)+(0 if h==y-1 else 5)+delta*.58
-                    if 'telescope' in chap['guide']:
-                        cost=math.hypot(dx,dz+1)+4*abs(h-4)+.5*delta
-                    choices.append((cost,foot))
-            if large and last and choices:
-                # Prefer a nearby station over jumping to the next side. Reject diagonal
-                # shortcuts through structural posts and the just-placed cube.
-                def penalty(pair):
-                    cost,f=pair
-                    gap=math.dist(last,f)
-                    if f[1]!=last[1] or gap>1.51:return cost+5.5
-                    if gap>1.1:
-                        h=round(last[1]+.3)
-                        for a,b in ((f[0],last[2]),(last[0],f[2])):
-                            if (a,h,b) in blocks or (a,h+1,b) in blocks:return cost+10
-                    return cost+gap*.23
-                foot=min(choices,key=penalty)[1]
-            elif choices:foot=min(choices)[1]
+            for j,c in enumerate(pending):
+                x,y,z=c['place']
+                bottom=y
+                while (x,bottom-1,z) in remaining:bottom-=1
+                if bottom<y and (bottom==0 or (x,bottom-1,z) in solid):continue
+                following=pending[j+1]['place'] if j+1<len(pending) else None
+                result=station(c,solid,last,props,water,chap['phase']=='interior',following)
+                if result:break
             else:
-                # Explicitly mark high-work creative positions from the validated ray planner.
-                u,v,w=c['eye']
-                foot=[u,v-1.62,w]
-                c['flight']=True
-            gap=math.dist(last,foot) if last else 0
-            if last and (gap>1.51 or abs(last[1]-foot[1])>.1 or i-start>=(32 if large else 25) or
-                         (i-start>=4 and math.dist(actions[i-1]['place'],c['place'])>2)):
+                raise ValueError(f"Step {chap['chapter']}: no clear standing position or exposed support for "
+                                 f"{pending[0]['place']}. Leave space or change the build order.")
+            actions[i]=pending.pop(j)
+            remaining.remove((x,y,z))
+            counts[c['item']]=counts.get(c['item'],0)+1
+            c['n']=counts[c['item']]
+            base,scaffold,pose=result
+            if last and (not walk(last,base) or props!=scaffold or i-start>=(32 if large else 25)
+                         or math.dist(actions[i-1]['place'],c['place'])>3):
                 shot(i)
-                gap=0
-            c.update(stride=foot,delay=round(max(.13,gap*.165) if large else max(.20,gap*.224),3))
-            blocks.add((x,y,z))
+                last=None
+            gap=math.dist(last,base) if last else 0
+            c.update(pose,cut=last is None,delay=max(.22 if large else .26,gap*.32))
+            last,props=base,scaffold
+            if c['item']!='water_bucket':solid.add((x,y,z))
         shot(chap['end'])
     doc['direction']=dict(mode='adaptive',grounded=True,shots=shots,
         radius=max(10,5+max(abs(c['place'][a]) for c in actions for a in (0,2))))
-    if doc['title']=='Moonrise Inn':doc['direction']['alpine']=True
+    if doc['title']=='Moonrise Inn' and all((0,0,k) in solid for k in (1,10)):
+        doc['direction']['alpine']=True
+    validate(doc)
     return doc
 
 def camera(points,angle,pitch,portrait,hero=False):
@@ -125,10 +102,6 @@ def frame(doc,portrait):
         pitch=[34,23,40,29][j%4]
         if s['label'] in ('Roof','Foundation','Upper'):pitch=52 if j%2 else 63
         if 'at the back' in s['guide']:pitch=68
-        if s['label']=='Interior':
-            # Work inside the finished shell, along the builder's validated gaze.
-            s.update(eye=cs[0]['eye'],target=cs[len(cs)//2]['place'])
-            continue
         az+=[-24,25,-16,18][j%4]*(2 if portrait else 1)
         if 'telescope' in s['guide']:az,pitch=62,54
         if cfg.get('alpine'):
@@ -139,20 +112,34 @@ def frame(doc,portrait):
             if ch in (6,17):az=-90 if cs[0]['place'][0]<0 else 90
             if ch in (36,37):az=-34
             if ch in (15,19,20):pitch=20
+        # A side view shows the worker's hands and the top of a growing post.
+        if len(cs)>1 and len({(c['place'][0],c['place'][2]) for c in cs})==1:
+            az=math.degrees(math.atan2(x,z))+(62 if j%2 else -62)
+            pitch=24
         best=camera(points,az,pitch,portrait)
-        if len(clicks)>=650:
+        if masonry or s.get('scaffold'):
             sample=cs[::max(1,len(cs)//5)]+[cs[-1]]
+            walls=masonry.union(map(tuple,s.get('scaffold',[])))
             def misses(cam):
                 eye=cam['eye']
-                return sum(3*blocked(eye,c['place'],masonry)+
-                    blocked(eye,[c['stride'][0],c['stride'][1]+1.6,c['stride'][2]],masonry) for c in sample)
+                return sum(3*blocked(eye,c['place'],walls)+
+                    blocked(eye,[c['stride'][0],c['stride'][1]+1.6,c['stride'][2]],walls) for c in sample)
             score=misses(best)
             for turn,tilt in [(0,68),(60,47),(-60,47),(140,56),(-120,38),(0,82)]:
                 if not score:break
                 alt=camera(points,az+turn,tilt,portrait)
                 loss=misses(alt)
                 if loss<score:best,score=alt,loss
-            masonry.update(tuple(c['place']) for c in cs if 'glass' not in c['item'])
+            if score and s['label']=='Interior':
+                # A close view from inside the room avoids looking down through the roof.
+                middle=cs[len(cs)//2]
+                ex,ey,ez=middle['eye']
+                tx,ty,tz=middle['place']
+                for side in (1,-1):
+                    cam=dict(eye=[ex+side*(ez-tz),ey+.3,ez-side*(ex-tx)],target=middle['place'])
+                    loss=misses(cam)
+                    if loss<score:best,score=cam,loss
+        masonry.update(tuple(c['place']) for c in cs if 'glass' not in c['item'])
         s.update(best)
     points=[c['place'] for c in clicks]
     front=max(p[2] for p in points)
@@ -188,7 +175,7 @@ def edit(shots,portrait):
                 if s['label'] not in seen:picks.add(i)
                 seen.add(s['label'])
             import re
-            detail=r'\b(moon lantern|scarlet|beacon|telescope|finials?|arch|waterfall|dome|skylight|balcony|treads|lanterns|spire|ridge|pillows)\b'
+            detail=r'\b(moon lantern|red leaves|scarlet|beacon|telescope|finials?|arch|waterfall|dome|skylight|balcony|treads|lanterns|spire|ridge|pillows)\b'
             for i,s in enumerate(chosen):
                 if len(picks)<19 and re.search(detail,s['guide'],re.I):picks.add(i)
             while len(picks)<28:
@@ -206,7 +193,7 @@ def edit(shots,portrait):
         else:
             target=min(1.5,span*.76) if portrait else min(7.5,span*.96)
             s['weight']=max(1,round(2*target)/2)
-            if portrait and ('moon lantern' in s['guide'] or 'scarlet' in s['guide']):s['weight']=2
+            if portrait and ('moon lantern' in s['guide'] or 'red leaves' in s['guide'] or 'scarlet' in s['guide']):s['weight']=2
     if not portrait:
         # Hold the instruction long enough to read, even on one-click steps.
         for chapter in sorted({s['chapter'] for s in main}):

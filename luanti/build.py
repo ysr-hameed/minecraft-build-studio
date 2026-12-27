@@ -25,6 +25,8 @@ def run():
     if a.blueprint:doc=json.loads(a.blueprint.read_text())
     elif a.plan:doc=compile_plan(a.plan.read_text().strip())
     else:doc=compile_plan(brief)
+    from placement import validate
+    validate(doc)
     director=frame if doc['direction'].get('mode')=='adaptive' else direct
     director(doc,os.getenv("JUNIPER_LAYOUT")=="portrait")
     if not a.prepare_only and os.getenv('JUNIPER_LAYOUT') != 'portrait':

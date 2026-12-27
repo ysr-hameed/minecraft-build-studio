@@ -282,7 +282,7 @@
   },
   {
    "phase": "upper",
-   "guide": "Add glazed doors and the balcony rail.",
+   "guide": "Add glass doors and a balcony railing.",
    "side": 0,
    "view": "observer",
    "ops": [
@@ -344,7 +344,7 @@
   },
   {
    "phase": "roof",
-   "guide": "Float the roof over both sides of the loft.",
+   "guide": "Extend the roof on both sides of the loft.",
    "side": 15,
    "view": "observer",
    "ops": [
@@ -485,7 +485,7 @@
   },
   {
    "phase": "exterior",
-   "guide": "Bring the cedar post down beside the entrance.",
+   "guide": "Build the post beside the entrance. Add leaves and lamps.",
    "side": -10,
    "view": "observer",
    "ops": [

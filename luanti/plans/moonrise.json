@@ -17,7 +17,7 @@
  "steps": [
   [
    "foundation",
-   "Trace a 15 × 11 stone border. Start at the front left.",
+   "Start at the front left. Lay a 15 × 11 stone border.",
    [
     [
      "stone_bricks",
@@ -272,7 +272,7 @@
   ],
   [
    "shell",
-   "Raise six posts on the back line, 4 blocks tall. Leave a 3-wide centre.",
+   "Build six posts along the back, each 4 blocks high. Leave 3 blocks open in the middle.",
    [
     [
      "red_concrete",
@@ -332,7 +332,7 @@
   ],
   [
    "shell",
-   "Raise six posts on the front line, 4 blocks tall. Leave a 3-wide centre.",
+   "Build six posts along the front, each 4 blocks high. Leave 3 blocks open in the middle.",
    [
     [
      "red_concrete",
@@ -392,7 +392,7 @@
   ],
   [
    "shell",
-   "Run dark sills between posts. Keep the front centre open.",
+   "Fill the gaps between posts with dark wood. Leave the entrance open.",
    [
     [
      "dark_oak_planks",
@@ -515,7 +515,7 @@
   ],
   [
    "shell",
-   "Glaze the left wall in two bays with a pair of pale dividers.",
+   "Add glass to the left wall. Put two white columns between the windows.",
    [
     [
      "light_blue_stained_glass",
@@ -548,7 +548,7 @@
   ],
   [
    "shell",
-   "Glaze the right wall in two bays with a pair of pale dividers.",
+   "Add glass to the right wall. Put two white columns between the windows.",
    [
     [
      "light_blue_stained_glass",
@@ -581,7 +581,7 @@
   ],
   [
    "shell",
-   "Fill four narrow rear lights. Close the central 3 × 3 bay in white.",
+   "Add four narrow windows at the back. Fill the middle 3 × 3 square with white blocks.",
    [
     [
      "light_blue_stained_glass",
@@ -632,7 +632,7 @@
   ],
   [
    "shell",
-   "Stack two panes per front bay. Crown the door with a red lintel.",
+   "Stack two glass blocks in each front window. Add lamps and a red beam above the door.",
    [
     [
      "light_blue_stained_glass",
@@ -719,7 +719,7 @@
   ],
   [
    "shell",
-   "Set the reading wall at the back. Centre a two-seat tea table beside it.",
+   "Put the shelves at the back. Add a table with a seat at each end.",
    [
     [
      "bookshelf",
@@ -761,7 +761,7 @@
   ],
   [
    "shell",
-   "Lay twin guest mats at the back. Face the white pillows north.",
+   "Make two beds with white pillows against the back wall.",
    [
     [
      "white_concrete",
@@ -803,7 +803,7 @@
   ],
   [
    "access",
-   "Rise five blocks along the right wall, starting just inside the entrance.",
+   "Build five steps up the right wall. Start just inside the door.",
    [
     [
      "birch_planks",
@@ -854,7 +854,7 @@
   ],
   [
    "upper",
-   "Tie the posts with a 13 × 8 beam. Join the stair at the side.",
+   "Join the posts with a 13 × 8 frame. Connect it to the stairs.",
    [
     [
      "dark_oak_planks",
@@ -1049,7 +1049,7 @@
   ],
   [
    "upper",
-   "Deck the upper room. Leave the last four stair treads open.",
+   "Lay the upper floor. Leave the top four steps open.",
    [
     [
      "birch_planks",
@@ -1082,7 +1082,7 @@
   ],
   [
    "upper",
-   "Place 5-high vermilion columns on a 9 × 7 footprint.",
+   "Build a red post 5 blocks high at each corner of a 9 × 7 rectangle.",
    [
     [
      "red_concrete",
@@ -1124,7 +1124,7 @@
   ],
   [
    "upper",
-   "Frame the rear mountain view with a dark sill and four rows of glazing.",
+   "Lay one row of dark wood at the back. Add four rows of glass.",
    [
     [
      "dark_oak_planks",
@@ -1148,7 +1148,7 @@
   ],
   [
    "upper",
-   "Glaze the west side. Leave a 2-wide opening toward the east stair.",
+   "Add glass to the west side. Leave a 2-wide opening toward the east stair.",
    [
     [
      "dark_oak_planks",
@@ -1190,7 +1190,7 @@
   ],
   [
    "upper",
-   "Centre a low writing desk and flank it with two lanterns.",
+   "Build a low desk. Put a lamp at each end and a seat in front.",
    [
     [
      "sea_lantern",
@@ -1358,7 +1358,7 @@
   ],
   [
    "roof",
-   "Wrap the lower roof in a dark 17 × 12 lip.",
+   "Add a dark 17 × 12 border to the lower roof.",
    [
     [
      "black_concrete",
@@ -1625,7 +1625,7 @@
   ],
   [
    "roof",
-   "Step the skirt inward. Turn up the four outer corners with gold.",
+   "Move the next row in one block. Add gold at all four corners.",
    [
     [
      "black_concrete",
@@ -1892,7 +1892,7 @@
   ],
   [
    "roof",
-   "Set a jade band under the upper roof, 9 wide by 7 deep.",
+   "Make a 9 × 7 ring of cyan wool under the top roof.",
    [
     [
      "cyan_concrete",
@@ -2444,7 +2444,7 @@
   ],
   [
    "roof",
-   "Curl the four tips up. Add gold end caps.",
+   "Raise the four corners and put gold on top.",
    [
     [
      "black_concrete",
@@ -2522,7 +2522,7 @@
   ],
   [
    "roof",
-   "Step the hip roof back to 11 × 9. Add an inner support course.",
+   "Make the next hip roof layer 11 × 9. Add a row just inside it.",
    [
     [
      "black_concrete",
@@ -2852,7 +2852,7 @@
   ],
   [
    "roof",
-   "Step the hip roof back to 9 × 7. Add an inner support course.",
+   "Make the next hip roof layer 9 × 7. Add a row just inside it.",
    [
     [
      "black_concrete",
@@ -3110,7 +3110,7 @@
   ],
   [
    "roof",
-   "Step the hip roof back to 7 × 5. Add an inner support course.",
+   "Make the next hip roof layer 7 × 5. Add a row just inside it.",
    [
     [
      "black_concrete",
@@ -3296,7 +3296,7 @@
   ],
   [
    "roof",
-   "Step the hip roof back to 5 × 3. Add an inner support course.",
+   "Make the next hip roof layer 5 × 3. Add a row just inside it.",
    [
     [
      "black_concrete",
@@ -3383,7 +3383,7 @@
   ],
   [
    "roof",
-   "Close the ridge with a 5-block spine and two raised finials.",
+   "Lay 5 blocks along the ridge. Put gold on both ends.",
    [
     [
      "cyan_concrete",
@@ -3458,7 +3458,7 @@
   ],
   [
    "exterior",
-   "Frame the approach with a 3-wide path. Leave the pond to its right.",
+   "Build a path 3 blocks wide. Leave room for a pond on the right.",
    [
     [
      "birch_planks",
@@ -3605,7 +3605,7 @@
   ],
   [
    "exterior",
-   "Cap the far corners of the pond with stone lanterns.",
+   "Put a lamp on each far corner of the pond.",
    [
     [
      "stone_bricks",
@@ -3665,7 +3665,7 @@
   ],
   [
    "exterior",
-   "Branch a maple left of the path. Fork the trunk at level 3.",
+   "Build a tree to the left of the path. Start the branches at level 3.",
    [
     [
      "dark_oak_planks",
@@ -3707,7 +3707,7 @@
   ],
   [
    "exterior",
-   "Stagger three scarlet leaf pads. Leave gaps under the canopy.",
+   "Add three groups of red leaves. Put orange blocks on top.",
    [
     [
      "red_wool",
@@ -3791,7 +3791,7 @@
   ],
   [
    "water",
-   "Fill the pond along adjoining edges. Reuse a single bucket.",
+   "Pour water along two sides that meet at a corner. Reuse the same bucket.",
    [
     [
      "water_bucket",
