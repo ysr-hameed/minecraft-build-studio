@@ -2,7 +2,7 @@ name: Juniper Luanti recording
 on:
   push:
     branches: [main]
-    paths: [luanti/request.txt]
+    paths: [luanti/request.txt, luanti/daily.py]
   schedule:
     - cron: '45 1 * * *'  # 07:15 India time
   workflow_dispatch:
@@ -60,7 +60,7 @@ jobs:
           node-version: '22'
       - name: Choose the daily build
         id: daily
-        if: github.event_name == 'schedule' || inputs.build == 'daily'
+        if: github.event_name == 'schedule' || inputs.build == 'daily' || (github.event_name == 'push' && github.event.before == '143561c6c6356ece8928cfc4da2fc86768d66950')
         working-directory: luanti
         env:
           COARENA_API_KEY: ${{ secrets.COARENA_API_KEY }}
@@ -74,7 +74,7 @@ jobs:
           JUNIPER_RETAKE: ${{ inputs.retake }}
           JUNIPER_MUSIC: ${{ inputs.music }}
           JUNIPER_VOICE: ${{ inputs.voice }}
-          JUNIPER_STYLE: ${{ github.event_name == 'schedule' && 'grove' || inputs.style }}
+          JUNIPER_STYLE: ${{ (github.event_name == 'schedule' || (github.event_name == 'push' && github.event.before == '143561c6c6356ece8928cfc4da2fc86768d66950')) && 'grove' || inputs.style }}
           JUNIPER_BUILDER: ${{ inputs.skin }}
           SINGLE: ${{ inputs.serial }}
         run: |
@@ -267,7 +267,7 @@ jobs:
           test -s Studio/Tutorial.srt
           test -s Studio/Credits.txt
       - name: Prepare daily YouTube and Instagram drafts
-        if: github.event_name == 'schedule' || inputs.build == 'daily'
+        if: github.event_name == 'schedule' || inputs.build == 'daily' || (github.event_name == 'push' && github.event.before == '143561c6c6356ece8928cfc4da2fc86768d66950')
         env:
           COARENA_API_KEY: ${{ secrets.COARENA_API_KEY }}
           COARENA_MODEL: ${{ vars.COARENA_MODEL }}
@@ -286,7 +286,7 @@ jobs:
       !cancelled() && needs.package.result == 'success' &&
       github.event_name == 'schedule' && github.ref == 'refs/heads/main' &&
       github.repository == 'ysr-hameed/minecraft-build-studio' &&
-      contains(fromJSON('["both","youtube","instagram","zernio"]'), vars.BLOCKSAAZ_PUBLISH)
+      contains(fromJSON('["both","youtube","instagram","zernio"]'), vars.BLOCKSAAZ_PUBLISH || 'zernio')
     permissions:
       contents: read
       actions: read
@@ -311,12 +311,12 @@ jobs:
         id: verify
         env:
           GH_TOKEN: ${{ github.token }}
-          BLOCKSAAZ_PUBLISH: ${{ vars.BLOCKSAAZ_PUBLISH }}
-          ZERNIO_API_KEY: ${{ vars.BLOCKSAAZ_PUBLISH == 'zernio' && secrets.ZERNIO_API_KEY || '' }}
-          BLOCKSAAZ_YT_CLIENT_ID: ${{ vars.BLOCKSAAZ_PUBLISH != 'zernio' && startsWith(matrix.kind, 'youtube_') && secrets.BLOCKSAAZ_YT_CLIENT_ID || '' }}
-          BLOCKSAAZ_YT_CLIENT_SECRET: ${{ vars.BLOCKSAAZ_PUBLISH != 'zernio' && startsWith(matrix.kind, 'youtube_') && secrets.BLOCKSAAZ_YT_CLIENT_SECRET || '' }}
-          BLOCKSAAZ_YT_REFRESH_TOKEN: ${{ vars.BLOCKSAAZ_PUBLISH != 'zernio' && startsWith(matrix.kind, 'youtube_') && secrets.BLOCKSAAZ_YT_REFRESH_TOKEN || '' }}
-          BLOCKSAAZ_IG_PAGE_TOKEN: ${{ vars.BLOCKSAAZ_PUBLISH != 'zernio' && matrix.kind == 'instagram_reel' && secrets.BLOCKSAAZ_IG_PAGE_TOKEN || '' }}
+          BLOCKSAAZ_PUBLISH: ${{ vars.BLOCKSAAZ_PUBLISH || 'zernio' }}
+          ZERNIO_API_KEY: ${{ (vars.BLOCKSAAZ_PUBLISH || 'zernio') == 'zernio' && secrets.ZERNIO_API_KEY || '' }}
+          BLOCKSAAZ_YT_CLIENT_ID: ${{ (vars.BLOCKSAAZ_PUBLISH || 'zernio') != 'zernio' && startsWith(matrix.kind, 'youtube_') && secrets.BLOCKSAAZ_YT_CLIENT_ID || '' }}
+          BLOCKSAAZ_YT_CLIENT_SECRET: ${{ (vars.BLOCKSAAZ_PUBLISH || 'zernio') != 'zernio' && startsWith(matrix.kind, 'youtube_') && secrets.BLOCKSAAZ_YT_CLIENT_SECRET || '' }}
+          BLOCKSAAZ_YT_REFRESH_TOKEN: ${{ (vars.BLOCKSAAZ_PUBLISH || 'zernio') != 'zernio' && startsWith(matrix.kind, 'youtube_') && secrets.BLOCKSAAZ_YT_REFRESH_TOKEN || '' }}
+          BLOCKSAAZ_IG_PAGE_TOKEN: ${{ (vars.BLOCKSAAZ_PUBLISH || 'zernio') != 'zernio' && matrix.kind == 'instagram_reel' && secrets.BLOCKSAAZ_IG_PAGE_TOKEN || '' }}
         run: python3 luanti/blocksaaz.py prepare "${{ matrix.kind }}"
       - name: Reserve this daily upload before contacting the platform
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
@@ -327,12 +327,12 @@ jobs:
           retention-days: 3
       - name: Publish to @blocksaaz
         env:
-          BLOCKSAAZ_PUBLISH: ${{ vars.BLOCKSAAZ_PUBLISH }}
+          BLOCKSAAZ_PUBLISH: ${{ vars.BLOCKSAAZ_PUBLISH || 'zernio' }}
           BLOCKSAAZ_YT_VISIBILITY: ${{ vars.BLOCKSAAZ_YT_VISIBILITY }}
           BLOCKSAAZ_YT_KIDS: ${{ vars.BLOCKSAAZ_YT_KIDS }}
-          ZERNIO_API_KEY: ${{ vars.BLOCKSAAZ_PUBLISH == 'zernio' && secrets.ZERNIO_API_KEY || '' }}
-          BLOCKSAAZ_YT_CLIENT_ID: ${{ vars.BLOCKSAAZ_PUBLISH != 'zernio' && startsWith(matrix.kind, 'youtube_') && secrets.BLOCKSAAZ_YT_CLIENT_ID || '' }}
-          BLOCKSAAZ_YT_CLIENT_SECRET: ${{ vars.BLOCKSAAZ_PUBLISH != 'zernio' && startsWith(matrix.kind, 'youtube_') && secrets.BLOCKSAAZ_YT_CLIENT_SECRET || '' }}
-          BLOCKSAAZ_YT_REFRESH_TOKEN: ${{ vars.BLOCKSAAZ_PUBLISH != 'zernio' && startsWith(matrix.kind, 'youtube_') && secrets.BLOCKSAAZ_YT_REFRESH_TOKEN || '' }}
-          BLOCKSAAZ_IG_PAGE_TOKEN: ${{ vars.BLOCKSAAZ_PUBLISH != 'zernio' && matrix.kind == 'instagram_reel' && secrets.BLOCKSAAZ_IG_PAGE_TOKEN || '' }}
+          ZERNIO_API_KEY: ${{ (vars.BLOCKSAAZ_PUBLISH || 'zernio') == 'zernio' && secrets.ZERNIO_API_KEY || '' }}
+          BLOCKSAAZ_YT_CLIENT_ID: ${{ (vars.BLOCKSAAZ_PUBLISH || 'zernio') != 'zernio' && startsWith(matrix.kind, 'youtube_') && secrets.BLOCKSAAZ_YT_CLIENT_ID || '' }}
+          BLOCKSAAZ_YT_CLIENT_SECRET: ${{ (vars.BLOCKSAAZ_PUBLISH || 'zernio') != 'zernio' && startsWith(matrix.kind, 'youtube_') && secrets.BLOCKSAAZ_YT_CLIENT_SECRET || '' }}
+          BLOCKSAAZ_YT_REFRESH_TOKEN: ${{ (vars.BLOCKSAAZ_PUBLISH || 'zernio') != 'zernio' && startsWith(matrix.kind, 'youtube_') && secrets.BLOCKSAAZ_YT_REFRESH_TOKEN || '' }}
+          BLOCKSAAZ_IG_PAGE_TOKEN: ${{ (vars.BLOCKSAAZ_PUBLISH || 'zernio') != 'zernio' && matrix.kind == 'instagram_reel' && secrets.BLOCKSAAZ_IG_PAGE_TOKEN || '' }}
         run: python3 luanti/blocksaaz.py post "${{ matrix.kind }}"

@@ -11,6 +11,8 @@ class DailyTests(TestCase):
     def test_calendar(self):
         dates=[dt.date(2026,12,28)+dt.timedelta(days=i) for i in range(384)]
         self.assertEqual(len(set(map(daily.calendar,dates))),384)
+        for a,b in zip(dates,dates[1:]):
+            self.assertTrue({s[0] for s in daily.candidates(a)}.isdisjoint(s[0] for s in daily.candidates(b)))
         with mock.patch.dict(os.environ,COARENA_API_KEY=''), mock.patch('builtins.print'):
             for d in dates[:48]:
                 spec=daily.brief(d)
@@ -30,10 +32,11 @@ class DailyTests(TestCase):
         self.assertEqual(result['source'],'local')
         self.assertEqual(request.call_args.args[2]['model'],b)
         models['data'][0]['pricing']['completion']='0'
-        request.side_effect=[models,TimeoutError(),answer(dict(roof='red',wall='oak',yard='pool'))]
+        request.side_effect=[models,TimeoutError(),answer(dict(topic=2,roof='red',wall='oak',yard='pool'))]
         result=daily.brief(dt.date(2026,12,30))
         self.assertEqual(result['source'],b)
         self.assertEqual(result['roof'],'red')
+        self.assertEqual(result['kind'],daily.candidates(dt.date(2026,12,30))[1][0])
         request.side_effect=TimeoutError()
         self.assertEqual(daily.brief(dt.date(2026,12,30))['source'],'local')
 

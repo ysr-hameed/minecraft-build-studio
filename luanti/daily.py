@@ -83,19 +83,40 @@ def calendar(day):
     return kind, extra, large, length
 
 
+def candidates(day):
+    # Alternate sets of subjects so yesterday's building cannot win again.
+    kind,extra,large,length=calendar(day)
+    alt=KINDS[(KINDS.index(kind)+4)%len(KINDS)]
+    offset=EXTRAS.index(extra)
+    offers=[(kind,extra),(alt,EXTRAS[(offset+2)%6]),(kind,EXTRAS[(offset+4)%6])]
+    return [(k,e,large,length) for k,e in offers]
+
+
 def brief(day):
-    kind,extra,large,length = calendar(day)
-    options = {'wall':list(WOOD),'roof':list(ROOF),'yard':['path','garden','pool']}
-    choices = dict(wall=list(WOOD)[day.toordinal()%len(WOOD)],
-                   roof=list(ROOF)[(day.toordinal()//2)%len(ROOF)],yard='garden')
+    offers=candidates(day)
+    features={'library':'lit clock tower and bookshelves','station':'clock tower and platform',
+              'greenhouse':'stepped glass dome over planting beds','cottage':'side bedroom and roof terrace',
+              'observatory':'glass dome and telescope','workshop':'clock tower and workbench',
+              'cafe':'serving counter and glass terrace','shrine':'gold sun and lanterns'}
+    options={'wall':list(WOOD),'roof':list(ROOF),'yard':['path','garden','pool']}
+    choices=dict(topic=1,wall=list(WOOD)[day.toordinal()%len(WOOD)],
+                 roof=list(ROOF)[(day.toordinal()//2)%len(ROOF)],yard='garden')
+    menu=[dict(topic=i,building=k,feature=features[k],outside=e)
+          for i,(k,e,_,_) in enumerate(offers,1)]
     def check(data):
-        if set(data)!=set(options) or any(data[k] not in v for k,v in options.items()):
-            raise ValueError('Unknown material')
+        if (set(data)!=set(choices) or type(data['topic']) is not int or data['topic'] not in (1,2,3)
+                or any(data[k] not in v for k,v in options.items())):
+            raise ValueError('Unknown topic or material')
         return data
-    prompt = (f'Design a {kind} with a {extra} beside the path. Pick a contrasting roof, '
-              'a wall and a yard for a detailed block build. Pick one value for each key. '+json.dumps(options))
-    palette,source = ask(prompt,check,choices)
-    return dict(kind=kind,extra=extra,large=large,length=length,source=source,**palette)
+    prompt=(f'Choose the strongest BlockSaaz Luanti video for {day}. Compare these three projects for '
+            'a clear opening view on a phone, a memorable night reveal and a building lesson that '
+            'works in a full tutorial. Choose a roof that contrasts with the wall and a yard that '
+            'complements the feature. Return only topic (integer 1, 2 or 3), wall, roof and yard. '
+            'Projects '+json.dumps(menu)+' Allowed materials and yards '+json.dumps(options))
+    picked,source=ask(prompt,check,choices)
+    kind,extra,large,length=offers[picked['topic']-1]
+    print('Selected topic',picked['topic'],'of',len(offers),kind,extra)
+    return dict(kind=kind,extra=extra,large=large,length=length,source=source,**picked)
 
 
 def design(spec):
