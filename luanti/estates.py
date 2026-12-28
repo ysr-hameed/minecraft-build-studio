@@ -234,4 +234,18 @@ def build(spec):
         details=[dict(name='Balcony lights',min=[-bal,7,t+2],max=[bal,7,t+2],counts={L:2}),
                  dict(name='Wing posts',min=[x-2,1,z-2],max=[x+2,4,z+2],counts={D:4*4})],
         room_view=dict(stand=[1,0,0],eye=[0,3,2],target=[-1,2,2-t],slide=[-1,0,0]))
+    if spec.get('mirror'):
+        # Reflect the measured footprint before compiling, including its circulation and camera.
+        def swap(text):
+            return text.replace('left','~').replace('right','left').replace('~','right')
+        for step in steps:
+            step[1]=swap(step[1])
+            for op in step[2]:
+                op[1]=1-op[1]-op[4]
+        for key in ('roof','approach'):brief[key]=swap(brief[key])
+        for v in [brief['entry'],*brief['clear'],*brief['destinations'].values(),*brief['room_view'].values()]:
+            v[0]=-v[0]
+        for part in brief['details']:
+            lo,hi=part['min'],part['max']
+            lo[0],hi[0]=-hi[0],-lo[0]
     return dict(title=title,architecture=brief,steps=steps,topics=topics)

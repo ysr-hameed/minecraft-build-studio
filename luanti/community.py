@@ -14,6 +14,7 @@ QUESTIONS={
 def answer(message,link,count):
     if not isinstance(message,str) or len(message)>90:return
     q=' '.join(message.lower().strip(' !?.').replace("'",'').split())
+    if q in ('video','tutorial','full video','full tutorial','game name','block count') and '?' not in message:return
     for k,pattern in QUESTIONS.items():
         if not re.fullmatch(pattern,q):continue
         if k=='game':return 'This is Luanti with Minetest Game and our Juniper build mod. The build is scripted.'

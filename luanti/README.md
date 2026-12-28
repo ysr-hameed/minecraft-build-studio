@@ -29,7 +29,7 @@ Give the agent a building idea. It should design a complete project, run [Junipe
 
 The tutorial shows the selected skin and isometric block icons from the capture. Each page holds up to twelve materials. Step counters use the same icons. The editor carries the pack in the landscape take so a parallel edit can reproduce it on a fresh machine. For older takes, regenerate the original Juniper style and skin with art.cjs before finishing. Run setup_runtime.py for the pinned Minetest Game textures. The portrait edit stays clean.
 
-Both edits use 25 fps H.264 and stereo AAC. The editor mixes game sounds and only adds music from the reviewed list. For optional English narration and music settings, see [the production guide](PRODUCTION.md#publishing-checks). Quantities are placed blocks. The water line counts pours from a reusable bucket. For example, a 6 × 4 pond can take nine pours and cover 24 cells.
+Both edits use 25 fps H.264 and stereo AAC. The editor mixes game sounds with a new instrumental score on daily builds. Custom requests use reviewed tracks. For optional English narration and music settings, see [the production guide](PRODUCTION.md#publishing-checks). Quantities are placed blocks. The water line counts pours from a reusable bucket. For example, a 6 × 4 pond can take nine pours and cover 24 cells.
 
 ## How the builder moves
 

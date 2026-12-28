@@ -84,7 +84,10 @@ def previous():
             data=json.loads(response.read(2000000))
         rows=[m.groups() for a in data['artifacts']
               if (m:=re.fullmatch(r'episode-(\d{4}-\d\d-\d\d)-([a-z]+)',a['name']))]
-        return [kind for _,kind in sorted(rows,reverse=True)][:5]
+        # First episode predates the compact markers.
+        if any(a['name']=='Studio-52225724565' for a in data['artifacts']):
+            rows.append(('2026-12-28','library'))
+        return [kind for _,kind in sorted(set(rows),reverse=True)][:5]
     except Exception:
         print('History unavailable. Using the date rotation.')
         return []
@@ -121,7 +124,7 @@ def brief(day,signals=None,recent=()):
         'The construction is original scripted Luanti gameplay. Allowed choices '+json.dumps(options)+
         ' Themes with relative scores and techniques '+json.dumps({k:[scores.get(k,0),DESIGNS[k][3]] for k in choices}))
     spec,source=ask(prompt,check,default)
-    return dict(**spec,source=source,shape=shape(day),research=signals or {},recent=list(recent))
+    return dict(**spec,source=source,shape=shape(day),mirror=bool((day.toordinal()+day.toordinal()//120)%2),research=signals or {},recent=list(recent))
 
 
 def plan(day):

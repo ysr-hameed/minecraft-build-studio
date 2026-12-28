@@ -58,7 +58,7 @@ Each new design should teach a specific technique. Write short, accurate step in
 
 The default mix uses game sounds. `Tutorial.srt` contains timed build tips for the landscape edit. Upload it as an optional subtitle track after review. For a synthetic English guide, choose `slt` in Actions, add `voice=slt` to a new request or use `--voice slt`. The default is `off`. The offline voice uses FFmpeg with CMU Flite. It skips lines that cannot fit the step. The tips can therefore include text that was not spoken. The Short stays free of narration.
 
-The `music` setting accepts `auto`, `off` or `approved` in Actions, in the request file or with `--music`. Auto selects from the reviewed list by run ID. An empty list gives game sounds without music. Approved mode requires a track. One available track will repeat. The previous Juniper cue stays available in the repo but is excluded until reviewed.
+The `music` setting accepts `auto`, `off` or `approved` in Actions, in the request file or with `--music`. Daily auto mode composes a new instrumental score from synthesized sounds in score.py. For custom requests, auto selects from the reviewed list by run ID. An empty list gives game sounds without music. Approved mode requires a track. One available track will repeat. The previous Juniper cue stays available in the repo but is excluded until reviewed.
 
 Use `rights.json` only for assets the creator has reviewed for commercial use, adaptation, public source distribution and the intended platforms. Keep actual contracts and private evidence out of the public repo. For each track under `audio/`, add a tracks entry with these fields.
 

@@ -4,8 +4,16 @@ GitHub runs [Juniper Luanti recording](https://github.com/ysr-hameed/minecraft-b
 
 - Open the workflow and select **Run workflow** on main with **build** set to **daily** to film today's design manually. This also works while the schedule is paused. Running twice on the same date can repeat a build.
 - To pause the timer, set the [Actions variable](https://github.com/ysr-hameed/minecraft-build-studio/settings/variables/actions) `JUNIPER_DAILY` to `off`. Delete it to resume. GitHub may disable schedules after 60 days without repository activity. Check the Actions tab if runs stop.
-- The daily series uses eight hall designs, six side features, two sizes and four path lengths. The 384 base combinations repeat. Each day the planner offers three projects from this set. The model compares the opening shot, the night view and a lesson from each design. It picks one, with a local choice if the network is unavailable. This is a creative choice without live search or trend data. Some share a floor plan. A commissioned building still needs its own measured plan. The schedule ignores request.txt.
-- One plan drives both layouts. The game checks reach, line of sight and support. The planner checks the walk from the porch to both rooms and the side path. The builder can fly for high work. The tutorial shows the blocks and counts. Music stays off until a reviewed track is available.
+- The scheduled planner reads the public upload feeds of ten Minecraft builders. It checks titles from the last 42 days against twelve themes, weighs views per day and recent uploads, and caps each channel’s influence. This is a sample of builder activity. It does not measure global search volume. Only aggregate theme scores enter the model prompt. It never downloads other creators’ recordings, music or plans.
+- The planner skips up to five recent themes using the most recent 100 GitHub artifacts. It cycles through 120 sets of dimensions and alternates the staircase and wing between sides. The buildings share a two-storey core. Each combines its own roof, wing, furniture and exterior details. Themes and layouts can eventually recur. A date rotation and local captions are available if the feeds or model fail.
+- Each design checks access to the hall, side room, stair landing, upstairs gallery and balcony. It also checks light positions, structural posts, door clearance, block placement and both camera layouts. The tutorial retains all steps and material cards. The Short uses selected shots. A failed design triggers another planning attempt before recording.
+- Daily auto music uses the local Juniper synthesizer. The date and plan determine the notes, tempo, percussion and sound. The tutorial and Short get different arrangements. The vertical edit is shared by YouTube and Instagram. No third-party songs, samples, subscriptions or extra keys are needed. The generator cannot promise immunity from mistaken copyright claims.
+
+## Publishing and questions
+
+The scheduled workflow publishes the public tutorial first. Its confirmed YouTube URL and exact title go at the top of both vertical captions. YouTube Shorts descriptions display plain text. If the public URL is missing, the workflow stops before either vertical upload. Private and unlisted links stay private. The saved Social.json contains the drafts before the public URL exists.
+
+The separate [questions workflow](../.github/workflows/community.yml) checks up to 15 recent episode threads every six hours. It only answers simple English requests about the full tutorial, game name or total placements. It uses the matching tutorial description for the count and URL. It skips replies, hidden comments, the owner and existing conversations. It sends up to eight answers per check, one per viewer per platform, with a stable request key per comment. It does not message users privately, like or delete anything, log comments, or send them to CoArena. Set `BLOCKSAAZ_REPLIES=off` to stop replies. Pushes and manual checks only read.
 
 ## Optional model
 
@@ -31,4 +39,4 @@ python3 daily.py
 python3 review_plan.py --blueprint Blueprint.json
 ```
 
-The **Check daily builds** action tests the planner and both camera layouts without a secret or a recording. If a production job fails, open the first failed step. Fix invalid blocks or blocked paths in the design. For a temporary runner failure, use GitHub's retry for failed jobs. Keep the recording ID with both files.
+The **BlockSaaz daily research and checks** workflow tries live research, captions and audio without posting. The **Check daily builds** action tests the planner and both camera layouts without a secret or a recording. If a production job fails, open the first failed step. Fix invalid blocks or blocked paths in the design. For a temporary runner failure, use GitHub's retry for failed jobs. Keep the recording ID with both files.

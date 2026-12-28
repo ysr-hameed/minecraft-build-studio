@@ -55,6 +55,7 @@ class DailyTests(TestCase):
         furniture=[c for c in doc['clicks'] if c.get('indoors')]
         self.assertTrue(furniture)
         self.assertTrue(all(not c['flight'] and c['stride'][1]>=.51 for c in furniture))
+        self.assertEqual(len(doc['architecture']['destinations']),5)
         r,t,*_=spec['shape']
         for x,z in [(-r,-t),(r,t)]:
             self.assertEqual([y for c in doc['clicks'] for a,y,b in [c['place']]

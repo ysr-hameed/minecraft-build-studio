@@ -13,7 +13,8 @@ from media import attribution
 
 class Publishing(TestCase):
     def setUp(self):
-        quiet=mock.patch('builtins.print')
+        output=print
+        quiet=mock.patch('builtins.print',side_effect=lambda *a,**kw:output(*a,**kw) if 'file' in kw else None)
         quiet.start()
         self.addCleanup(quiet.stop)
         env=mock.patch.dict(os.environ,dict(GITHUB_RUN_ID='22',GITHUB_SHA='test',
@@ -181,7 +182,7 @@ class Publishing(TestCase):
         for question,expected in [('Where is the full tutorial?',link),('Is this Minecraft?','Luanti'),
                                    ('How many blocks did you use?','1,125')]:
             self.assertIn(expected,c.answer(question,link,1125))
-        for text in ('tutorial is bad','how many blocks of gold?', 'like my channel','nice','what game? https://example.org'):
+        for text in ('tutorial is bad','video','how many blocks of gold?', 'like my channel','nice','what game? https://example.org'):
             self.assertIsNone(c.answer(text,link,1125))
         row={'platform':'youtube','canReply':True,'from':dict(id='user',isOwner=False),'id':'one'}
         self.assertTrue(c.eligible(row,'youtube'))
@@ -208,3 +209,48 @@ class Publishing(TestCase):
             if live:self.assertIn('https://youtu.be/abcdefghijk',writes[0].kwargs['body']['text'])
         os.environ['GITHUB_EVENT_NAME']='push'
         with self.assertRaises(app.Stop):c.scan(True)
+
+    def test_tutorial_output_to_both_vertical_posts(self):
+        from social import drafts
+        from score import manifest
+        day=dt.datetime.now(dt.timezone(dt.timedelta(hours=5,minutes=30))).date().isoformat()
+        doc=dict(title='Red Inn',clicks=[],shots=[],daily=dict(date=day,kind='inn',shape=[5,4,0,2,5]))
+        doc['media']=dict(track=manifest(doc))
+        info=doc['recording']=recording(doc,'daily:'+day,'Daily 22','22','test')
+        (self.root/'Plan.json').write_text(json.dumps(doc))
+        for i,(layout,name) in enumerate((('World','Tutorial.mp4'),('Portrait','Short.mp4'))):
+            (self.root/layout).mkdir()
+            movie=(marker(info)+layout).encode()
+            (self.root/name).write_bytes(movie)
+            receipt=dict(recording=info,file=name,sha256=digest(movie),visual=str(i)*64)
+            (self.root/layout/'Export.json').write_text(json.dumps(receipt))
+        data=drafts(doc,[],[dict(frames=1225)])
+        (self.root/'Social.json').write_text(json.dumps(data))
+        os.environ.update(BLOCKSAAZ_PUBLISH='zernio',ZERNIO_API_KEY='fake',GITHUB_OUTPUT=str(self.root/'out'))
+        old=Path.cwd()
+        os.chdir(self.root)
+        self.addCleanup(os.chdir,old)
+        with mock.patch.object(app,'package',side_effect=lambda root,k:app.verify_recording(self.root,k,'22','test')):
+            for kind in ('youtube_tutorial','youtube_short','instagram_reel'):
+                platform=kind.split('_')[0]
+                (self.root/'claim.txt').write_text('blocksaaz-'+day+'-'+kind)
+                url='https://media.zernio.com/temp/movie.mp4'
+                dest=dict(platform=platform,accountId='owner',status='published',
+                          platformPostUrl='https://www.youtube.com/watch?v=abcdefghijk')
+                self.api.side_effect=[dict(data=[dict(id='owner',platform=platform,username='blocksaaz')]),
+                    dict(id='upload',uploadUrl='https://demo.r2.cloudflarestorage.com/video',url=url),
+                    None,dict(url=url,status='completed'),dict(id='receipt',status='published',platforms=[dest])]
+                app.main('post',kind)
+                text=self.api.call_args.kwargs['body']['content']
+                if kind=='youtube_tutorial':
+                    key,link=(self.root/'out').read_text().strip().split('=',1)
+                    self.assertEqual((key,link),('tutorial','https://youtu.be/abcdefghijk'))
+                    os.environ.update(TUTORIAL_LINK=link,REQUIRE_TUTORIAL='yes')
+                else:
+                    self.assertIn(link,text)
+                    self.assertIn(data['youtube_tutorial']['title'],text)
+                    self.assertIn(attribution(doc),text)
+        os.environ['TUTORIAL_LINK']=''
+        with self.assertRaises(app.Stop):app.verify_recording(self.root,'instagram_reel','22','test')
+        os.environ.update(BLOCKSAAZ_YT_VISIBILITY='unlisted',TUTORIAL_LINK=link)
+        self.assertNotIn(link,app.verify_recording(self.root,'instagram_reel','22','test')[2]['caption'])

@@ -10,7 +10,7 @@ import random
 def manifest(doc):
     key=doc['daily']['date']+'|'+doc['title']+'|'+str(doc['daily']['shape'])
     return dict(generator='juniper-v1',seed=hashlib.sha256(key.encode()).hexdigest()[:16],
-                ai=True,credit='Original music by BlockSaaz · generated in Juniper',
+                ai=True,credit='Original music · BlockSaaz, generated in Juniper',
                 evidence='Juniper score.py v1, oscillators and generated percussion only')
 
 def arrange(track,rate,entry,short,events):

@@ -63,7 +63,14 @@ def rank(feeds,now):
 
 def research():
     with ThreadPoolExecutor(3) as pool:
-        data=rank(list(pool.map(feed,CHANNELS)),datetime.now(timezone.utc))
+        feeds=list(pool.map(feed,CHANNELS))
+        missing=[i for i,rows in enumerate(feeds) if not rows]
+        if missing:
+            import time
+            time.sleep(3)
+            for i,rows in zip(missing,pool.map(feed,[CHANNELS[i] for i in missing])):
+                feeds[i]=rows
+        data=rank(feeds,datetime.now(timezone.utc))
     print('Public feed signals',json.dumps(data))
     return data
 
