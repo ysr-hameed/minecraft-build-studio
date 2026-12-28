@@ -8,11 +8,11 @@ from plates import drawing
 from supplies import name, pages, step_groups, tally
 
 INK = '#f6f7f6'
-ACCENT = '#acdeb5'
+ACCENT = '#ffe09a'
 MUTED = '#c3ccca'
 PANEL = '#1c2325'
 LINE = '#465051'
-HUD = (16, 21, 22, 215)
+HUD = (12, 12, 12, 184)
 SIZE = (1280, 720)
 
 
@@ -148,21 +148,19 @@ def opening(art, doc):
     return im
 
 
-PHASE = {'Shell':'Walls', 'Access':'Stairs', 'Upper':'Upper floor',
-         'Interior':'Inside', 'Exterior':'Outside'}
-
-
 def gameplay(art, idx, count, phase, note, items):
     im = Image.new('RGBA',SIZE)
     pen = ImageDraw.Draw(im)
-    lines = wrap(note,23,960)
-    title = f'Step {idx} of {count}   ·   {PHASE.get(phase,phase)}'
-    width = min(1200, math.ceil(max(font(18).getlength(title),
-                     *(font(23).getlength(t) for t in lines)))+38)
-    pen.rectangle((32,28,32+width,77+30*len(lines)),HUD)
-    write(im,50,51,title,18,ACCENT,width-34)
+    title = f'{idx} / {count}'
+    if phase.startswith('Dig '):
+        title = phase.replace('Dig · ', '')
+    offset = math.ceil(font(20).getlength(title))+78
+    lines = wrap(note,23,1210-offset)
+    right = offset+math.ceil(max(font(23).getlength(t) for t in lines))+16
+    pen.rectangle((32,28,right,48+30*len(lines)),HUD)
+    write(im,48,53,title,20,ACCENT,outline=1)
     for j,t in enumerate(lines):
-        write(im,50,82+j*30,t,23,INK,width-34)
+        write(im,offset,53+j*30,t,23,INK,right-offset-12,outline=1)
 
     # One strip for the whole step. Each batch holds at most three materials.
     if not items:return im

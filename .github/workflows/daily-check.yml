@@ -1,0 +1,48 @@
+name: Check daily builds
+on:
+  push:
+    branches: [main]
+    paths:
+      - .github/workflows/daily-check.yml
+      - .github/workflows/juniper.yml
+      - luanti/daily.py
+      - luanti/test_daily.py
+      - luanti/social.py
+permissions:
+  contents: read
+jobs:
+  preview:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Test fallback, check today's route and plan both cameras
+        working-directory: luanti
+        env:
+          JUNIPER_STYLE: grove
+        run: |
+          python3 -m unittest test_daily
+          python3 daily.py
+          python3 delivery.py stamp
+          python3 review_plan.py --blueprint Blueprint.json
+          python3 parallel.py matrix
+      - name: Check free model availability without a key
+        working-directory: luanti
+        continue-on-error: true
+        run: |
+          python3 - <<'PY'
+          from daily import MODELS, request, zero_price
+          rows = request('models')['data']
+          free = [row['id'] for row in rows if row['id'] in MODELS and zero_price(row)]
+          print('Verified free choices', free)
+          if not free:
+              print('::warning::No zero-priced models detected. Local rules will run.')
+              for row in rows:
+                  if row['id'] in MODELS:
+                      print('Public pricing fields', list(row.get('pricing', {})))
+          PY

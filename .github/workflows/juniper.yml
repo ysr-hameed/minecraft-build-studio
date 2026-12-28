@@ -3,10 +3,12 @@ on:
   push:
     branches: [main]
     paths: [luanti/request.txt]
+  schedule:
+    - cron: '45 1 * * *'  # 07:15 India time
   workflow_dispatch:
     inputs:
       build:
-        description: Luanti build idea or check
+        description: Luanti build idea, daily or check
         required: true
       retake:
         description: Authorised repeat of a previously requested design
@@ -45,7 +47,7 @@ jobs:
       parts: ${{ steps.schedule.outputs.parts }}
       style: ${{ steps.schedule.outputs.style }}
       skin: ${{ steps.schedule.outputs.skin }}
-    if: github.ref == 'refs/heads/main' && github.repository == 'ysr-hameed/minecraft-build-studio' && !github.event.repository.private && !contains(github.event.head_commit.message, '[setup-only]')
+    if: github.ref == 'refs/heads/main' && github.repository == 'ysr-hameed/minecraft-build-studio' && !github.event.repository.private && !contains(github.event.head_commit.message, '[setup-only]') && (github.event_name != 'schedule' || vars.JUNIPER_DAILY != 'off')
     runs-on: ubuntu-24.04
     timeout-minutes: 8
     steps:
@@ -56,6 +58,14 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
+      - name: Choose the daily build
+        id: daily
+        if: github.event_name == 'schedule' || inputs.build == 'daily'
+        working-directory: luanti
+        env:
+          COARENA_API_KEY: ${{ secrets.COARENA_API_KEY }}
+          COARENA_MODEL: ${{ vars.COARENA_MODEL }}
+        run: python3 daily.py
       - name: Plan and validate one shared route
         id: schedule
         working-directory: luanti
@@ -64,11 +74,11 @@ jobs:
           JUNIPER_RETAKE: ${{ inputs.retake }}
           JUNIPER_MUSIC: ${{ inputs.music }}
           JUNIPER_VOICE: ${{ inputs.voice }}
-          JUNIPER_STYLE: ${{ inputs.style }}
+          JUNIPER_STYLE: ${{ github.event_name == 'schedule' && 'grove' || inputs.style }}
           JUNIPER_BUILDER: ${{ inputs.skin }}
           SINGLE: ${{ inputs.serial }}
         run: |
-          python3 planner.py
+          if [ "${{ steps.daily.outcome }}" != success ]; then python3 planner.py; fi
           python3 delivery.py stamp
           python3 review_plan.py --blueprint Blueprint.json
           python3 parallel.py matrix >> "$GITHUB_OUTPUT"
@@ -256,6 +266,12 @@ jobs:
           test -s Studio/Review.txt
           test -s Studio/Tutorial.srt
           test -s Studio/Credits.txt
+      - name: Prepare daily YouTube and Instagram drafts
+        if: github.event_name == 'schedule' || inputs.build == 'daily'
+        env:
+          COARENA_API_KEY: ${{ secrets.COARENA_API_KEY }}
+          COARENA_MODEL: ${{ vars.COARENA_MODEL }}
+        run: python3 luanti/social.py Studio
       - uses: actions/upload-artifact@v4
         with:
           name: Studio-${{ github.run_id }}

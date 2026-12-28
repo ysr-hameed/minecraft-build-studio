@@ -1,5 +1,5 @@
 """A single placement ledger, separately framed for each aspect ratio."""
-import math
+import math, re
 from itertools import groupby
 from placement import station, arrival, travel_time, validate
 
@@ -31,6 +31,13 @@ def stage(doc, excavation=None):
         # Preserve the authored order unless a block needs support or workspace.
         # Complete a post from its base before placing the block above it.
         pending=actions[start:chap['end']]
+        # Some plans furnish rooms before closing the roof. The phase alone
+        # does not tell us where a shelf or bed should be built from.
+        indoor = chap['phase']=='interior' or (
+            chap['phase'] in ('shell','upper') and
+            bool(re.search(r'\b(beds?|pillows?|desk|table|chairs?|bookcase|bookshelves|shelves|shelf|sofa|counter|bench|benches|seed beds)\b',
+                           chap['guide'],re.I)) and
+            all(c['place'][1]>0 for c in pending))
         remaining={tuple(c['place']) for c in pending}
         for i in range(start,chap['end']):
             for j,c in enumerate(pending):
@@ -39,7 +46,7 @@ def stage(doc, excavation=None):
                 while (x,bottom-1,z) in remaining:bottom-=1
                 if bottom<y and (bottom==0 or (x,bottom-1,z) in solid):continue
                 following=pending[j+1]['place'] if j+1<len(pending) else None
-                result=station(c,solid,last,water,chap['phase']=='interior',following)
+                result=station(c,solid,last,water,indoor,following)
                 if result:break
             else:
                 raise ValueError(f"Step {chap['chapter']}: no clear standing position or exposed support for "
@@ -64,6 +71,9 @@ def stage(doc, excavation=None):
                 delay=travel_time(path,pose['stride'])+.24
             else:
                 delay=.42 if last and base!=last else (.25 if large else .28)
+            if indoor:pose['indoors']=True
+            if last and actions[i-1]['place'][::2]==c['place'][::2]:
+                delay=max(delay,.36)
             c.update(pose,cut=last is None,delay=delay)
             last=base
             if c['item']!='water_bucket':solid.add((x,y,z))

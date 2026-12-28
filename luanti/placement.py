@@ -173,6 +173,8 @@ def station(c, solid, last, water, indoor, following=None):
             if math.dist(eye,q)>4.95:
                 continue
             flying = airborne(base,solid)
+            if indoor and (h<0 or flying or h>=y):
+                continue
             if flying and (h>y or y<2 or c['item']=='water_bucket'):
                 continue
             cost = abs(math.hypot(dx,dz)-1.8)+.5*abs(h-y+1)
@@ -180,7 +182,7 @@ def station(c, solid, last, water, indoor, following=None):
                 cost += .55*abs(base[along]-q[along])
             if flying:
                 # Prefer a real floor for low work. Stay aloft along a high row.
-                cost += 1.25 if last is None or not airborne(last,solid) else .55
+                cost += 6 if last is None or not airborne(last,solid) else 4
             if last is not None:
                 cost += .42*math.dist(last,base)
                 if not walk(last,base):
@@ -275,6 +277,8 @@ def validate(doc):
             face = aim(c['eye'],q,[anchor],solid) if anchor in anchors(q,solid,pour) else None
             if not face or c.get('hit')!=face[1]:
                 raise ValueError(f'Blocked or unreachable face at action {index}, {q}')
+            if c.get('indoors') and (flying or base[1]<0 or base[1]>=q[1]):
+                raise ValueError(f'Indoor work requires a floor at action {index}')
             if not pour:
                 solid.add(q)
             seen.add(q)

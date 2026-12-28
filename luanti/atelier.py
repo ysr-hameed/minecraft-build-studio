@@ -47,7 +47,7 @@ def hall(spec,wall,roof):
     use={'library':'bookshelf','cafe':'birch_planks','workshop':'iron_block','greenhouse':hedge,
          'shrine':gold,'station':cedar,'observatory':'bookshelf','cottage':'bookshelf'}[kind]
     tip={'library':'shelves','cafe':'serving counter','workshop':'tool bench','greenhouse':'seed beds',
-         'shrine':'offering table','station':'ticket desk','observatory':'charts shelf','cottage':'bookcase'}[kind]
+         'shrine':'offering table','station':'ticket desk','observatory':'map shelf','cottage':'bookcase'}[kind]
     step('shell',f'Put the {tip} along the back wall. Add a lamp at each end.',
          b(use,-3,1,-3,7,3 if kind in ('library','observatory') else 1),
          *[b(light,x,1,-3) for x in (-4,4)])
@@ -58,13 +58,13 @@ def hall(spec,wall,roof):
         step('shell','Put a desk, a lamp and a seat in the side room.',
              b(post,-r-4,1,-1,1,1,3),b(light,-r-4,2,-1),b(trim,-r-2,1,0))
     if kind=='greenhouse':
-        step('shell','Space two planted beds along the aisle. Alternate light and dark leaves.',
+        step('shell','Make two garden beds. Switch between light and dark leaves.',
              *[b(m,x,1,z) for x in (-3,3) for z,m in enumerate([hedge,'birch_leaves',hedge,'birch_leaves'],-1)])
     elif kind=='shrine':
-        step('shell','Frame a sun disc with twin vertical rows of lights.',
+        step('shell','Put a gold sun between two rows of lights.',
              *[b(light,x,2,-3,1,3) for x in (-2,2)],b(gold,-1,3,-3,3))
     else:
-        step('shell','Set two benches along the main aisle. Leave the centre open.',
+        step('shell','Put a bench on each side. Keep the middle clear.',
              *[b(cedar,x,1,0,1,1,3) for x in (-3,3)])
     step('upper','Join the walls with beams at level 6. Keep the middle open.',
          *ring(post,-r,6,-4,n,9))
@@ -80,7 +80,7 @@ def hall(spec,wall,roof):
         step('upper','Extend the roof one block past each wall. Add a gold tip.',
              b(roof,-r-6,13,-3,7,1,7),b(roof,-r-5,14,-2,5,1,5),b(trim,-r-4,15,-1,3,1,3),b(gold,-r-3,16,0,1,2))
     elif kind=='observatory':
-        step('upper','Raise a telescope on the side deck. Step its barrel up toward the west.',
+        step('upper','Build the telescope on the side roof. Point it up to the left.',
              b(gold,-r-3,6,0,1,2),b(dark,-r-4,8,0,3),b(gold,-r-4,9,0),b(dark,-r-6,9,0,2),b(glass,-r-6,10,0))
     else:
         step('upper','Add a glass railing around the terrace. Put a lamp on one corner.',

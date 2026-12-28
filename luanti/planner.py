@@ -82,6 +82,12 @@ def resolve(idea,model=None):
             extra=set(data)-{'steps','title','architecture','excavation','social','topics'}
             if extra:
                 raise Unsupported('Unknown plan fields: '+', '.join(sorted(extra)))
+            if not isinstance(data['steps'],list):
+                raise ValueError('Use a list of steps')
+            for i,step in enumerate(data['steps'],1):
+                if (not isinstance(step,list) or len(step)!=3 or
+                        not all(isinstance(t,str) for t in step[:2]) or not isinstance(step[2],list)):
+                    raise ValueError(f'Step {i} needs [phase, instruction, boxes]. Put step names in topics.')
             return dict(title=data['title'],social=social(data['title']),chapters=[
                 dict(phase=p,guide=g,ops=ops,view='observer',side=0) for p,g,ops in data['steps']])
         if 'chapters' in data:return data

@@ -20,7 +20,8 @@ def fingerprint(data):
 def recording(doc,idea,request,run,sha):
     return dict(run_id=str(run),commit=sha,idea=idea,take=request,
                 title=doc['title'],actions=fingerprint(doc['clicks']),
-                production=fingerprint([doc.get('media'),doc.get('review'),doc.get('shots'),doc.get('architecture')]))
+                production=fingerprint([doc.get('media'),doc.get('review'),doc.get('shots'),doc.get('architecture')] +
+                                       ([doc['daily']] if 'daily' in doc else [])))
 
 
 def marker(info):
@@ -70,6 +71,9 @@ def stamp():
     lines=Path('request.txt').read_text().splitlines()
     run=os.environ['GITHUB_RUN_ID']
     manual=os.getenv('IDEA','').strip()
+    daily=doc.get('daily')
+    if daily:
+        manual='daily:'+daily['date']
     if not manual and (len(lines)<2 or not lines[1].strip()):
         raise ValueError('Add a unique take ID to line two of request.txt')
     from media import settings
@@ -80,7 +84,7 @@ def stamp():
     doc['review']=check_submission(doc,idea,retake,manual=bool(manual))
     print('Design review',doc['review'])
     doc['recording']=recording(doc,idea,
-                               'Dispatch '+run if manual else lines[1].strip(),run,os.environ['GITHUB_SHA'])
+                               ('Daily ' if daily else 'Dispatch ')+run if manual else lines[1].strip(),run,os.environ['GITHUB_SHA'])
     path.write_text(json.dumps(doc))
 
 
