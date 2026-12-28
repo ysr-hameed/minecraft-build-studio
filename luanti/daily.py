@@ -74,23 +74,9 @@ def ask(prompt, validate, fallback):
 
 
 def previous():
-    # Read only date and theme markers. No usernames, comments or saved worlds.
-    token=os.environ.pop('HISTORY_TOKEN','')
-    if not token:return []
-    try:
-        req=Request('https://api.github.com/repos/ysr-hameed/minecraft-build-studio/actions/artifacts?per_page=100',
-                    headers={'Authorization':'Bearer '+token,'User-Agent':'BlockSaaz'})
-        with build_opener(NoRedirect).open(req,timeout=12) as response:
-            data=json.loads(response.read(2000000))
-        rows=[m.groups() for a in data['artifacts']
-              if (m:=re.fullmatch(r'episode-(\d{4}-\d\d-\d\d)-([a-z]+)',a['name']))]
-        # First episode predates the compact markers.
-        if any(a['name']=='Studio-52225724565' for a in data['artifacts']):
-            rows.append(('2026-12-28','library'))
-        return [kind for _,kind in sorted(set(rows),reverse=True)][:5]
-    except Exception:
-        print('History unavailable. Using the date rotation.')
-        return []
+    from novelty import history
+    data, _ = history(os.getenv('HISTORY_TOKEN'))
+    return [row['kind'] for row in data['builds']]
 
 
 def shape(day):
@@ -104,7 +90,9 @@ def brief(day,signals=None,recent=()):
     scores=(signals or {}).get('scores',{})
     offset=day.toordinal()%len(KINDS)
     rotation=KINDS[offset:]+KINDS[:offset]
-    choices=[k for k in rotation if k not in recent] or list(rotation)
+    choices=[k for k in rotation if k not in recent]
+    if not choices:
+        raise ValueError('All current design families have been used')
     choices.sort(key=lambda k:-scores.get(k,0))
     hot=[k for k in choices if scores.get(k,0)>0]
     # Keep all eligible designs on the table, even with sparse feeds.
@@ -130,7 +118,13 @@ def brief(day,signals=None,recent=()):
 def plan(day):
     from trends import research
     live=os.getenv('DAILY_RESEARCH')=='on'
-    recent=previous()
+    from novelty import history, signature, check, reserve
+    archive, _ = history(os.getenv('HISTORY_TOKEN'))
+    recent = [row['kind'] for row in archive['builds']]
+    if os.getenv('GITHUB_EVENT_NAME') == 'schedule' and any(row['date'] == day.isoformat() for row in archive['builds']):
+        return skip('An episode is already reserved for today. Retry its unfinished jobs.')
+    if all(kind in recent for kind in KINDS):
+        return skip('All current design families have been used. New architecture is needed.')
     spec=brief(day,research() if live else {},recent)
     os.environ.pop('COARENA_API_KEY',None)
     choices=[spec['kind']]+[k for k in KINDS if k!=spec['kind'] and k not in recent]
@@ -141,17 +135,38 @@ def plan(day):
             raw=build(option)
             doc=compile_plan(json.dumps(raw))
             compare(doc,ROOT/'plans')
+            doc['daily']=dict(date=day.isoformat(),**option)
+            doc['novelty']=check(signature(doc),archive)
             if not 800<=len(doc['clicks'])<=2200 or len(doc['shots'])<30:
                 raise ValueError('Check the scale of the lesson.')
             break
         except (ValueError,subprocess.CalledProcessError) as e:
             print('Skipping invalid design',kind,type(e).__name__)
-    else:raise ValueError('No daily design passed the planner')
+    else:return skip('No fresh design passed the structure and lesson checks.')
     doc['daily']=dict(date=day.isoformat(),**option)
+    if os.getenv('GITHUB_EVENT_NAME') == 'schedule':
+        reserve(doc, os.environ['HISTORY_TOKEN'])
     Path('Blueprint.json').write_text(json.dumps(doc))
     Path('DailyPlan.json').write_text(json.dumps(raw,indent=2)+'\n')
     print(day,doc['title'],len(doc['clicks']),'actions')
 
 
+def skip(reason):
+    # A previous local file can never become today's fallback upload.
+    for name in ('Blueprint.json', 'DailyPlan.json'):
+        Path(name).unlink(missing_ok=True)
+    print('SKIPPED:', reason)
+    if os.getenv('GITHUB_OUTPUT'):
+        with open(os.environ['GITHUB_OUTPUT'], 'a') as out:
+            print('skip=true', file=out)
+    if os.getenv('GITHUB_STEP_SUMMARY'):
+        with open(os.environ['GITHUB_STEP_SUMMARY'], 'a') as out:
+            print('No video today. '+reason, file=out)
+
+
 if __name__=='__main__':
-    plan(dt.datetime.now(IST).date())
+    try:
+        plan(dt.datetime.now(IST).date())
+    except Exception as error:
+        # Never turn missing/corrupt history or an uncertain write into a reset.
+        raise SystemExit('Daily planning stopped ('+type(error).__name__+'). No upload is allowed.') from None

@@ -58,6 +58,8 @@ def finish(folder):
     # Hash decoded frames, so changing metadata cannot disguise the same edit.
     sign_export(root,doc,target,tags,digest(raw))
     if not portrait:
+        from thumbnail import generate
+        generate(movie, doc, edit, root)
         mods=Path(__file__).resolve().parent/'.runtime/games/minetest_game/mods'
         folder=root/'Guide'/'Licenses'
         folder.mkdir(parents=True,exist_ok=True)

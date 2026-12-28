@@ -31,6 +31,7 @@ class Publishing(TestCase):
         self.root=Path(directory.name)
         self.movie=self.root/'Short.mp4'
         self.movie.write_bytes(b'test')
+        (self.root/'Thumbnail.jpg').write_bytes(b'test-thumbnail')
 
     def test_reject_wrong_accounts(self):
         self.api.side_effect=[dict(access_token='o'),dict(items=[dict(id='other')]),
@@ -87,7 +88,9 @@ class Publishing(TestCase):
             (self.root/layout/'Export.json').write_text(json.dumps(receipt))
         social=dict(run_id='22',instagram_reel=dict(file='Short.mp4',caption=attribution(doc)))
         (self.root/'Social.json').write_text(json.dumps(social))
-        self.assertEqual(app.package(self.root,'instagram_reel')[1],self.movie)
+        with mock.patch('novelty.verify') as gate:
+            self.assertEqual(app.package(self.root,'instagram_reel')[1],self.movie)
+            gate.assert_called_once()
         os.environ['GITHUB_RUN_ID']='23'
         with self.assertRaises(ValueError):app.package(self.root,'instagram_reel')
         os.environ['GITHUB_RUN_ID']='22'
@@ -115,19 +118,28 @@ class Publishing(TestCase):
             self.api.reset_mock()
             url='https://media.zernio.com/temp/video.mp4'
             signed='https://demo.r2.cloudflarestorage.com/temp/movie?signature=test'
-            self.api.side_effect=[dict(id='abc',uploadUrl=signed,url=url),None,dict(status='completed',url=url),
+            thumbnail=[]
+            if kind=='youtube_tutorial':
+                (self.root/'Thumbnail.jpg').write_bytes(b'jpeg-test')
+                thumbnail=[dict(id='thumb',uploadUrl=signed,url='https://media.zernio.com/thumb.jpg'),None,dict(status='completed',url='https://media.zernio.com/thumb.jpg')]
+            self.api.side_effect=[dict(id='abc',uploadUrl=signed,url=url),None,dict(status='completed',url=url),*thumbnail,
                                   dict(id='post',status='scheduled'),dict(id='post',status='published',
                                   platforms=[dict(platform=platform,status='published')])]
             draft=dict(caption='Reel',title='Test',description='Tutorial',tags=['Luanti'])
             app.zernio_post(self.movie,draft,('test','account'),'2026-12-29',kind,False)
-            start,put,finish,create,poll=self.api.call_args_list
+            start,put,finish=self.api.call_args_list[:3]
+            create,poll=self.api.call_args_list[-2:]
             self.assertEqual(put.args,(signed,))
             self.assertEqual(put.kwargs,dict(file=self.movie,method='PUT',empty=True))
             self.assertEqual(poll.args,(app.ZERNIO+'posts/post','test'))
             keys.add(create.kwargs['headers']['Idempotency-Key'])
             data=create.kwargs['body']
             self.assertTrue(data['publishNow'])
-            self.assertEqual(data['mediaItems'],[dict(type='video',url=url)])
+            expected=dict(type='video',url=url)
+            if kind=='youtube_tutorial':
+                expected['thumbnail']='https://media.zernio.com/thumb.jpg'
+                self.assertEqual(self.api.call_args_list[4].kwargs['headers'],{'Content-Type':'image/jpeg'})
+            self.assertEqual(data['mediaItems'],[expected])
             dest=data['platforms'][0]
             self.assertEqual(dest['platform'],platform)
             self.assertEqual(dest['accountId'],'account')
@@ -237,9 +249,13 @@ class Publishing(TestCase):
                 url='https://media.zernio.com/temp/movie.mp4'
                 dest=dict(platform=platform,accountId='owner',status='published',
                           platformPostUrl='https://www.youtube.com/watch?v=abcdefghijk')
+                thumbnail=[]
+                if kind=='youtube_tutorial':
+                    thumbnail=[dict(id='thumb',uploadUrl='https://demo.r2.cloudflarestorage.com/thumbnail',url='https://media.zernio.com/thumb.jpg'),
+                               None,dict(url='https://media.zernio.com/thumb.jpg',status='completed')]
                 self.api.side_effect=[dict(data=[dict(id='owner',platform=platform,username='blocksaaz')]),
                     dict(id='upload',uploadUrl='https://demo.r2.cloudflarestorage.com/video',url=url),
-                    None,dict(url=url,status='completed'),dict(id='receipt',status='published',platforms=[dest])]
+                    None,dict(url=url,status='completed'),*thumbnail,dict(id='receipt',status='published',platforms=[dest])]
                 app.main('post',kind)
                 text=self.api.call_args.kwargs['body']['content']
                 if kind=='youtube_tutorial':

@@ -20,6 +20,7 @@ jobs:
         with:
           persist-credentials: false
       - name: Plan a fresh two-storey build from live signals
+        id: daily
         env:
           COARENA_API_KEY: ${{ secrets.COARENA_API_KEY }}
           COARENA_MODEL: ${{ vars.COARENA_MODEL }}
@@ -27,11 +28,13 @@ jobs:
           DAILY_RESEARCH: 'on'
         run: python3 daily.py
       - name: Check placement and framing in both layouts
+        if: steps.daily.outputs.skip != 'true'
         run: |
           python3 delivery.py stamp
           python3 review_plan.py --blueprint Blueprint.json
           python3 parallel.py matrix
       - name: Check both original scores in the mixer
+        if: steps.daily.outputs.skip != 'true'
         run: |
           sudo apt-get update -qq
           sudo apt-get install -y -qq python3-numpy
@@ -52,6 +55,7 @@ jobs:
           assert len(hashes)==2
           PY
       - name: Verify captions and tutorial link formatting without posting
+        if: steps.daily.outputs.skip != 'true'
         env:
           COARENA_API_KEY: ${{ secrets.COARENA_API_KEY }}
           COARENA_MODEL: ${{ vars.COARENA_MODEL }}

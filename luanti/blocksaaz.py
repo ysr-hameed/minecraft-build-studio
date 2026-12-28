@@ -120,6 +120,9 @@ def send_youtube(file,copy,auth,synthetic):
     result=api(session,token,file=file,method='PUT')
     ensure(result.get('id') and result['snippet']['channelId']==channel,'Check the uploaded video in Studio')
     ensure(result['status']['privacyStatus']==privacy,'Uploaded with different visibility. Check YouTube Studio.')
+    if file.name == 'Tutorial.mp4':
+        api('https://www.googleapis.com/upload/youtube/v3/thumbnails/set?videoId='+result['id'],
+            token, file=file.parent/'Thumbnail.jpg', method='POST', headers={'Content-Type':'image/jpeg'})
     return 'https://www.youtube.com/watch?v='+result['id'] if privacy=='public' else ''
 
 
@@ -156,7 +159,11 @@ def scheduled():
 
 def package(root,kind):
     scheduled()
-    return verify_recording(root,kind,os.environ['GITHUB_RUN_ID'],os.environ['GITHUB_SHA'])
+    result = verify_recording(root,kind,os.environ['GITHUB_RUN_ID'],os.environ['GITHUB_SHA'])
+    from novelty import verify
+    doc = json.loads((root/'Plan.json').read_text())
+    verify(root, doc, secret('GH_TOKEN'))
+    return result
 
 
 def youtube_id(link):
@@ -247,22 +254,28 @@ def zernio_post(file,copy,auth,day,kind,synthetic,*,draft=False):
         return api(ZERNIO+path,key,method='POST',body=payload,
                    headers={'Idempotency-Key':str(request_id)})
 
-    size=file.stat().st_size
-    ensure(0<size<=(300000000 if ig else 5000000000),'Check video size for Zernio')
-    print('Requesting video upload for',kind)
-    upload=write('media/uploads','open',dict(filename=file.name,contentType='video/mp4',size=size))
-    uid=upload['id']
-    addr=urlsplit(upload['uploadUrl'])
-    ensure(re.fullmatch(r'[A-Za-z0-9_-]+=*',uid) and addr.scheme=='https' and
-           re.fullmatch(r'[a-zA-Z0-9.-]+[.]r2[.]cloudflarestorage[.]com',addr.netloc),
-           'Unexpected Zernio storage address')
-    # The presigned URL authenticates the PUT. Keep the API key on api.zernio.com.
-    print('Sending MP4',size,'bytes')
-    api(upload['uploadUrl'],file=file,method='PUT',empty=True)
-    done=write('media/uploads/'+uid+'/complete','complete')
-    ensure(done.get('status')=='completed' and done.get('url')==upload.get('url')
-           and urlsplit(done['url']).scheme=='https','Zernio did not confirm the video')
-    body['mediaItems']=[dict(type='video',url=done['url'])]
+    def transfer(asset, content_type, prefix=''):
+        size=asset.stat().st_size
+        limit=2000000 if prefix else (300000000 if ig else 5000000000)
+        ensure(0<size<=limit,'Check media size for Zernio')
+        upload=write('media/uploads',prefix+'open',dict(filename=asset.name,contentType=content_type,size=size))
+        uid=upload['id']
+        addr=urlsplit(upload['uploadUrl'])
+        ensure(re.fullmatch(r'[A-Za-z0-9_-]+=*',uid) and addr.scheme=='https' and
+               re.fullmatch(r'[a-zA-Z0-9.-]+[.]r2[.]cloudflarestorage[.]com',addr.netloc),
+               'Unexpected Zernio storage address')
+        # Only the signed storage URL authenticates this PUT.
+        extra={'headers':{'Content-Type':content_type}} if prefix else {}
+        api(upload['uploadUrl'],file=asset,method='PUT',empty=True,**extra)
+        done=write('media/uploads/'+uid+'/complete',prefix+'complete')
+        ensure(done.get('status')=='completed' and done.get('url')==upload.get('url')
+               and urlsplit(done['url']).scheme=='https','Zernio did not confirm the media')
+        return done['url']
+
+    media=dict(type='video',url=transfer(file,'video/mp4'))
+    if kind=='youtube_tutorial':
+        media['thumbnail']=transfer(file.parent/'Thumbnail.jpg','image/jpeg','thumbnail-')
+    body['mediaItems']=[media]
     print('Video received. Saving draft.' if draft else 'Video received. Submitting post.')
     post=write('posts','publish',body)
     pid=post['id']
