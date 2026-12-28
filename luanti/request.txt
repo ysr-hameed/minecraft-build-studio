@@ -1,4 +1,4 @@
-plan:lantern-pine-house
-Take 7605465a7b3a
+plan:aurora-glasshouse-observatory
+Take 75b5d182160e
 style=woodland
 skin=ember
