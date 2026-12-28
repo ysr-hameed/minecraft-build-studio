@@ -1,0 +1,40 @@
+name: BlockSaaz daily research and checks
+on:
+  push:
+    branches: [main]
+    paths: [.github/workflows/series.yml, luanti/trends.py]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  preview:
+    if: github.repository == 'ysr-hameed/minecraft-build-studio' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    defaults:
+      run:
+        working-directory: luanti
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Check public build feeds
+        run: python3 trends.py
+      - name: Check account access for comment threads without replying
+        env:
+          ZERNIO_API_KEY: ${{ secrets.ZERNIO_API_KEY }}
+        run: |
+          python3 - <<'PY'
+          import blocksaaz as b
+          for platform in ('youtube','instagram'):
+              key,aid=b.zernio_account(platform)
+              try:
+                  rows=b.api(b.ZERNIO+'posts?status=published&limit=10',key)['data']
+                  hits=[(r['id'],d) for r in rows for d in r['platforms'] if d.get('accountId')==aid]
+                  print(platform,'matching posts',len(hits))
+                  if hits:
+                      pid,d=hits[0]
+                      comments=b.api(b.ZERNIO+'comments?'+b.urlencode(dict(accountId=aid,postId=pid)),key)
+                      print(platform,'comment read ok',len(comments['data']))
+              except b.Stop as e: print(str(e))
+          PY
