@@ -13,6 +13,9 @@ from media import attribution
 
 class Publishing(TestCase):
     def setUp(self):
+        quiet=mock.patch('builtins.print')
+        quiet.start()
+        self.addCleanup(quiet.stop)
         env=mock.patch.dict(os.environ,dict(GITHUB_RUN_ID='22',GITHUB_SHA='test',
             GITHUB_REPOSITORY=app.REPO,GITHUB_REF='refs/heads/main',GITHUB_EVENT_NAME='schedule',
             BLOCKSAAZ_PUBLISH='both',BLOCKSAAZ_YT_CLIENT_ID='client',BLOCKSAAZ_YT_CLIENT_SECRET='secret',
@@ -89,3 +92,63 @@ class Publishing(TestCase):
         os.environ['GITHUB_RUN_ID']='22'
         self.movie.write_bytes(b'changed')
         with self.assertRaises(ValueError):app.package(self.root,'instagram_reel')
+
+    def test_zernio_connection_check_is_read_only(self):
+        os.environ.update(CHECK_PROVIDER='zernio',ZERNIO_API_KEY='test')
+        row=dict(id='account',platform='youtube',username='@BlockSaaz',isActive=True)
+        self.api.return_value=dict(data=[row])
+        app.main('check','youtube_short')
+        self.api.assert_called_once_with(app.ZERNIO+'accounts?platform=youtube&limit=10','test')
+        for rows in ([],[row,row],[dict(row,username='other')],[dict(row,platform='instagram')],
+                     [dict(row,isActive=False)],[dict(row,isParked=True)]):
+            self.api.return_value=dict(data=rows)
+            with self.assertRaises(app.Stop):app.main('check','youtube_short')
+        self.assertTrue(all(not c.kwargs for c in self.api.call_args_list))
+
+    @mock.patch('blocksaaz.time.sleep')
+    def test_zernio_three_destinations(self,sleep):
+        os.environ.update(BLOCKSAAZ_YT_VISIBILITY='private',BLOCKSAAZ_YT_KIDS='no')
+        keys=set()
+        for kind in app.FILES:
+            platform=kind.split('_')[0]
+            self.api.reset_mock()
+            url='https://media.zernio.com/temp/video.mp4'
+            signed='https://demo.r2.cloudflarestorage.com/temp/movie?signature=test'
+            self.api.side_effect=[dict(id='abc',uploadUrl=signed,url=url),None,dict(status='completed',url=url),
+                                  dict(id='post',status='scheduled'),dict(id='post',status='published',
+                                  platforms=[dict(platform=platform,status='published')])]
+            draft=dict(caption='Reel',title='Test',description='Tutorial',tags=['Luanti'])
+            app.zernio_post(self.movie,draft,('test','account'),'2026-12-29',kind,False)
+            start,put,finish,create,poll=self.api.call_args_list
+            self.assertEqual(put.args,(signed,))
+            self.assertEqual(put.kwargs,dict(file=self.movie,method='PUT',empty=True))
+            self.assertEqual(poll.args,(app.ZERNIO+'posts/post','test'))
+            keys.add(create.kwargs['headers']['Idempotency-Key'])
+            data=create.kwargs['body']
+            self.assertTrue(data['publishNow'])
+            self.assertEqual(data['mediaItems'],[dict(type='video',url=url)])
+            dest=data['platforms'][0]
+            self.assertEqual(dest['platform'],platform)
+            self.assertEqual(dest['accountId'],'account')
+            if platform=='youtube':
+                self.assertEqual(dest['platformOptions']['visibility'],'private')
+                self.assertFalse(dest['platformOptions']['madeForKids'])
+                self.assertEqual(data['tags'],draft['tags'])
+            else:
+                self.assertEqual(data['content'],'Reel')
+                self.assertNotIn('tags',data)
+        self.assertEqual(len(keys),3)
+
+    def test_zernio_fails_closed(self):
+        os.environ['BLOCKSAAZ_PUBLISH']='zernio'
+        with self.assertRaisesRegex(app.Stop,'Missing ZERNIO_API_KEY'):app.zernio_account('youtube')
+        args=(self.movie,dict(caption='Reel'),('test','account'),'2026-12-29','instagram_reel',False)
+        self.api.return_value=dict(id='abc',uploadUrl='https://example.org/storage')
+        with self.assertRaisesRegex(app.Stop,'storage address'):app.zernio_post(*args)
+        self.assertEqual(self.api.call_count,1)
+        url='https://media.zernio.com/temp/video.mp4'
+        self.api.side_effect=[dict(id='abc',uploadUrl='https://demo.r2.cloudflarestorage.com/video',url=url),
+                              None,dict(url=url,status='completed'),dict(id='post',status='failed')]
+        with self.assertRaisesRegex(app.Stop,'did not publish'):app.zernio_post(*args)
+        os.environ['GITHUB_EVENT_NAME']='workflow_dispatch'
+        with self.assertRaisesRegex(app.Stop,'scheduled main'):app.main('post','instagram_reel')

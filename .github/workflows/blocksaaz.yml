@@ -2,6 +2,11 @@ name: Check BlockSaaz accounts
 on:
   workflow_dispatch:
     inputs:
+      provider:
+        description: How you connected your accounts
+        type: choice
+        options: [zernio, direct]
+        default: zernio
       platform:
         description: Verify access without uploading
         type: choice
@@ -24,8 +29,10 @@ jobs:
           persist-credentials: false
       - name: Check the signed-in owner against @blocksaaz
         env:
-          BLOCKSAAZ_YT_CLIENT_ID: ${{ startsWith(matrix.kind, 'youtube_') && secrets.BLOCKSAAZ_YT_CLIENT_ID || '' }}
-          BLOCKSAAZ_YT_CLIENT_SECRET: ${{ startsWith(matrix.kind, 'youtube_') && secrets.BLOCKSAAZ_YT_CLIENT_SECRET || '' }}
-          BLOCKSAAZ_YT_REFRESH_TOKEN: ${{ startsWith(matrix.kind, 'youtube_') && secrets.BLOCKSAAZ_YT_REFRESH_TOKEN || '' }}
-          BLOCKSAAZ_IG_PAGE_TOKEN: ${{ matrix.kind == 'instagram_reel' && secrets.BLOCKSAAZ_IG_PAGE_TOKEN || '' }}
+          CHECK_PROVIDER: ${{ inputs.provider }}
+          ZERNIO_API_KEY: ${{ inputs.provider == 'zernio' && secrets.ZERNIO_API_KEY || '' }}
+          BLOCKSAAZ_YT_CLIENT_ID: ${{ inputs.provider != 'zernio' && startsWith(matrix.kind, 'youtube_') && secrets.BLOCKSAAZ_YT_CLIENT_ID || '' }}
+          BLOCKSAAZ_YT_CLIENT_SECRET: ${{ inputs.provider != 'zernio' && startsWith(matrix.kind, 'youtube_') && secrets.BLOCKSAAZ_YT_CLIENT_SECRET || '' }}
+          BLOCKSAAZ_YT_REFRESH_TOKEN: ${{ inputs.provider != 'zernio' && startsWith(matrix.kind, 'youtube_') && secrets.BLOCKSAAZ_YT_REFRESH_TOKEN || '' }}
+          BLOCKSAAZ_IG_PAGE_TOKEN: ${{ inputs.provider != 'zernio' && matrix.kind == 'instagram_reel' && secrets.BLOCKSAAZ_IG_PAGE_TOKEN || '' }}
         run: python3 luanti/blocksaaz.py check "${{ matrix.kind }}"

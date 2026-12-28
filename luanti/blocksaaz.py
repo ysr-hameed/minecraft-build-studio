@@ -1,4 +1,4 @@
-"""Direct, owner-operated publishing for the scheduled BlockSaaz series."""
+"""Owner-operated publishing for the scheduled BlockSaaz series."""
 import datetime as dt
 import json
 import os
@@ -8,6 +8,7 @@ import subprocess
 import sys
 import tempfile
 import time
+import uuid
 from urllib.error import HTTPError
 from urllib.parse import urlencode, urlsplit
 from urllib.request import build_opener, HTTPRedirectHandler, Request
@@ -18,6 +19,7 @@ from media import attribution
 REPO='ysr-hameed/minecraft-build-studio'
 HANDLE='blocksaaz'
 GRAPH='https://graph.facebook.com/v27.0/'
+ZERNIO='https://api.zernio.com/v2/'
 YT='https://www.googleapis.com/youtube/v3/'
 UPLOAD='https://www.googleapis.com/upload/youtube/v3/videos'
 FILES={'youtube_short':'Short.mp4','youtube_tutorial':'Tutorial.mp4','instagram_reel':'Short.mp4'}
@@ -42,7 +44,7 @@ def secret(name):
     return value
 
 
-def api(url,token='',*,form=None,body=None,file=None,method=None,headers=None,location=False):
+def api(url,token='',*,form=None,body=None,file=None,method=None,headers=None,location=False,empty=False):
     h={'Accept':'application/json','User-Agent':'BlockSaaz-GitHub'}
     if token:h['Authorization']='Bearer '+token
     data=None
@@ -58,9 +60,12 @@ def api(url,token='',*,form=None,body=None,file=None,method=None,headers=None,lo
     try:
         req=Request(url,data=data,headers={**h,**(headers or {})},method=method)
         with build_opener(NoRedirect).open(req,timeout=240) as reply:
+            if empty:return
             if location:return reply.headers.get('Location','')
             return json.loads(reply.read(1000000))
     except HTTPError as e:
+        if url.startswith(ZERNIO) and e.code==402:
+            raise Stop('Zernio blocked this workspace on billing. Check the free allowance. No paid retry.') from None
         raise Stop(f'{urlsplit(url).hostname} returned HTTP {e.code}. Check permissions and limits.') from None
     finally:
         if file is not None:data.close()
@@ -175,21 +180,100 @@ def reserve(day,kind):
     with open(os.environ['GITHUB_OUTPUT'],'a') as out:print('claim='+name,file=out)
 
 
+def zernio_account(platform):
+    key=secret('ZERNIO_API_KEY')
+    response=api(ZERNIO+'accounts?platform='+platform+'&limit=10',key)
+    rows=response['data']
+    ensure(len(rows)==1 and not (response.get('pagination') or {}).get('hasMore'),
+           'Connect exactly one '+platform+' account in the BlockSaaz Zernio profile.')
+    row=rows[0]
+    ensure(row.get('platform')==platform and
+           (row.get('username') or '').strip().removeprefix('@').lower()==HANDLE,
+           'Zernio username mismatch. Check @blocksaaz in Connections.')
+    ensure(row.get('isActive') is not False and not row.get('isParked') and
+           not row.get('isDisconnected') and row.get('status') not in ('inactive','parked','disconnected'),
+           'Reconnect or unpark @blocksaaz in Zernio.')
+    ensure(re.fullmatch(r'[a-zA-Z0-9_-]+',row['id']),'Missing Zernio account ID')
+    return key,row['id']
+
+
+def zernio_post(file,copy,auth,day,kind,synthetic):
+    key,account=auth
+    ig=kind=='instagram_reel'
+    platform='instagram' if ig else 'youtube'
+    options={}
+    target=dict(platform=platform,accountId=account,platformOptions=options)
+    body=dict(content=copy['caption' if ig else 'description'],platforms=[target],publishNow=True)
+    if ig:
+        options['shareToFeed']=True
+        if synthetic:options['isAiGenerated']=True
+    else:
+        visibility=os.getenv('BLOCKSAAZ_YT_VISIBILITY') or 'public'
+        audience=os.getenv('BLOCKSAAZ_YT_KIDS','')
+        ensure(visibility in ('public','private','unlisted') and audience in ('','yes','no'),
+               'Check YouTube visibility and audience settings')
+        options.update(title=copy['title'],visibility=visibility,categoryId='20')
+        if audience:options['madeForKids']=audience=='yes'
+        if synthetic:options['containsSyntheticMedia']=True
+        body['tags']=copy['tags']
+    # A repeat for the same day and destination must not create another post.
+    def write(path,label,payload=None):
+        request_id=uuid.uuid5(uuid.NAMESPACE_URL,f'{REPO}/{day}/{kind}/{label}')
+        return api(ZERNIO+path,key,method='POST',body=payload,
+                   headers={'Idempotency-Key':str(request_id)})
+
+    size=file.stat().st_size
+    ensure(0<size<=(300000000 if ig else 5000000000),'Check video size for Zernio')
+    upload=write('media/uploads','open',dict(filename=file.name,contentType='video/mp4',size=size))
+    uid=upload['id']
+    addr=urlsplit(upload['uploadUrl'])
+    ensure(re.fullmatch(r'[A-Za-z0-9_-]+=*',uid) and addr.scheme=='https' and
+           re.fullmatch(r'[a-zA-Z0-9.-]+[.]r2[.]cloudflarestorage[.]com',addr.netloc),
+           'Unexpected Zernio storage address')
+    # The presigned URL authenticates the PUT. Keep the API key on api.zernio.com.
+    api(upload['uploadUrl'],file=file,method='PUT',empty=True)
+    done=write('media/uploads/'+uid+'/complete','complete')
+    ensure(done.get('status')=='completed' and done.get('url')==upload.get('url')
+           and urlsplit(done['url']).scheme=='https','Zernio did not confirm the video')
+    body['mediaItems']=[dict(type='video',url=done['url'])]
+    post=write('posts','publish',body)
+    pid=post['id']
+    ensure(re.fullmatch(r'[a-zA-Z0-9_-]+',pid),'Missing Zernio post ID')
+    for _ in range(40):
+        if post['status']=='published':
+            destinations=post['platforms']
+            ensure(len(destinations)==1 and destinations[0].get('platform')==platform
+                   and destinations[0].get('status')=='published',
+                   'Check the Zernio post destination')
+            print('Zernio confirmed publication for',kind)
+            return
+        ensure(post['status'] in ('scheduled','publishing','pending','processing','uploading'),
+               'Zernio did not publish. Check the post in the Zernio dashboard.')
+        time.sleep(15)
+        post=api(ZERNIO+'posts/'+pid,key)
+    raise Stop('Zernio delivery unconfirmed. Check its dashboard before retrying.')
+
+
 def main(action,kind):
     ensure(kind in FILES,'Unknown destination')
     ig=kind=='instagram_reel'
     platform='instagram' if ig else 'youtube'
+    use_zernio=(os.getenv('BLOCKSAAZ_PUBLISH')=='zernio' if action!='check'
+                else os.getenv('CHECK_PROVIDER')=='zernio')
     if action!='check':
-        ensure(action in ('prepare','post') and os.getenv('BLOCKSAAZ_PUBLISH') in ('both',platform),
+        ensure(action in ('prepare','post') and os.getenv('BLOCKSAAZ_PUBLISH') in ('both',platform,'zernio'),
                'Publishing is disabled')
         day,file,copy,synthetic=package(Path('Studio'),kind)
-    auth=instagram() if ig else youtube()
+    auth=zernio_account(platform) if use_zernio else (instagram() if ig else youtube())
     print('Verified @blocksaaz on',platform)
     if action=='check':return
     if action=='prepare':
         reserve(day,kind)
         return
     ensure(Path('claim.txt').read_text().strip()==f'blocksaaz-{day}-{kind}','Missing upload reservation')
+    if use_zernio:
+        zernio_post(file,copy,auth,day,kind,synthetic)
+        return
     (send_reel if ig else send_youtube)(file,copy,auth,synthetic)
     print('Upload accepted for @blocksaaz',kind)
 

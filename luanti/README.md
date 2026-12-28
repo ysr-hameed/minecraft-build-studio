@@ -1,6 +1,6 @@
 # Juniper for Luanti
 
-[Connect @blocksaaz for automatic YouTube and Instagram uploads](BLOCKSAAZ.md) from scheduled builds. Manual video requests stay in GitHub.
+[Connect @blocksaaz once for automatic YouTube and Instagram uploads](BLOCKSAAZ.md#easy-setup-with-zernio) from scheduled builds. Manual video requests stay in GitHub.
 
 [Daily builds and social drafts](DAILY.md) run on main at 7:15 am India time. They use the same two recording layouts. A custom idea still gets a separate design and request.
 

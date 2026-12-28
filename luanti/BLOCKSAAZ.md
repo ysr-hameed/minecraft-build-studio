@@ -2,9 +2,20 @@
 
 GitHub runs the build at 7:15 am India time and uploads after recording and checks finish. No ChatGPT session, vidIQ account, running laptop or separate video host is needed. Only the scheduled job can upload. A manual build or push produces files only.
 
-**Uploads start disabled.** Add the credentials for the platforms you want, test them, then turn on the switch in step 3. The publisher accepts only [YouTube @blocksaaz](https://www.youtube.com/@blocksaaz) and [Instagram @blocksaaz](https://www.instagram.com/blocksaaz/). If a handle changes, publishing to that platform stops.
+## Easy setup with Zernio
 
-## 1. Connect your accounts
+**Uploads start disabled.** The free route uses one Zernio workspace, two social accounts and one GitHub secret. No Google Cloud or Meta developer app setup is needed. [Check the current free allowance](https://docs.zernio.com/pricing/social) before connecting. Use your first workspace, connect only these two accounts and skip billing. If Zernio requests payment, stop.
+
+1. [Sign up for Zernio](https://zernio.com/) and open [Connections](https://zernio.com/dashboard/connections). In one profile, connect **YouTube @blocksaaz** and **Instagram @blocksaaz** with publishing access. Choose **Instagram Login** with a Creator or Business account. No Facebook Page is needed. Verify the channel on Google's account picker.
+2. [Create a Zernio API key](https://zernio.com/dashboard/api-keys) for the BlockSaaz profile. Allow account reads, media uploads and post creation and reads. Store it as [a GitHub Actions repository secret](https://github.com/ysr-hameed/minecraft-build-studio/settings/secrets/actions/new) called `ZERNIO_API_KEY`. Keep it out of code, logs and chat. Your existing CoArena key stays unchanged.
+3. Run [Check BlockSaaz accounts](https://github.com/ysr-hameed/minecraft-build-studio/actions/workflows/blocksaaz.yml) on **main** with **zernio** and **both**. This reads the accounts without posting. Check for two green jobs. Each platform must have one matching @blocksaaz username. A successful read cannot test final upload permission.
+4. To **automatically publish future videos**, create [a repository variable](https://github.com/ysr-hameed/minecraft-build-studio/settings/variables/actions) called `BLOCKSAAZ_PUBLISH` with the value `zernio`. This enables all three posts with public visibility by default. To pause posting set it to `off`. See the controls below for YouTube visibility and audience. Check your audience choice before enabling uploads. Zernio defaults to general audience.
+
+GitHub sends the MP4 files, captions and metadata to Zernio for publishing and checks the results. Zernio stores media and manages account tokens. Review its [storage policy](https://docs.zernio.com/guides/media-uploads) and [connection guide](https://docs.zernio.com/guides/connecting-accounts). If it reports a disconnect, sign back in through Connections. If a job times out, check the Zernio dashboard before retrying. A pending post may still go live. To remove this integration, pause publishing, cancel any pending jobs and posts, revoke the key, disconnect the accounts and remove the secret.
+
+**You can stop here.** The following direct setup is an alternative for people who manage developer credentials themselves.
+
+## 1. Direct setup with Google and Meta
 
 Open [GitHub → Settings → Secrets and variables → Actions → New repository secret](https://github.com/ysr-hameed/minecraft-build-studio/settings/secrets/actions/new). Add each value separately. Never put a key in a workflow input, issue, file, screenshot or chat. Keep write access to main restricted to people you trust with your channels. A change to workflow code can read these secrets.
 
@@ -44,7 +55,7 @@ Open [GitHub → Settings → Secrets and variables → Actions → New reposito
 
 ## 2. Check without posting
 
-Open [Check BlockSaaz accounts](https://github.com/ysr-hameed/minecraft-build-studio/actions/workflows/blocksaaz.yml) → **Run workflow** → **main** → **both**. Choose a single platform if you only connected one. This verifies the signed-in identities. The YouTube channel ID must match the channel resolved by handle. The Instagram profile must belong to the authorized Page. Neither test uploads a video. Only a real upload can confirm final publishing permission and processing.
+Open [Check BlockSaaz accounts](https://github.com/ysr-hameed/minecraft-build-studio/actions/workflows/blocksaaz.yml) → **Run workflow** → **main** → **direct** → **both**. Choose a single platform if you only connected one. This verifies the signed-in identities. The YouTube channel ID must match the channel resolved by handle. The Instagram profile must belong to the authorized Page. Neither test uploads a video. Only a real upload can confirm final publishing permission and processing.
 
 ## 3. Turn on daily publishing
 
@@ -52,7 +63,7 @@ Open [Actions variables](https://github.com/ysr-hameed/minecraft-build-studio/se
 
 | Name | Value |
 |---|---|
-| `BLOCKSAAZ_PUBLISH` | Set to `both` for a daily YouTube tutorial, YouTube Short and Instagram Reel. Use `youtube` or `instagram` for just one platform. Delete the variable or use `off` to stop uploads. |
+| `BLOCKSAAZ_PUBLISH` | Use `zernio` with the single key above. Use `both` with direct Google and Meta credentials. With direct credentials, use `youtube` or `instagram` for one platform. Delete the variable or use `off` to stop uploads. |
 | `BLOCKSAAZ_YT_VISIBILITY` | Optional. Defaults to `public`. Set `private` or `unlisted` for both YouTube videos. Instagram posts are public, even if YouTube is private. |
 | `BLOCKSAAZ_YT_KIDS` | Optional. Use `yes` for made for kids or `no` for general audience, only if accurate for the whole series. |
 | `JUNIPER_DAILY` | Set to `off` to pause both filming and publishing. |
