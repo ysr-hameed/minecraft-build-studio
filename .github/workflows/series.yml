@@ -2,10 +2,11 @@ name: BlockSaaz daily research and checks
 on:
   push:
     branches: [main]
-    paths: [.github/workflows/series.yml, luanti/trends.py]
+    paths: [.github/workflows/series.yml, luanti/trends.py, luanti/estates.py, luanti/score.py, luanti/social.py, luanti/daily.py]
   workflow_dispatch:
 permissions:
   contents: read
+  actions: read
 jobs:
   preview:
     if: github.repository == 'ysr-hameed/minecraft-build-studio' && github.ref == 'refs/heads/main'
@@ -18,43 +19,50 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           persist-credentials: false
-      - name: Check public build feeds
-        run: python3 trends.py
-      - name: Check account access for comment threads without replying
+      - name: Plan a fresh two-storey build from live signals
         env:
-          ZERNIO_API_KEY: ${{ secrets.ZERNIO_API_KEY }}
+          COARENA_API_KEY: ${{ secrets.COARENA_API_KEY }}
+          COARENA_MODEL: ${{ vars.COARENA_MODEL }}
+          HISTORY_TOKEN: ${{ github.token }}
+          DAILY_RESEARCH: 'on'
+        run: python3 daily.py
+      - name: Check placement and framing in both layouts
         run: |
-          python3 - <<'PY'
-          import blocksaaz as b
-          for platform in ('youtube','instagram'):
-              key,aid=b.zernio_account(platform)
-              try:
-                  rows=b.api(b.ZERNIO+'posts?status=published&limit=10',key)['data']
-                  hits=[(r['id'],d) for r in rows for d in r['platforms'] if d.get('accountId')==aid]
-                  print(platform,'matching posts',len(hits))
-                  if hits:
-                      pid,d=hits[0]
-                      comments=b.api(b.ZERNIO+'comments?'+b.urlencode(dict(accountId=aid,postId=pid)),key)
-                      print(platform,'comment read ok',len(comments['data']))
-              except b.Stop as e: print(str(e))
+          python3 delivery.py stamp
+          python3 review_plan.py --blueprint Blueprint.json
+          python3 parallel.py matrix
+      - name: Check both original scores in the mixer
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq python3-numpy
+          /usr/bin/python3 - <<'PY'
+          import audio_mix, wave, os, json, hashlib
+          import numpy as np
+          doc=json.load(open('Blueprint.json'))
+          hashes=set()
+          for layout in ('portrait','landscape'):
+              os.environ['JUNIPER_LAYOUT']=layout
+              audio_mix.mix([],[],49,'mix.wav',doc=doc)
+              with wave.open('mix.wav') as f:
+                  assert f.getnframes()==48000*49 and f.getnchannels()==2
+                  raw=f.readframes(f.getnframes())
+              y=np.frombuffer(raw,np.int16).astype(float)/32768
+              assert 0.005<y.std()<0.2 and abs(y).max()<0.95
+              hashes.add(hashlib.sha256(raw).digest())
+          assert len(hashes)==2
           PY
-      - name: Verify official public comment field names
+      - name: Verify captions and tutorial link formatting without posting
+        env:
+          COARENA_API_KEY: ${{ secrets.COARENA_API_KEY }}
+          COARENA_MODEL: ${{ vars.COARENA_MODEL }}
         run: |
           python3 - <<'PY'
-          import json,urllib.request
-          spec=json.load(urllib.request.urlopen('https://zernio.com/openapi-v2.json',timeout=25))
-          def resolve(s):
-              if '$ref' in s:return spec['components']['schemas'][s['$ref'].split('/')[-1]]
-              return s
-          for path,methods in spec['paths'].items():
-              if path.endswith('/comments') and 'get' in methods and 'post' in methods:
-                  for verb in ('get','post'):
-                      op=methods[verb]
-                      print(path,verb,op['operationId'])
-                      if verb=='post':print('payload',list(resolve(op['requestBody']['content']['application/json']['schema'])['properties']))
-                      else:
-                          row=resolve(op['responses']['200']['content']['application/json']['schema'])
-                          c=resolve(row['properties']['data']['items'])
-                          print('comment',list(c.get('properties',{})))
-                          print('author',list(resolve(c.get('properties',{}).get('from',{})).get('properties',{})))
+          import json, blocksaaz, social
+          doc=json.load(open('Blueprint.json'))
+          sample=[dict(at=0,frames=1225)]
+          drafts=social.drafts(doc,sample,sample)
+          for kind,field in [('instagram_reel','caption'),('youtube_short','description')]:
+              copy=blocksaaz.with_link(drafts[kind],kind,'https://youtu.be/abcdefghijk',drafts['youtube_tutorial']['title'])
+              assert 'abcdefghijk' in copy[field] and 'Original music' in copy[field]
+          print('Verified draft source',drafts['source'])
           PY

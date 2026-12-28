@@ -8,10 +8,10 @@ ROOT=Path(__file__).resolve().parent
 PIN=json.loads((ROOT/'packages.json').read_text())['mtg-pin.zip']['source'].split('/')[-1]
 SOURCE='https://github.com/luanti-org/minetest_game/tree/'+PIN
 LICENSE='https://creativecommons.org/licenses/by-sa/3.0/'
-CREDIT=('Scripted Luanti gameplay in Minetest Game. AI-assisted planning and editing. '
-        'Game media © Perttu Ahola, MirceaKitsune, Jordach and Minetest Game contributors. '
-        'Juniper changes the visuals and mixes game sounds. Game media and adaptations under '
-        'CC BY-SA 3.0 unless otherwise noted. '+LICENSE+'\nSource and mod credits '+SOURCE)
+CREDIT=('Scripted Luanti gameplay · AI-assisted build and edit\n'
+        'Game art and sounds adapted by Juniper from Minetest Game\n'
+        '© Perttu Ahola, MirceaKitsune, Jordach and contributors · CC BY-SA 3.0 unless noted\n'
+        +LICENSE+'\n'+SOURCE)
 
 
 def checksum(path):

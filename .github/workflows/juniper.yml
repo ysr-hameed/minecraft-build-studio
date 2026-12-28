@@ -42,6 +42,9 @@ permissions:
   contents: read
 jobs:
   plan:
+    permissions:
+      contents: read
+      actions: read
     outputs:
       matrix: ${{ steps.schedule.outputs.matrix }}
       parts: ${{ steps.schedule.outputs.parts }}
@@ -63,6 +66,8 @@ jobs:
         if: github.event_name == 'schedule' || inputs.build == 'daily'
         working-directory: luanti
         env:
+          HISTORY_TOKEN: ${{ github.token }}
+          DAILY_RESEARCH: 'on'
           COARENA_API_KEY: ${{ secrets.COARENA_API_KEY }}
           COARENA_MODEL: ${{ vars.COARENA_MODEL }}
         run: python3 daily.py
@@ -80,6 +85,9 @@ jobs:
         run: |
           if [ "${{ steps.daily.outcome }}" != success ]; then python3 planner.py; fi
           python3 delivery.py stamp
+          if [ "${{ steps.daily.outcome }}" = success ]; then
+            python3 -c "import json; d=json.load(open('Blueprint.json'))['daily']; print('episode=episode-'+d['date']+'-'+d['kind'])" >> "$GITHUB_OUTPUT"
+          fi
           python3 review_plan.py --blueprint Blueprint.json
           python3 parallel.py matrix >> "$GITHUB_OUTPUT"
       - uses: actions/upload-artifact@v4
@@ -89,6 +97,14 @@ jobs:
           retention-days: 3
           overwrite: true
           if-no-files-found: error
+      - name: Remember the subject for future episodes
+        if: github.event_name == 'schedule'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: ${{ steps.schedule.outputs.episode }}
+          path: luanti/DailyPlan.json
+          overwrite: true
+          retention-days: 14
   capture:
     needs: plan
     runs-on: ubuntu-24.04
@@ -280,26 +296,27 @@ jobs:
           overwrite: true
           compression-level: 0
           if-no-files-found: error
-  publish:
+  tutorial:
     needs: package
     if: >-
       !cancelled() && needs.package.result == 'success' &&
       github.event_name == 'schedule' && github.ref == 'refs/heads/main' &&
       github.repository == 'ysr-hameed/minecraft-build-studio' &&
-      contains(fromJSON('["both","youtube","instagram","zernio"]'), vars.BLOCKSAAZ_PUBLISH || 'zernio')
+      contains(fromJSON('["both","youtube","zernio"]'), vars.BLOCKSAAZ_PUBLISH || 'zernio')
     permissions:
       contents: read
       actions: read
     runs-on: ubuntu-24.04
     timeout-minutes: 20
+    outputs:
+      link: ${{ steps.upload.outputs.tutorial }}
     strategy:
-      fail-fast: false
       matrix:
-        kind: ${{ fromJSON(vars.BLOCKSAAZ_PUBLISH == 'youtube' && '["youtube_tutorial","youtube_short"]' || vars.BLOCKSAAZ_PUBLISH == 'instagram' && '["instagram_reel"]' || '["youtube_tutorial","youtube_short","instagram_reel"]') }}
+        kind: [youtube_tutorial]
     concurrency:
       group: blocksaaz-${{ matrix.kind }}
       cancel-in-progress: false
-    steps:
+    steps: &post_steps
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           persist-credentials: false
@@ -326,6 +343,7 @@ jobs:
           if-no-files-found: error
           retention-days: 3
       - name: Publish to @blocksaaz
+        id: upload
         env:
           BLOCKSAAZ_PUBLISH: ${{ vars.BLOCKSAAZ_PUBLISH || 'zernio' }}
           BLOCKSAAZ_YT_VISIBILITY: ${{ vars.BLOCKSAAZ_YT_VISIBILITY }}
@@ -336,3 +354,27 @@ jobs:
           BLOCKSAAZ_YT_REFRESH_TOKEN: ${{ (vars.BLOCKSAAZ_PUBLISH || 'zernio') != 'zernio' && startsWith(matrix.kind, 'youtube_') && secrets.BLOCKSAAZ_YT_REFRESH_TOKEN || '' }}
           BLOCKSAAZ_IG_PAGE_TOKEN: ${{ (vars.BLOCKSAAZ_PUBLISH || 'zernio') != 'zernio' && matrix.kind == 'instagram_reel' && secrets.BLOCKSAAZ_IG_PAGE_TOKEN || '' }}
         run: python3 luanti/blocksaaz.py post "${{ matrix.kind }}"
+  vertical:
+    needs: [package, tutorial]
+    if: >-
+      !cancelled() && needs.package.result == 'success' &&
+      github.event_name == 'schedule' && github.ref == 'refs/heads/main' &&
+      github.repository == 'ysr-hameed/minecraft-build-studio' &&
+      (vars.BLOCKSAAZ_PUBLISH == 'instagram' || needs.tutorial.result == 'success')
+    permissions:
+      contents: read
+      actions: read
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        kind: ${{ fromJSON(vars.BLOCKSAAZ_PUBLISH == 'instagram' && '["instagram_reel"]' || vars.BLOCKSAAZ_PUBLISH == 'youtube' && '["youtube_short"]' || '["youtube_short","instagram_reel"]') }}
+    concurrency:
+      group: blocksaaz-${{ matrix.kind }}
+      cancel-in-progress: false
+    env:
+      REQUIRE_TUTORIAL: 'yes'
+      TUTORIAL_LINK: ${{ needs.tutorial.outputs.link }}
+      BLOCKSAAZ_YT_VISIBILITY: ${{ vars.BLOCKSAAZ_YT_VISIBILITY }}
+    steps: *post_steps

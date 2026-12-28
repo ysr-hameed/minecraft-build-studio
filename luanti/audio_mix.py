@@ -12,6 +12,12 @@ def sample(name):
         '-ac','1','-ar',str(RATE),'-f','f32le','pipe:1']),np.float32)
 def mix(events,steps,duration,dest,*,doc=None,edit=None):
     track=np.zeros((int(RATE*duration),2),np.float32)
+    media=(doc or {}).get('media',{})
+    procedural=(media.get('track') or {}).get('generator')=='juniper-v1'
+    if procedural:
+        import os
+        from score import arrange
+        arrange(track,RATE,media['track'],os.getenv('JUNIPER_LAYOUT')=='portrait',events)
     rng=np.random.default_rng(89)
     def hit(t,name,gain,x):
         sound=sample(name)
@@ -33,8 +39,7 @@ def mix(events,steps,duration,dest,*,doc=None,edit=None):
         hit(t,name,rng.uniform(.34,.51),x)
     for t,ground,x in steps:
         hit(t,ground+'_footstep.'+str(rng.integers(1,3)),.19,x)
-    media=(doc or {}).get('media',{})
-    if media.get('track'):
+    if media.get('track') and not procedural:
         from media import approved
         entry=media['track']
         song=Path(__file__).parent/'audio'/entry['file']

@@ -100,6 +100,8 @@ def movie(world,data=None):
         duration+=6*len(cards)
         from plates import insert
         duration=insert(ordered,duration)
+        # Leave room under the 15-minute unverified channel limit. Keep every card and action.
+        if json.loads((world/'take.json').read_text()).get('daily'):duration=min(duration,890)
     def hold(s):return 5 if 'plate' in s else 6 if 'page' in s else 0
     total=sum(s['weight'] for s in ordered if not hold(s))
     picture=duration-sum(map(hold,ordered))

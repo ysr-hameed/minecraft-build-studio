@@ -165,3 +165,46 @@ class Publishing(TestCase):
         self.assertTrue(data['isDraft'])
         self.assertNotIn('publishNow',data)
         self.assertNotIn('scheduledFor',data)
+
+    def test_public_tutorial_link(self):
+        link='https://www.youtube.com/watch?v=abcdefghijk'
+        for field,kind in [('caption','instagram_reel'),('description','youtube_short')]:
+            data=app.with_link({field:'Credits'},kind,link,'Test Tutorial')
+            self.assertIn('https://youtu.be/abcdefghijk',data[field])
+            self.assertIn('Test Tutorial',data[field])
+        for bad in ('https://youtube.com.example.org/watch?v=abcdefghijk','',link+'\nother','https://youtu.be/short'):
+            with self.assertRaises(app.Stop):app.youtube_id(bad)
+
+    def test_comment_whitelist(self):
+        import community as c
+        link='https://youtu.be/abcdefghijk'
+        for question,expected in [('Where is the full tutorial?',link),('Is this Minecraft?','Luanti'),
+                                   ('How many blocks did you use?','1,125')]:
+            self.assertIn(expected,c.answer(question,link,1125))
+        for text in ('tutorial is bad','how many blocks of gold?', 'like my channel','nice','what game? https://example.org'):
+            self.assertIsNone(c.answer(text,link,1125))
+        row={'platform':'youtube','canReply':True,'from':dict(id='user',isOwner=False),'id':'one'}
+        self.assertTrue(c.eligible(row,'youtube'))
+        for change in ({'from':dict(id='user',isOwner=True)},dict(replyCount=1),dict(parentId='p'),
+                       dict(repliesHasMore=True),dict(isHidden=True),dict(canReply=False)):
+            self.assertFalse(c.eligible({**row,**change},'youtube'))
+
+    def test_comment_pipeline(self):
+        import community as c
+        os.environ.update(ZERNIO_API_KEY='fake',REPLIES='on')
+        def account(p):return dict(data=[dict(id=p,platform=p,username='blocksaaz')])
+        def post(p,url,caption):
+            return dict(id=p,status='published',content=caption+'\nScripted Luanti gameplay in Minetest Game.',
+                        platforms=[dict(platform=p,accountId=p,status='published',platformPostUrl=url)])
+        posts=dict(data=[post('youtube','https://youtu.be/abcdefghijk','1,101 placements in 32 steps.\n00:00  Finished build and materials'),
+                         post('instagram','https://www.instagram.com/reel/abc/','Full tutorial\nhttps://youtu.be/abcdefghijk\n')])
+        row={'platform':'instagram','canReply':True,'from':dict(id='viewer',isOwner=False),'id':'one','message':'tutorial link?'}
+        for live in (False,True):
+            self.api.reset_mock()
+            self.api.side_effect=[account('youtube'),account('instagram'),posts,dict(data=[]),dict(data=[row,row]),dict(id='reply')]
+            c.scan(live)
+            writes=[call for call in self.api.call_args_list if 'body' in call.kwargs]
+            self.assertEqual(len(writes),int(live))
+            if live:self.assertIn('https://youtu.be/abcdefghijk',writes[0].kwargs['body']['text'])
+        os.environ['GITHUB_EVENT_NAME']='push'
+        with self.assertRaises(app.Stop):c.scan(True)

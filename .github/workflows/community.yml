@@ -1,0 +1,30 @@
+name: BlockSaaz tutorial questions
+on:
+  schedule:
+    - cron: '27 3,9,15,21 * * *'
+  push:
+    branches: [main]
+    paths: [.github/workflows/community.yml, luanti/community.py]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: blocksaaz-comments
+  cancel-in-progress: false
+jobs:
+  comments:
+    if: >-
+      github.repository == 'ysr-hameed/minecraft-build-studio' && github.ref == 'refs/heads/main' &&
+      vars.JUNIPER_DAILY != 'off' && vars.BLOCKSAAZ_REPLIES != 'off' &&
+      (vars.BLOCKSAAZ_PUBLISH || 'zernio') == 'zernio'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Read eligible questions and reply only on the timer
+        env:
+          ZERNIO_API_KEY: ${{ secrets.ZERNIO_API_KEY }}
+          REPLIES: ${{ github.event_name == 'schedule' && 'on' || 'off' }}
+        run: python3 luanti/community.py "${{ github.event_name == 'schedule' && 'reply' || 'check' }}"

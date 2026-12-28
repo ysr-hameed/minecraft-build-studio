@@ -81,6 +81,9 @@ def stamp():
     idea=manual or lines[0].strip()
     retake=os.getenv('JUNIPER_RETAKE')=='true' if manual else 'retake=yes' in lines[1:]
     doc['media']=settings([] if manual else lines,run,os.environ)
+    if daily and daily.get('shape') and os.getenv('JUNIPER_MUSIC') in (None,'','auto'):
+        from score import manifest
+        doc['media']['track']=manifest(doc)
     doc['review']=check_submission(doc,idea,retake,manual=bool(manual))
     print('Design review',doc['review'])
     doc['recording']=recording(doc,idea,

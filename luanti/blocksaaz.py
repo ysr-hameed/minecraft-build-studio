@@ -120,6 +120,7 @@ def send_youtube(file,copy,auth,synthetic):
     result=api(session,token,file=file,method='PUT')
     ensure(result.get('id') and result['snippet']['channelId']==channel,'Check the uploaded video in Studio')
     ensure(result['status']['privacyStatus']==privacy,'Uploaded with different visibility. Check YouTube Studio.')
+    return 'https://www.youtube.com/watch?v='+result['id'] if privacy=='public' else ''
 
 
 def send_reel(file,copy,auth,synthetic):
@@ -158,6 +159,21 @@ def package(root,kind):
     return verify_recording(root,kind,os.environ['GITHUB_RUN_ID'],os.environ['GITHUB_SHA'])
 
 
+def youtube_id(link):
+    match=re.fullmatch(r'https://(?:(?:www[.])?youtube[.]com/(?:watch[?]v=|shorts/)|youtu[.]be/)([A-Za-z0-9_-]{11})',link)
+    ensure(match,'Missing or invalid YouTube tutorial link')
+    return match[1]
+
+
+def with_link(copy,kind,link,title):
+    url='https://youtu.be/'+youtube_id(link)
+    field='caption' if kind=='instagram_reel' else 'description'
+    lead=f'Full tutorial on YouTube @blocksaaz\n{url}\n{title}'
+    text=lead+'\n\n'+copy[field]
+    ensure(len(text.encode())<=5000 and (field!='caption' or len(text)<=2200),'Caption too long')
+    return dict(copy,**{field:text})
+
+
 def verify_recording(root,kind,run,sha):
     day=dt.datetime.now(dt.timezone(dt.timedelta(hours=5,minutes=30))).date().isoformat()
     doc,_=validate_files(lambda name:(root/name).read_bytes(),run,sha,
@@ -167,6 +183,10 @@ def verify_recording(root,kind,run,sha):
     copy=drafts[kind]
     ensure(drafts['run_id']==run and copy['file']==FILES[kind],'Draft and video do not match')
     ig=kind=='instagram_reel'
+    link=os.getenv('TUTORIAL_LINK','')
+    if kind!='youtube_tutorial' and os.getenv('BLOCKSAAZ_PUBLISH')!='instagram' and (
+            os.getenv('BLOCKSAAZ_YT_VISIBILITY') or 'public')=='public' and os.getenv('REQUIRE_TUTORIAL')=='yes':
+        copy=with_link(copy,kind,link,drafts['youtube_tutorial']['title'])
     text=copy['caption' if ig else 'description']
     ensure(attribution(doc,kind=='youtube_tutorial') in text and len(text.encode())<=5000
            and (len(text)<=2200 if ig else 0<len(copy['title'])<=100),'Check caption and credits')
@@ -268,7 +288,7 @@ def zernio_post(file,copy,auth,day,kind,synthetic,*,draft=False):
             if (ig or options['visibility']=='public') and re.fullmatch(
                     r'https://(?:www[.])?(?:youtube[.]com|instagram[.]com|youtu[.]be)/[a-zA-Z0-9_/?=-]+',link):
                 print('Published video',link)
-            return
+            return link
         ensure(post['status'] in ('scheduled','publishing','pending','processing','uploading'),
                'Zernio did not publish. Check the post in the Zernio dashboard.')
         time.sleep(15)
@@ -294,9 +314,13 @@ def main(action,kind):
         return
     ensure(Path('claim.txt').read_text().strip()==f'blocksaaz-{day}-{kind}','Missing upload reservation')
     if use_zernio:
-        zernio_post(file,copy,auth,day,kind,synthetic)
-        return
-    (send_reel if ig else send_youtube)(file,copy,auth,synthetic)
+        link=zernio_post(file,copy,auth,day,kind,synthetic)
+    else:
+        link=(send_reel if ig else send_youtube)(file,copy,auth,synthetic)
+    if kind=='youtube_tutorial' and (os.getenv('BLOCKSAAZ_YT_VISIBILITY') or 'public')=='public':
+        video=youtube_id(link or '')
+        with open(os.environ['GITHUB_OUTPUT'],'a') as out:
+            print('tutorial=https://youtu.be/'+video,file=out)
     print('Upload accepted for @blocksaaz',kind)
 
 
