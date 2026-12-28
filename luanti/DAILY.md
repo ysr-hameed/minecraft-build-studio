@@ -11,6 +11,8 @@ GitHub runs [Juniper Luanti recording](https://github.com/ysr-hameed/minecraft-b
 
 ## Publishing and questions
 
+For builds with at least two suitable material swaps, the titles name Luanti and end with “For Minecraft Builders”. Each description and Reel caption gives a Minecraft palette suggestion based on the recorded blocks and identifies the build as unofficial. The keyword and hashtag describe this adaptation. Keep that context with the tags. The video itself shows Luanti. See the [Minecraft naming guidelines](https://www.minecraft.net/en-us/usage-guidelines) and [YouTube metadata policy](https://support.google.com/youtube/answer/2801973).
+
 The scheduled workflow publishes the public tutorial first. Its confirmed YouTube URL and exact title go at the top of both vertical captions. YouTube Shorts descriptions display plain text. If the public URL is missing, the workflow stops before either vertical upload. Private and unlisted links stay private. The saved Social.json contains the drafts before the public URL exists.
 
 The separate [questions workflow](../.github/workflows/community.yml) checks up to 15 recent episode threads every six hours. It only answers simple English requests about the full tutorial, game name or total placements. It uses the matching tutorial description for the count and URL. It skips replies, hidden comments, the owner and existing conversations. It sends up to eight answers per check, one per viewer per platform, with a stable request key per comment. It does not message users privately, like or delete anything, log comments, or send them to CoArena. Set `BLOCKSAAZ_REPLIES=off` to stop replies. Pushes and manual checks only read.

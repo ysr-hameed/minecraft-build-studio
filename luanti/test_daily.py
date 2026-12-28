@@ -71,3 +71,49 @@ class DailyTests(TestCase):
         self.assertIn('31 seconds',out['youtube_short']['description'])
         self.assertIn('CC BY-SA',out['instagram_reel']['caption'])
         self.assertIn('Original music',out['instagram_reel']['caption'])
+
+    @mock.patch.dict(os.environ,COARENA_API_KEY='')
+    def test_minecraft_adaptation(self):
+        from publishing import SUFFIX, NOTICE, builder_title, publishing
+        from blocksaaz import with_link
+        doc=dict(title='Copper Castle',daily=dict(kind='castle'),shots=[],
+                 recording=dict(run_id='42',commit='test'),clicks=[
+                     dict(item='cut_copper',place=[0,0,0]),
+                     dict(item='sea_lantern',place=[0,1,0])])
+        edit=[dict(frames=1225,at=0,first=1,label='Roof',guide='Add the light.')]
+        for model in (False,True):
+            if model:
+                response=dict(short='Copper Castle Timelapse in Luanti',tutorial='How to Build a Copper Castle in Luanti',
+                              hook='Watch the copper roof take shape.',lesson='Add a light on top.',
+                              reel='What would you put on the roof?')
+                def generate(prompt,validate,fallback):
+                    with self.assertRaises(ValueError):
+                        validate(dict(response,short='Minecraft Castle filmed in Luanti'))
+                    return validate(response),'test'
+                with mock.patch('social.ask',side_effect=generate):
+                    out=drafts(doc,edit,edit)
+            else:out=drafts(doc,edit,edit)
+            for key in ('youtube_short','youtube_tutorial'):
+                title=out[key]['title']
+                self.assertTrue(title.endswith(SUFFIX))
+                self.assertIn('Luanti',title[:-len(SUFFIX)])
+                self.assertLessEqual(len(title),100)
+                self.assertIn('Minecraft castle ideas',out[key]['tags'])
+                self.assertNotIn('Minecraft',out[key]['tags'])
+            for key in ('youtube_short','youtube_tutorial','instagram_reel'):
+                copy=out[key]
+                text=copy.get('description',copy.get('caption'))
+                self.assertIn('cut copper instead of copper blocks',text)
+                self.assertIn('sea lanterns instead of Mese lamps',text)
+                self.assertIn(NOTICE,text)
+                if key!='youtube_tutorial':self.assertIn('#MinecraftBuildIdeas',text)
+            ig=with_link(out['instagram_reel'],'instagram_reel','https://youtu.be/abcdefghijk',
+                         out['youtube_tutorial']['title'])
+            self.assertLessEqual(len(ig['caption']),2200)
+            self.assertIn('https://youtu.be/abcdefghijk',ig['caption'])
+        self.assertLessEqual(len(builder_title('X'*100,doc,True)),100)
+        sheet=publishing(doc,edit,edit,'Material,Unit,Count\nCopper,blocks,1\nLamp,blocks,1\n')
+        self.assertEqual(sheet.count(SUFFIX),2)
+        self.assertEqual(sheet.count(NOTICE),3)
+        doc['clicks'].pop()
+        self.assertNotIn('Minecraft',json.dumps(drafts(doc,edit,edit)))
