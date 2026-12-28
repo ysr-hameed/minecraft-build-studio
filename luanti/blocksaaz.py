@@ -155,9 +155,12 @@ def scheduled():
 
 def package(root,kind):
     scheduled()
-    run=os.environ['GITHUB_RUN_ID']
+    return verify_recording(root,kind,os.environ['GITHUB_RUN_ID'],os.environ['GITHUB_SHA'])
+
+
+def verify_recording(root,kind,run,sha):
     day=dt.datetime.now(dt.timezone(dt.timedelta(hours=5,minutes=30))).date().isoformat()
-    doc,_=validate_files(lambda name:(root/name).read_bytes(),run,os.environ['GITHUB_SHA'],
+    doc,_=validate_files(lambda name:(root/name).read_bytes(),run,sha,
                          'daily:'+day,'Daily '+run)
     ensure(doc['daily']['date']==day,'Stale daily video')
     drafts=json.loads((root/'Social.json').read_text())
@@ -197,13 +200,14 @@ def zernio_account(platform):
     return key,row['id']
 
 
-def zernio_post(file,copy,auth,day,kind,synthetic):
+def zernio_post(file,copy,auth,day,kind,synthetic,*,draft=False):
     key,account=auth
     ig=kind=='instagram_reel'
     platform='instagram' if ig else 'youtube'
     options={}
     target=dict(platform=platform,accountId=account,platformOptions=options)
-    body=dict(content=copy['caption' if ig else 'description'],platforms=[target],publishNow=True)
+    body=dict(content=copy['caption' if ig else 'description'],platforms=[target])
+    body['isDraft' if draft else 'publishNow']=True
     if ig:
         options['shareToFeed']=True
         if synthetic:options['isAiGenerated']=True
@@ -218,12 +222,14 @@ def zernio_post(file,copy,auth,day,kind,synthetic):
         body['tags']=copy['tags']
     # A repeat for the same day and destination must not create another post.
     def write(path,label,payload=None):
+        if draft:label='draft-'+label
         request_id=uuid.uuid5(uuid.NAMESPACE_URL,f'{REPO}/{day}/{kind}/{label}')
         return api(ZERNIO+path,key,method='POST',body=payload,
                    headers={'Idempotency-Key':str(request_id)})
 
     size=file.stat().st_size
     ensure(0<size<=(300000000 if ig else 5000000000),'Check video size for Zernio')
+    print('Requesting video upload for',kind)
     upload=write('media/uploads','open',dict(filename=file.name,contentType='video/mp4',size=size))
     uid=upload['id']
     addr=urlsplit(upload['uploadUrl'])
@@ -231,21 +237,37 @@ def zernio_post(file,copy,auth,day,kind,synthetic):
            re.fullmatch(r'[a-zA-Z0-9.-]+[.]r2[.]cloudflarestorage[.]com',addr.netloc),
            'Unexpected Zernio storage address')
     # The presigned URL authenticates the PUT. Keep the API key on api.zernio.com.
+    print('Sending MP4',size,'bytes')
     api(upload['uploadUrl'],file=file,method='PUT',empty=True)
     done=write('media/uploads/'+uid+'/complete','complete')
     ensure(done.get('status')=='completed' and done.get('url')==upload.get('url')
            and urlsplit(done['url']).scheme=='https','Zernio did not confirm the video')
     body['mediaItems']=[dict(type='video',url=done['url'])]
+    print('Video received. Saving draft.' if draft else 'Video received. Submitting post.')
     post=write('posts','publish',body)
     pid=post['id']
     ensure(re.fullmatch(r'[a-zA-Z0-9_-]+',pid),'Missing Zernio post ID')
+    if draft:
+        saved=api(ZERNIO+'posts/'+pid,key)
+        ensure(saved.get('status')=='draft' and len(saved['platforms'])==1
+               and saved['platforms'][0]['platform']==platform
+               and saved['platforms'][0].get('accountId',account)==account,'Unexpected draft destination')
+        ensure(len(saved['mediaItems'])==1 and saved['mediaItems'][0].get('type')=='video'
+               and saved['mediaItems'][0].get('url'),'Missing video in draft')
+        print('Verified unpublished draft for',kind)
+        return
     for _ in range(40):
         if post['status']=='published':
             destinations=post['platforms']
             ensure(len(destinations)==1 and destinations[0].get('platform')==platform
+                   and destinations[0].get('accountId',account)==account
                    and destinations[0].get('status')=='published',
                    'Check the Zernio post destination')
             print('Zernio confirmed publication for',kind)
+            link=destinations[0].get('platformPostUrl') or ''
+            if (ig or options['visibility']=='public') and re.fullmatch(
+                    r'https://(?:www[.])?(?:youtube[.]com|instagram[.]com|youtu[.]be)/[a-zA-Z0-9_/?=-]+',link):
+                print('Published video',link)
             return
         ensure(post['status'] in ('scheduled','publishing','pending','processing','uploading'),
                'Zernio did not publish. Check the post in the Zernio dashboard.')

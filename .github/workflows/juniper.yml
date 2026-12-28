@@ -2,7 +2,7 @@ name: Juniper Luanti recording
 on:
   push:
     branches: [main]
-    paths: [luanti/request.txt, luanti/daily.py]
+    paths: [luanti/request.txt]
   schedule:
     - cron: '45 1 * * *'  # 07:15 India time
   workflow_dispatch:
@@ -60,7 +60,7 @@ jobs:
           node-version: '22'
       - name: Choose the daily build
         id: daily
-        if: github.event_name == 'schedule' || inputs.build == 'daily' || (github.event_name == 'push' && github.event.before == '143561c6c6356ece8928cfc4da2fc86768d66950')
+        if: github.event_name == 'schedule' || inputs.build == 'daily'
         working-directory: luanti
         env:
           COARENA_API_KEY: ${{ secrets.COARENA_API_KEY }}
@@ -74,7 +74,7 @@ jobs:
           JUNIPER_RETAKE: ${{ inputs.retake }}
           JUNIPER_MUSIC: ${{ inputs.music }}
           JUNIPER_VOICE: ${{ inputs.voice }}
-          JUNIPER_STYLE: ${{ (github.event_name == 'schedule' || (github.event_name == 'push' && github.event.before == '143561c6c6356ece8928cfc4da2fc86768d66950')) && 'grove' || inputs.style }}
+          JUNIPER_STYLE: ${{ github.event_name == 'schedule' && 'grove' || inputs.style }}
           JUNIPER_BUILDER: ${{ inputs.skin }}
           SINGLE: ${{ inputs.serial }}
         run: |
@@ -267,7 +267,7 @@ jobs:
           test -s Studio/Tutorial.srt
           test -s Studio/Credits.txt
       - name: Prepare daily YouTube and Instagram drafts
-        if: github.event_name == 'schedule' || inputs.build == 'daily' || (github.event_name == 'push' && github.event.before == '143561c6c6356ece8928cfc4da2fc86768d66950')
+        if: github.event_name == 'schedule' || inputs.build == 'daily'
         env:
           COARENA_API_KEY: ${{ secrets.COARENA_API_KEY }}
           COARENA_MODEL: ${{ vars.COARENA_MODEL }}

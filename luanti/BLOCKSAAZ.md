@@ -4,12 +4,12 @@ GitHub runs the build at 7:15 am India time and uploads after recording and chec
 
 ## Easy setup with Zernio
 
-**Uploads start disabled.** The free route uses one Zernio workspace, two social accounts and one GitHub secret. No Google Cloud or Meta developer app setup is needed. [Check the current free allowance](https://docs.zernio.com/pricing/social) before connecting. Use your first workspace, connect only these two accounts and skip billing. If Zernio requests payment, stop.
+**Scheduled runs use Zernio by default.** Set the Actions variable `BLOCKSAAZ_PUBLISH` to `off` before adding a key if you want to test without public posting. The free route uses one Zernio workspace, two social accounts and one GitHub secret. No Google Cloud or Meta developer app setup is needed. [Check the current free allowance](https://docs.zernio.com/pricing/social) before connecting. Use your first workspace, connect only these two accounts and skip billing. If Zernio requests payment, stop.
 
 1. [Sign up for Zernio](https://zernio.com/) and open [Connections](https://zernio.com/dashboard/connections). In one profile, connect **YouTube @blocksaaz** and **Instagram @blocksaaz** with publishing access. Choose **Instagram Login** with a Creator or Business account. No Facebook Page is needed. Verify the channel on Google's account picker.
 2. [Create a Zernio API key](https://zernio.com/dashboard/api-keys) for the BlockSaaz profile. Allow account reads, media uploads and post creation and reads. Store it as [a GitHub Actions repository secret](https://github.com/ysr-hameed/minecraft-build-studio/settings/secrets/actions/new) called `ZERNIO_API_KEY`. Keep it out of code, logs and chat. Your existing CoArena key stays unchanged.
 3. Run [Check BlockSaaz accounts](https://github.com/ysr-hameed/minecraft-build-studio/actions/workflows/blocksaaz.yml) on **main** with **zernio** and **both**. This reads the accounts without posting. Check for two green jobs. Each platform must have one matching @blocksaaz username. A successful read cannot test final upload permission.
-4. To **automatically publish future videos**, create [a repository variable](https://github.com/ysr-hameed/minecraft-build-studio/settings/variables/actions) called `BLOCKSAAZ_PUBLISH` with the value `zernio`. This enables all three posts with public visibility by default. To pause posting set it to `off`. See the controls below for YouTube visibility and audience. Check your audience choice before enabling uploads. Zernio defaults to general audience.
+4. Leave [the repository variable](https://github.com/ysr-hameed/minecraft-build-studio/settings/variables/actions) `BLOCKSAAZ_PUBLISH` unset or set it to `zernio` for all three public posts. Set it to `off` to pause posting. See the controls below for YouTube visibility and audience. Check your audience choice before enabling uploads. Zernio defaults to general audience.
 
 GitHub sends the MP4 files, captions and metadata to Zernio for publishing and checks the results. Zernio stores media and manages account tokens. Review its [storage policy](https://docs.zernio.com/guides/media-uploads) and [connection guide](https://docs.zernio.com/guides/connecting-accounts). If it reports a disconnect, sign back in through Connections. If a job times out, check the Zernio dashboard before retrying. A pending post may still go live. To remove this integration, pause publishing, cancel any pending jobs and posts, revoke the key, disconnect the accounts and remove the secret.
 
@@ -63,7 +63,7 @@ Open [Actions variables](https://github.com/ysr-hameed/minecraft-build-studio/se
 
 | Name | Value |
 |---|---|
-| `BLOCKSAAZ_PUBLISH` | Use `zernio` with the single key above. Use `both` with direct Google and Meta credentials. With direct credentials, use `youtube` or `instagram` for one platform. Delete the variable or use `off` to stop uploads. |
+| `BLOCKSAAZ_PUBLISH` | Use `zernio` with the single key above. Use `both` with direct Google and Meta credentials. With direct credentials, use `youtube` or `instagram` for one platform. Use `off` to stop uploads. Removing the variable restores Zernio. |
 | `BLOCKSAAZ_YT_VISIBILITY` | Optional. Defaults to `public`. Set `private` or `unlisted` for both YouTube videos. Instagram posts are public, even if YouTube is private. |
 | `BLOCKSAAZ_YT_KIDS` | Optional. Use `yes` for made for kids or `no` for general audience, only if accurate for the whole series. |
 | `JUNIPER_DAILY` | Set to `off` to pause both filming and publishing. |

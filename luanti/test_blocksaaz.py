@@ -152,3 +152,16 @@ class Publishing(TestCase):
         with self.assertRaisesRegex(app.Stop,'did not publish'):app.zernio_post(*args)
         os.environ['GITHUB_EVENT_NAME']='workflow_dispatch'
         with self.assertRaisesRegex(app.Stop,'scheduled main'):app.main('post','instagram_reel')
+
+    def test_draft_readback_never_publishes(self):
+        url='https://media.zernio.com/temp/video.mp4'
+        self.api.side_effect=[dict(id='abc',uploadUrl='https://demo.r2.cloudflarestorage.com/video',url=url),
+                              None,dict(url=url,status='completed'),dict(id='post',status='draft'),
+                              dict(id='post',status='draft',platforms=[dict(platform='instagram',accountId='account')],
+                                   mediaItems=[dict(type='video',url=url)])]
+        app.zernio_post(self.movie,dict(caption='Reel'),('test','account'),'2026-12-29',
+                        'instagram_reel',False,draft=True)
+        data=self.api.call_args_list[-2].kwargs['body']
+        self.assertTrue(data['isDraft'])
+        self.assertNotIn('publishNow',data)
+        self.assertNotIn('scheduledFor',data)
