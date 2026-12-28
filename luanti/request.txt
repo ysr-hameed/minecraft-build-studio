@@ -1,5 +1,5 @@
 plan:aurora-glasshouse-observatory
-Take e8b41a7d3c20
+Take f28a91c4d670
 style=woodland
 skin=ember
 retake=yes
