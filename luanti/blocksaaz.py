@@ -1,0 +1,202 @@
+"""Direct, owner-operated publishing for the scheduled BlockSaaz series."""
+import datetime as dt
+import json
+import os
+from pathlib import Path
+import re
+import subprocess
+import sys
+import tempfile
+import time
+from urllib.error import HTTPError
+from urllib.parse import urlencode, urlsplit
+from urllib.request import build_opener, HTTPRedirectHandler, Request
+
+from delivery import validate_files
+from media import attribution
+
+REPO='ysr-hameed/minecraft-build-studio'
+HANDLE='blocksaaz'
+GRAPH='https://graph.facebook.com/v27.0/'
+YT='https://www.googleapis.com/youtube/v3/'
+UPLOAD='https://www.googleapis.com/upload/youtube/v3/videos'
+FILES={'youtube_short':'Short.mp4','youtube_tutorial':'Tutorial.mp4','instagram_reel':'Short.mp4'}
+
+
+class Stop(Exception):
+    """Only fixed, non-sensitive messages may reach public Actions logs."""
+
+
+class NoRedirect(HTTPRedirectHandler):
+    def redirect_request(self,*args):
+        return None
+
+
+def ensure(ok,message):
+    if not ok:raise Stop(message)
+
+
+def secret(name):
+    value=os.environ.get(name,'').strip()
+    ensure(value,'Missing '+name+' in Actions secrets')
+    return value
+
+
+def api(url,token='',*,form=None,body=None,file=None,method=None,headers=None,location=False):
+    h={'Accept':'application/json','User-Agent':'BlockSaaz-GitHub'}
+    if token:h['Authorization']='Bearer '+token
+    data=None
+    if form is not None:
+        data=urlencode(form).encode()
+        h['Content-Type']='application/x-www-form-urlencoded'
+    if body is not None:
+        data=json.dumps(body).encode()
+        h['Content-Type']='application/json'
+    if file is not None:
+        data=file.open('rb')
+        h.update({'Content-Type':'video/mp4','Content-Length':str(file.stat().st_size)})
+    try:
+        req=Request(url,data=data,headers={**h,**(headers or {})},method=method)
+        with build_opener(NoRedirect).open(req,timeout=240) as reply:
+            if location:return reply.headers.get('Location','')
+            return json.loads(reply.read(1000000))
+    except HTTPError as e:
+        raise Stop(f'{urlsplit(url).hostname} returned HTTP {e.code}. Check permissions and limits.') from None
+    finally:
+        if file is not None:data.close()
+
+
+def youtube():
+    auth=api('https://oauth2.googleapis.com/token',form={
+        'client_id':secret('BLOCKSAAZ_YT_CLIENT_ID'),
+        'client_secret':secret('BLOCKSAAZ_YT_CLIENT_SECRET'),
+        'refresh_token':secret('BLOCKSAAZ_YT_REFRESH_TOKEN'),
+        'grant_type':'refresh_token'})
+    token=auth['access_token']
+    if 'scope' in auth:
+        ensure('https://www.googleapis.com/auth/youtube.upload' in auth['scope'].split(),
+               'Authorize youtube.upload with the channel owner')
+    mine=api(YT+'channels?part=id&mine=true',token)['items']
+    expected=api(YT+'channels?part=id&forHandle='+HANDLE,token)['items']
+    ensure(len(mine)==len(expected)==1 and mine[0]['id'] and mine[0]['id']==expected[0]['id'],
+           'YouTube account mismatch. Select @blocksaaz during Google authorization.')
+    return token,mine[0]['id']
+
+
+def instagram():
+    token=secret('BLOCKSAAZ_IG_PAGE_TOKEN')
+    page=api(GRAPH+'me?fields=instagram_business_account',token)
+    account=page.get('instagram_business_account',{}).get('id','')
+    ensure(re.fullmatch('[0-9]+',account),'Use a Page token linked to a professional Instagram account')
+    profile=api(GRAPH+account+'?fields=id,username',token)
+    ensure(profile['id']==account and profile['username'].lower()==HANDLE,
+           'Instagram account mismatch. Select the Page linked to @blocksaaz.')
+    return token,account
+
+
+def send_youtube(file,copy,auth,synthetic):
+    token,channel=auth
+    privacy=os.getenv('BLOCKSAAZ_YT_VISIBILITY') or 'public'
+    ensure(privacy in ('public','unlisted','private'),'Invalid YouTube visibility')
+    status={'privacyStatus':privacy}
+    if synthetic:status['containsSyntheticMedia']=True
+    audience=os.getenv('BLOCKSAAZ_YT_KIDS','')
+    if audience:
+        ensure(audience in ('yes','no'),'Set the YouTube audience to yes or no')
+        status['selfDeclaredMadeForKids']=audience=='yes'
+    snippet={k:copy[k] for k in ('title','description','tags')}
+    snippet.update(categoryId='20',defaultLanguage='en')
+    session=api(UPLOAD+'?uploadType=resumable&part=snippet,status',token,
+                body={'snippet':snippet,'status':status},location=True,
+                headers={'X-Upload-Content-Type':'video/mp4','X-Upload-Content-Length':str(file.stat().st_size)})
+    addr=urlsplit(session)
+    ensure(addr.scheme=='https' and addr.netloc in ('www.googleapis.com','youtube.googleapis.com')
+           and addr.path=='/upload/youtube/v3/videos','Unexpected YouTube upload address')
+    result=api(session,token,file=file,method='PUT')
+    ensure(result.get('id') and result['snippet']['channelId']==channel,'Check the uploaded video in Studio')
+    ensure(result['status']['privacyStatus']==privacy,'Uploaded with different visibility. Check YouTube Studio.')
+
+
+def send_reel(file,copy,auth,synthetic):
+    token,account=auth
+    with tempfile.TemporaryDirectory() as folder:
+        reel=Path(folder)/'Reel.mp4'
+        # Meta expects a front index and no edit lists. Copy both streams losslessly.
+        subprocess.run(['ffmpeg','-v','error','-nostdin','-i',file,'-map','0:v:0','-map','0:a:0',
+                        '-c','copy','-use_editlist','0','-movflags','+faststart',reel],check=True)
+        form={'media_type':'REELS','upload_type':'resumable','caption':copy['caption']}
+        if synthetic:form['is_ai_generated']='true'
+        container=api(GRAPH+account+'/media',token,form=form)['id']
+        ensure(re.fullmatch('[0-9]+',container),'Invalid Instagram upload container')
+        outcome=api('https://rupload.facebook.com/ig-api-upload/v27.0/'+container,
+                    file=reel,headers={'Authorization':'OAuth '+token,'offset':'0',
+                                       'file_size':str(reel.stat().st_size),'Content-Type':'application/octet-stream'})
+        ensure(outcome.get('success') is True,'Instagram rejected the Reel upload')
+    for attempt in range(6):
+        if attempt:time.sleep(60)
+        state=api(GRAPH+container+'?fields=status_code',token)['status_code']
+        if state=='FINISHED':
+            post=api(GRAPH+account+'/media_publish',token,form={'creation_id':container})
+            ensure(post.get('id'),'Check Instagram for a publication receipt')
+            return
+        ensure(state=='IN_PROGRESS','Check the Reel processing status on Instagram')
+    raise Stop('Instagram processing took over five minutes. No publish call was sent.')
+
+
+def scheduled():
+    ensure(os.getenv('GITHUB_REPOSITORY')==REPO and os.getenv('GITHUB_REF')=='refs/heads/main'
+           and os.getenv('GITHUB_EVENT_NAME')=='schedule','Only the scheduled main workflow can publish')
+
+
+def package(root,kind):
+    scheduled()
+    run=os.environ['GITHUB_RUN_ID']
+    day=dt.datetime.now(dt.timezone(dt.timedelta(hours=5,minutes=30))).date().isoformat()
+    doc,_=validate_files(lambda name:(root/name).read_bytes(),run,os.environ['GITHUB_SHA'],
+                         'daily:'+day,'Daily '+run)
+    ensure(doc['daily']['date']==day,'Stale daily video')
+    drafts=json.loads((root/'Social.json').read_text())
+    copy=drafts[kind]
+    ensure(drafts['run_id']==run and copy['file']==FILES[kind],'Draft and video do not match')
+    ig=kind=='instagram_reel'
+    text=copy['caption' if ig else 'description']
+    ensure(attribution(doc,kind=='youtube_tutorial') in text and len(text.encode())<=5000
+           and (len(text)<=2200 if ig else 0<len(copy['title'])<=100),'Check caption and credits')
+    return day,root/FILES[kind],copy,bool((doc['media'].get('track') or {}).get('ai'))
+
+
+def reserve(day,kind):
+    # The workflow serializes each destination and saves this marker BEFORE
+    # sending bytes. A timeout after publication must not cause a second post.
+    name=f'blocksaaz-{day}-{kind}'
+    entries=api(f'https://api.github.com/repos/{REPO}/actions/artifacts?name='+name,secret('GH_TOKEN'))
+    ensure(entries['total_count']==0,'An upload already started today. Check the account before retrying.')
+    Path('claim.txt').write_text(name+'\n')
+    with open(os.environ['GITHUB_OUTPUT'],'a') as out:print('claim='+name,file=out)
+
+
+def main(action,kind):
+    ensure(kind in FILES,'Unknown destination')
+    ig=kind=='instagram_reel'
+    platform='instagram' if ig else 'youtube'
+    if action!='check':
+        ensure(action in ('prepare','post') and os.getenv('BLOCKSAAZ_PUBLISH') in ('both',platform),
+               'Publishing is disabled')
+        day,file,copy,synthetic=package(Path('Studio'),kind)
+    auth=instagram() if ig else youtube()
+    print('Verified @blocksaaz on',platform)
+    if action=='check':return
+    if action=='prepare':
+        reserve(day,kind)
+        return
+    ensure(Path('claim.txt').read_text().strip()==f'blocksaaz-{day}-{kind}','Missing upload reservation')
+    (send_reel if ig else send_youtube)(file,copy,auth,synthetic)
+    print('Upload accepted for @blocksaaz',kind)
+
+
+if __name__=='__main__':
+    try:main(*sys.argv[1:])
+    except Stop as e:sys.exit(str(e))
+    except Exception as e:
+        # Network exceptions can contain signed URLs and request headers.
+        sys.exit('BlockSaaz check or upload failed ('+type(e).__name__+'). See BLOCKSAAZ.md.')

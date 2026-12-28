@@ -17,7 +17,7 @@ The default is `gpt-6-2-sol`. To change it, set the Actions variable `COARENA_MO
 
 Open the run on GitHub and download **Studio** within three days. It contains Short.mp4, Tutorial.mp4, the guides, subtitles, credits and Publishing.txt. Daily runs also add Social.json with YouTube Short, YouTube tutorial and Instagram Reel drafts. Plan.json records the model used for design under daily.source. Social.json records the writer under source. A value of local means the built-in rules ran.
 
-Review the videos, facts, captions, disclosures and credits. No social account credentials are stored here. This workflow does not post. To publish via vidIQ, use the connected account and confirm the exact post, destination, visibility and timing.
+Review the videos, facts, captions, disclosures and credits. For direct uploads, [connect @blocksaaz on YouTube and Instagram](BLOCKSAAZ.md). Scheduled runs post only when enabled. Manual runs stay local to GitHub. No vidIQ connection is used.
 
 ## Check changes
 

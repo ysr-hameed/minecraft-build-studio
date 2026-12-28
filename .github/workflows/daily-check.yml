@@ -8,6 +8,9 @@ on:
       - luanti/daily.py
       - luanti/test_daily.py
       - luanti/social.py
+      - luanti/blocksaaz.py
+      - luanti/test_blocksaaz.py
+      - .github/workflows/blocksaaz.yml
 permissions:
   contents: read
 jobs:
@@ -26,7 +29,7 @@ jobs:
         env:
           JUNIPER_STYLE: grove
         run: |
-          python3 -m unittest test_daily
+          python3 -m unittest test_daily test_blocksaaz
           python3 daily.py
           python3 delivery.py stamp
           python3 review_plan.py --blueprint Blueprint.json

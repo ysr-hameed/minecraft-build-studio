@@ -1,5 +1,7 @@
 # Juniper for Luanti
 
+[Connect @blocksaaz for automatic YouTube and Instagram uploads](BLOCKSAAZ.md) from scheduled builds. Manual video requests stay in GitHub.
+
 [Daily builds and social drafts](DAILY.md) run on main at 7:15 am India time. They use the same two recording layouts. A custom idea still gets a separate design and request.
 
 Use this repository’s Juniper workflow for Luanti videos. Read [the production steps](PRODUCTION.md) before offering topics. Check GitHub write access, Actions access and artifact downloads first. When authorized, handle the push, run and download yourself. If the requested action or access is missing, say exactly what is blocked. Do not switch engines, imitate a missing feature, make a substitute render or hand the creator a patch and Termux commands unless requested.

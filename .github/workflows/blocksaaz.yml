@@ -1,0 +1,31 @@
+name: Check BlockSaaz accounts
+on:
+  workflow_dispatch:
+    inputs:
+      platform:
+        description: Verify access without uploading
+        type: choice
+        options: [both, youtube, instagram]
+        default: both
+permissions:
+  contents: read
+jobs:
+  verify:
+    if: github.repository == 'ysr-hameed/minecraft-build-studio' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    strategy:
+      fail-fast: false
+      matrix:
+        kind: ${{ fromJSON(inputs.platform == 'youtube' && '["youtube_short"]' || inputs.platform == 'instagram' && '["instagram_reel"]' || '["youtube_short","instagram_reel"]') }}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Check the signed-in owner against @blocksaaz
+        env:
+          BLOCKSAAZ_YT_CLIENT_ID: ${{ startsWith(matrix.kind, 'youtube_') && secrets.BLOCKSAAZ_YT_CLIENT_ID || '' }}
+          BLOCKSAAZ_YT_CLIENT_SECRET: ${{ startsWith(matrix.kind, 'youtube_') && secrets.BLOCKSAAZ_YT_CLIENT_SECRET || '' }}
+          BLOCKSAAZ_YT_REFRESH_TOKEN: ${{ startsWith(matrix.kind, 'youtube_') && secrets.BLOCKSAAZ_YT_REFRESH_TOKEN || '' }}
+          BLOCKSAAZ_IG_PAGE_TOKEN: ${{ matrix.kind == 'instagram_reel' && secrets.BLOCKSAAZ_IG_PAGE_TOKEN || '' }}
+        run: python3 luanti/blocksaaz.py check "${{ matrix.kind }}"

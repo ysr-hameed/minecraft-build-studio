@@ -280,3 +280,57 @@ jobs:
           overwrite: true
           compression-level: 0
           if-no-files-found: error
+  publish:
+    needs: package
+    if: >-
+      !cancelled() && needs.package.result == 'success' &&
+      github.event_name == 'schedule' && github.ref == 'refs/heads/main' &&
+      github.repository == 'ysr-hameed/minecraft-build-studio' &&
+      contains(fromJSON('["both","youtube","instagram"]'), vars.BLOCKSAAZ_PUBLISH)
+    permissions:
+      contents: read
+      actions: read
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        kind: ${{ fromJSON(vars.BLOCKSAAZ_PUBLISH == 'youtube' && '["youtube_tutorial","youtube_short"]' || vars.BLOCKSAAZ_PUBLISH == 'instagram' && '["instagram_reel"]' || '["youtube_tutorial","youtube_short","instagram_reel"]') }}
+    concurrency:
+      group: blocksaaz-${{ matrix.kind }}
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: Studio-${{ github.run_id }}
+          path: Studio
+      - name: Verify owner, recording and date
+        id: verify
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BLOCKSAAZ_PUBLISH: ${{ vars.BLOCKSAAZ_PUBLISH }}
+          BLOCKSAAZ_YT_CLIENT_ID: ${{ startsWith(matrix.kind, 'youtube_') && secrets.BLOCKSAAZ_YT_CLIENT_ID || '' }}
+          BLOCKSAAZ_YT_CLIENT_SECRET: ${{ startsWith(matrix.kind, 'youtube_') && secrets.BLOCKSAAZ_YT_CLIENT_SECRET || '' }}
+          BLOCKSAAZ_YT_REFRESH_TOKEN: ${{ startsWith(matrix.kind, 'youtube_') && secrets.BLOCKSAAZ_YT_REFRESH_TOKEN || '' }}
+          BLOCKSAAZ_IG_PAGE_TOKEN: ${{ matrix.kind == 'instagram_reel' && secrets.BLOCKSAAZ_IG_PAGE_TOKEN || '' }}
+        run: python3 luanti/blocksaaz.py prepare "${{ matrix.kind }}"
+      - name: Reserve this daily upload before contacting the platform
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: ${{ steps.verify.outputs.claim }}
+          path: claim.txt
+          if-no-files-found: error
+          retention-days: 3
+      - name: Publish to @blocksaaz
+        env:
+          BLOCKSAAZ_PUBLISH: ${{ vars.BLOCKSAAZ_PUBLISH }}
+          BLOCKSAAZ_YT_VISIBILITY: ${{ vars.BLOCKSAAZ_YT_VISIBILITY }}
+          BLOCKSAAZ_YT_KIDS: ${{ vars.BLOCKSAAZ_YT_KIDS }}
+          BLOCKSAAZ_YT_CLIENT_ID: ${{ startsWith(matrix.kind, 'youtube_') && secrets.BLOCKSAAZ_YT_CLIENT_ID || '' }}
+          BLOCKSAAZ_YT_CLIENT_SECRET: ${{ startsWith(matrix.kind, 'youtube_') && secrets.BLOCKSAAZ_YT_CLIENT_SECRET || '' }}
+          BLOCKSAAZ_YT_REFRESH_TOKEN: ${{ startsWith(matrix.kind, 'youtube_') && secrets.BLOCKSAAZ_YT_REFRESH_TOKEN || '' }}
+          BLOCKSAAZ_IG_PAGE_TOKEN: ${{ matrix.kind == 'instagram_reel' && secrets.BLOCKSAAZ_IG_PAGE_TOKEN || '' }}
+        run: python3 luanti/blocksaaz.py post "${{ matrix.kind }}"
