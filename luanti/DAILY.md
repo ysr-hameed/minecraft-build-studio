@@ -9,7 +9,9 @@ GitHub runs [Juniper Luanti recording](https://github.com/ysr-hameed/minecraft-b
 
 ## Optional model
 
-Create a personal [CoArena API key](https://coarena.ai/account/api) with inference access only. Save it as a [GitHub Actions secret](https://github.com/ysr-hameed/minecraft-build-studio/settings/secrets/actions/new) named `COARENA_API_KEY`. Never send the key in chat. CoArena can store prompts and replies. Only the scheduled series or a manual daily run sends the public design choices and tutorial steps to CoArena. Review changes to main before running code with a secret.
+Create a personal [CoArena API key](https://coarena.ai/account/api) with inference access only. Save it as a [GitHub Actions secret](https://github.com/ysr-hameed/minecraft-build-studio/settings/secrets/actions/new) named `COARENA_API_KEY`. Never send the key in chat. CoArena can store prompts and replies. Scheduled builds, manual daily runs and the connection test send public design choices and tutorial steps to CoArena. Review changes to main before running code with a secret.
+
+To check the secret, run [Check CoArena for BlockSaaz](https://github.com/ysr-hameed/minecraft-build-studio/actions/workflows/coarena.yml) on main. This test also runs when its own workflow file changes. It checks real design and caption requests with sample timings. It never posts or records videos. A failed test leaves the local fallback available.
 
 The default is `gpt-6-2-sol`. To change it, set the Actions variable `COARENA_MODEL` to an ID from MODELS in daily.py. The backup is `deepseek-v4-1-flash-1017`. The workflow checks for zero input and output prices in the public model list. Free usage limits apply. If the key is missing, prices cannot be checked, a limit is reached or the replies fail validation, local rules take over. The model chooses the wall, roof and yard. Python computes the blocks and checks them before filming.
 

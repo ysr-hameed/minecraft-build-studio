@@ -3,6 +3,7 @@ import datetime as dt
 import json
 import os
 from pathlib import Path
+from urllib.error import HTTPError
 from urllib.request import Request, build_opener, HTTPRedirectHandler
 
 from atelier import hall
@@ -45,6 +46,7 @@ def ask(prompt, validate, fallback):
         try:
             free = {m['id'] for m in request('models')['data'] if m['id'] in MODELS and zero_price(m)}
         except Exception:
+            print('Could not confirm model prices.')
             free = set()
         model = os.getenv('COARENA_MODEL') or MODELS[0]
         for name in dict.fromkeys((model, MODELS[1])):
@@ -58,6 +60,9 @@ def ask(prompt, validate, fallback):
                 result = validate(json.loads(raw.removeprefix('```json').removesuffix('```').strip()))
                 print('Used CoArena model',name)
                 return result,name
+            except HTTPError as error:
+                print('CoArena request for',name,'returned HTTP',error.code)
+                if error.code==401:break
             except Exception:
                 # Never write an HTTP body, key, or model output to a public log.
                 print('No valid answer from',name)

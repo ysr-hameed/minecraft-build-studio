@@ -1,0 +1,51 @@
+name: Check CoArena for BlockSaaz
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: [.github/workflows/coarena.yml]
+permissions:
+  contents: read
+jobs:
+  check:
+    if: github.ref == 'refs/heads/main' && github.repository == 'ysr-hameed/minecraft-build-studio'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Request a design with the free model and validate the route
+        working-directory: luanti
+        env:
+          COARENA_API_KEY: ${{ secrets.COARENA_API_KEY }}
+          COARENA_MODEL: ${{ vars.COARENA_MODEL }}
+        run: |
+          python3 - <<'PY'
+          import daily, json, os
+          if not os.getenv('COARENA_API_KEY','').strip():
+              raise SystemExit('Missing COARENA_API_KEY. Check the repository Actions secret name.')
+          daily.plan(daily.dt.datetime.now(daily.IST).date())
+          plan=json.loads(daily.Path('Blueprint.json').read_text())
+          if plan['daily']['source']=='local':
+              raise SystemExit('No validated CoArena design. The scheduled build can still use local rules.')
+          print('Verified model for design',plan['daily']['source'])
+          PY
+      - name: Validate caption generation with sample timings and no uploads
+        working-directory: luanti
+        env:
+          COARENA_API_KEY: ${{ secrets.COARENA_API_KEY }}
+          COARENA_MODEL: ${{ vars.COARENA_MODEL }}
+        run: |
+          python3 - <<'PY'
+          import json, os
+          from pathlib import Path
+          from social import drafts
+          doc=json.loads(Path('Blueprint.json').read_text())
+          doc['recording']={'run_id':os.environ['GITHUB_RUN_ID']}
+          sample=[dict(at=0,frames=1200)]
+          result=drafts(doc,sample,sample)
+          if result['source']=='local':
+              raise SystemExit('No validated CoArena captions. The scheduled build can still use local rules.')
+          print('Verified model for captions',result['source'])
+          PY
