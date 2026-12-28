@@ -38,3 +38,23 @@ jobs:
                       print(platform,'comment read ok',len(comments['data']))
               except b.Stop as e: print(str(e))
           PY
+      - name: Verify official public comment field names
+        run: |
+          python3 - <<'PY'
+          import json,urllib.request
+          spec=json.load(urllib.request.urlopen('https://zernio.com/openapi-v2.json',timeout=25))
+          def resolve(s):
+              if '$ref' in s:return spec['components']['schemas'][s['$ref'].split('/')[-1]]
+              return s
+          for path,methods in spec['paths'].items():
+              if path.endswith('/comments') and 'get' in methods and 'post' in methods:
+                  for verb in ('get','post'):
+                      op=methods[verb]
+                      print(path,verb,op['operationId'])
+                      if verb=='post':print('payload',list(resolve(op['requestBody']['content']['application/json']['schema'])['properties']))
+                      else:
+                          row=resolve(op['responses']['200']['content']['application/json']['schema'])
+                          c=resolve(row['properties']['data']['items'])
+                          print('comment',list(c.get('properties',{})))
+                          print('author',list(resolve(c.get('properties',{}).get('from',{})).get('properties',{})))
+          PY
