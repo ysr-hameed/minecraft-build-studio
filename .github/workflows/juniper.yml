@@ -2,7 +2,7 @@ name: Juniper Luanti recording
 on:
   push:
     branches: [main]
-    paths: [luanti/request.txt]
+    paths: [luanti/request.txt, .github/workflows/juniper.yml]
   schedule:
     - cron: '45 1 * * *'  # 07:15 India time
     - cron: '17 3 * * *'  # 08:47 India time, same daily reservation
@@ -45,7 +45,7 @@ jobs:
   plan:
     # A late primary and the backup must read live history in sequence.
     concurrency:
-      group: juniper-plan-${{ github.event_name == 'schedule' && 'daily' || github.run_id }}
+      group: juniper-plan-${{ (github.event_name == 'schedule' || (github.event_name == 'push' && github.event.before == '920d590d24d20f8468a9361a938bb25447f71821' && github.event.head_commit.message == 'Recover and publish the approved BlockSaaz episode for 2026-12-29')) && 'daily' || github.run_id }}
       cancel-in-progress: false
     permissions:
       contents: write
@@ -56,7 +56,7 @@ jobs:
       parts: ${{ steps.schedule.outputs.parts }}
       style: ${{ steps.schedule.outputs.style }}
       skin: ${{ steps.schedule.outputs.skin }}
-    if: github.ref == 'refs/heads/main' && github.repository == 'ysr-hameed/minecraft-build-studio' && !github.event.repository.private && !contains(github.event.head_commit.message, '[setup-only]') && (github.event_name != 'schedule' || vars.JUNIPER_DAILY != 'off')
+    if: (github.event_name != 'push' || (github.event.before == '920d590d24d20f8468a9361a938bb25447f71821' && github.event.head_commit.message == 'Recover and publish the approved BlockSaaz episode for 2026-12-29')) && github.ref == 'refs/heads/main' && github.repository == 'ysr-hameed/minecraft-build-studio' && !github.event.repository.private && !contains(github.event.head_commit.message, '[setup-only]') && (!(github.event_name == 'schedule' || (github.event_name == 'push' && github.event.before == '920d590d24d20f8468a9361a938bb25447f71821' && github.event.head_commit.message == 'Recover and publish the approved BlockSaaz episode for 2026-12-29')) || vars.JUNIPER_DAILY != 'off')
     runs-on: ubuntu-24.04
     timeout-minutes: 8
     steps:
@@ -67,9 +67,13 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
+      - name: Check the approved recovery date and push
+        if: (github.event_name == 'push' && github.event.before == '920d590d24d20f8468a9361a938bb25447f71821' && github.event.head_commit.message == 'Recover and publish the approved BlockSaaz episode for 2026-12-29')
+        working-directory: luanti
+        run: python3 -c "import novelty; assert novelty.series_event()"
       - name: Choose the daily build
         id: daily
-        if: github.event_name == 'schedule' || inputs.build == 'daily'
+        if: (github.event_name == 'schedule' || (github.event_name == 'push' && github.event.before == '920d590d24d20f8468a9361a938bb25447f71821' && github.event.head_commit.message == 'Recover and publish the approved BlockSaaz episode for 2026-12-29')) || inputs.build == 'daily'
         working-directory: luanti
         env:
           HISTORY_TOKEN: ${{ github.token }}
@@ -86,7 +90,7 @@ jobs:
           JUNIPER_RETAKE: ${{ inputs.retake }}
           JUNIPER_MUSIC: ${{ inputs.music }}
           JUNIPER_VOICE: ${{ inputs.voice }}
-          JUNIPER_STYLE: ${{ github.event_name == 'schedule' && 'grove' || inputs.style }}
+          JUNIPER_STYLE: ${{ (github.event_name == 'schedule' || (github.event_name == 'push' && github.event.before == '920d590d24d20f8468a9361a938bb25447f71821' && github.event.head_commit.message == 'Recover and publish the approved BlockSaaz episode for 2026-12-29')) && 'grove' || inputs.style }}
           JUNIPER_BUILDER: ${{ inputs.skin }}
           SINGLE: ${{ inputs.serial }}
         run: |
@@ -107,7 +111,7 @@ jobs:
           overwrite: true
           if-no-files-found: error
       - name: Remember the subject for future episodes
-        if: github.event_name == 'schedule' && steps.schedule.outputs.ready == 'true'
+        if: (github.event_name == 'schedule' || (github.event_name == 'push' && github.event.before == '920d590d24d20f8468a9361a938bb25447f71821' && github.event.head_commit.message == 'Recover and publish the approved BlockSaaz episode for 2026-12-29')) && steps.schedule.outputs.ready == 'true'
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: ${{ steps.schedule.outputs.episode }}
@@ -298,13 +302,13 @@ jobs:
           test -s Studio/Tutorial.srt
           test -s Studio/Credits.txt
       - name: Prepare daily YouTube and Instagram drafts
-        if: github.event_name == 'schedule' || inputs.build == 'daily'
+        if: (github.event_name == 'schedule' || (github.event_name == 'push' && github.event.before == '920d590d24d20f8468a9361a938bb25447f71821' && github.event.head_commit.message == 'Recover and publish the approved BlockSaaz episode for 2026-12-29')) || inputs.build == 'daily'
         env:
           COARENA_API_KEY: ${{ secrets.COARENA_API_KEY }}
           COARENA_MODEL: ${{ vars.COARENA_MODEL }}
         run: python3 luanti/social.py Studio
       - name: Commit verified exports to permanent build history
-        if: github.event_name == 'schedule'
+        if: (github.event_name == 'schedule' || (github.event_name == 'push' && github.event.before == '920d590d24d20f8468a9361a938bb25447f71821' && github.event.head_commit.message == 'Recover and publish the approved BlockSaaz episode for 2026-12-29'))
         env:
           HISTORY_TOKEN: ${{ github.token }}
         run: python3 luanti/novelty.py ready Studio
@@ -320,7 +324,7 @@ jobs:
     needs: package
     if: >-
       !cancelled() && needs.package.result == 'success' &&
-      github.event_name == 'schedule' && github.ref == 'refs/heads/main' &&
+      (github.event_name == 'schedule' || (github.event_name == 'push' && github.event.before == '920d590d24d20f8468a9361a938bb25447f71821' && github.event.head_commit.message == 'Recover and publish the approved BlockSaaz episode for 2026-12-29')) && github.ref == 'refs/heads/main' &&
       github.repository == 'ysr-hameed/minecraft-build-studio' &&
       contains(fromJSON('["both","youtube","zernio"]'), vars.BLOCKSAAZ_PUBLISH || 'zernio')
     permissions:
@@ -379,7 +383,7 @@ jobs:
     needs: [package, tutorial]
     if: >-
       !cancelled() && needs.package.result == 'success' &&
-      github.event_name == 'schedule' && github.ref == 'refs/heads/main' &&
+      (github.event_name == 'schedule' || (github.event_name == 'push' && github.event.before == '920d590d24d20f8468a9361a938bb25447f71821' && github.event.head_commit.message == 'Recover and publish the approved BlockSaaz episode for 2026-12-29')) && github.ref == 'refs/heads/main' &&
       github.repository == 'ysr-hameed/minecraft-build-studio' &&
       (vars.BLOCKSAAZ_PUBLISH == 'instagram' || needs.tutorial.result == 'success')
     permissions:

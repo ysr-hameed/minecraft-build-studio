@@ -74,12 +74,28 @@ def request(token, payload=None):
         return json.loads(reply.read(2000000))
 
 
+def series_event():
+    import datetime as dt
+    event = os.getenv('GITHUB_EVENT_NAME')
+    if event == 'schedule':
+        return True
+    if (event != 'push' or os.getenv('GITHUB_REPOSITORY') != REPO
+            or os.getenv('GITHUB_REF') != 'refs/heads/main'
+            or os.getenv('GITHUB_WORKFLOW_REF') != REPO + '/.github/workflows/juniper.yml@refs/heads/main'):
+        return False
+    payload = json.loads(Path(os.environ['GITHUB_EVENT_PATH']).read_text())
+    return (payload.get('before') == '920d590d24d20f8468a9361a938bb25447f71821'
+            and payload.get('after') == os.environ['GITHUB_SHA']
+            and payload['head_commit']['message'] == 'Recover and publish the approved BlockSaaz episode for 2026-12-29'
+            and dt.datetime.now(dt.timezone(dt.timedelta(hours=5, minutes=30))).date().isoformat() == '2026-12-29')
+
+
 def history(token=None):
     if token:
         reply = request(token)
         data = json.loads(base64.b64decode(reply['content'], validate=False))
         return validate(data), reply['sha']
-    if os.getenv('GITHUB_EVENT_NAME') == 'schedule':
+    if series_event():
         raise ValueError('Scheduled runs require live permanent history')
     return validate(json.loads((ROOT / 'history.json').read_text())), None
 
