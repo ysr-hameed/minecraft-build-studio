@@ -384,6 +384,7 @@ def frame(doc,portrait):
 
 def highlights(main):
     # Protect the signature detail and the first example of each phase.
+    main = [s for s in main if not s.get('short_excluded')]
     first={}
     # A 1.5 second clip can show about nine actions clearly.
     def value(s):

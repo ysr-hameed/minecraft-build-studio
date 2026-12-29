@@ -1,0 +1,29 @@
+name: Recover daily recordings
+on:
+  workflow_run:
+    workflows: [Juniper Luanti recording]
+    types: [completed]
+  schedule:
+    - cron: '53 5,9,13 * * *'
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: write
+concurrency:
+  group: blocksaaz-daily-recovery
+  cancel-in-progress: false
+jobs:
+  recover:
+    if: github.repository == 'ysr-hameed/minecraft-build-studio' && vars.JUNIPER_DAILY != 'off'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      # Only trusted main code; never checkout a triggering branch or load its artifact as code.
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: main
+          persist-credentials: false
+      - name: Retry only before publication, on the original day and commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 luanti/recovery.py

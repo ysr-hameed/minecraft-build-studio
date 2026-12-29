@@ -83,3 +83,22 @@ class ThumbnailTests(TestCase):
                             '-c:v','libx264','-preset','ultrafast',str(movie)],check=True)
             with self.assertRaisesRegex(ValueError, '16:9'):
                 generate(movie,{'title':'Tower'},[dict(hero=True,label='Preview',at=0,frames=25)],root)
+
+    def test_measured_crop_contains_entire_subject(self):
+        from PIL import Image
+        from thumbnail import framed_image
+        bounds=[410,170,840,610]
+        _,crop=framed_image(Image.new('RGB',(1280,720)),bounds,(840,720))
+        self.assertLessEqual(crop[0],bounds[0]);self.assertLessEqual(crop[1],bounds[1])
+        self.assertGreaterEqual(crop[2],bounds[2]);self.assertGreaterEqual(crop[3],bounds[3])
+        _,fallback=framed_image(Image.new('RGB',(1280,720)),None,(840,720))
+        self.assertEqual(fallback,[0,0,1280,720])
+
+    def test_projection_requires_known_static_camera(self):
+        from thumbnail import subject_bounds
+        doc={'clicks':[{'item':'stone','place':[0,0,0]}]}
+        self.assertIsNone(subject_bounds(doc,{}))
+        self.assertIsNone(subject_bounds(doc,{'eye':[0,3,10],'target':[0,0,0],'slide':[1,0,0]}))
+        bbox=subject_bounds(doc,{'eye':[0,3,10],'target':[0,0,0]})
+        self.assertTrue(0<bbox[0]<640<bbox[2]<1280)
+        self.assertTrue(0<bbox[1]<360<bbox[3]<720)

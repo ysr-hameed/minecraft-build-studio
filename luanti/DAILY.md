@@ -49,29 +49,31 @@ The **BlockSaaz daily research and checks** workflow tries live research, captio
 
 ## Free tutorial thumbnails
 
-`thumbnail.py` now creates three distinct 1280 × 720 JPEG covers for **every landscape tutorial**, including custom/manual runs, during `finish.py`. It samples only completed-building views (`Preview`, `Courtyard`, `Lanterns`) and rejects blank, very dark and heavily clipped frames. Construction shots, inventory cards and blueprint overlays are excluded. The clean movie supplies the source; the entire camera frame is retained, with restrained colour and sharpening. There is no invented building, fake before/after, stock image or image API.
+Each landscape finish creates three 1280 × 720 options: **Spotlight** (large build beside a bold headline), **Cinematic** (full scene with a headline) and **Blueprint** (framed scene and editorial type). These are real recorded frames. The generator projects the actual placement ledger through the recorded camera to calculate the complete build bounds; its crop retains those bounds with margins. Moving cameras or missing geometry keep the entire frame instead of guessing. The cinematic option avoids zooming when the headline would cover the measured roof.
 
-- `Thumbnail-01.jpg`: large skyline headline with a soft gradient.
-- `Thumbnail-02.jpg`: stacked editorial headline on the less detailed side.
-- `Thumbnail-03.jpg`: minimal lower headline with a subtle gradient.
-- `Thumbnail.jpg`: exact copy of the automatically selected option; existing YouTube and Zernio uploads keep using this filename.
-- `Thumbnail-01-mobile.jpg` through `Thumbnail-03-mobile.jpg`: 320 × 180 phone-size previews.
-- `Thumbnail-options.jpg`: comparison sheet showing all three and the selected option.
-- `Thumbnail.json`: source timestamps, scores, layout measurements, winner, run ID and hashes.
+The files remain `Thumbnail-01.jpg`, `Thumbnail-02.jpg`, `Thumbnail-03.jpg`, their 320 × 180 mobile previews, `Thumbnail-options.jpg`, and `Thumbnail.json`. The selected image is copied exactly to `Thumbnail.jpg` for existing publishing. Both recorder modes include every file in the Studio ZIP. The report stores source times, crop coordinates, projected build bounds, layout scores, hashes and the selected option.
 
-Selection rewards frame clarity and readable type, and penalizes detail underneath the headline. It prefers different camera views when their visual scores are close. If only one usable view exists, the three typography treatments remain distinct. Selection is deterministic and works offline. **The score is not predicted CTR, semantic building detection or a YouTube A/B test.** It cannot recognize every obstructed roof or judge architectural appeal. Review the comparison sheet on a phone; the image quality remains limited by the captured building, framing and lighting. A title uses up to four whole words from the real project name (or a matching daily category), never invented clickbait.
+Ranking uses clarity, measured build prominence, phone text size and detail behind the headline. It is not semantic image understanding, predicted CTR or YouTube A/B testing. Only completed-build shots are eligible; cards, diagrams and construction footage are excluded. Python, Pillow, DejaVu and FFmpeg perform the work locally on the existing runner, with no paid image API or new key. Hosting/storage and publishing quotas still apply.
 
-Both single-recorder and parallel-recorder artifacts include the full set; the Studio package carries it forward automatically. The scheduled tutorial sends the selected JPEG through Zernio or the direct YouTube thumbnail endpoint. Shorts and Reels retain their current covers. Custom-thumbnail eligibility and provider support still apply; a video receipt alone does not prove the platform applied its cover. No existing published video is changed by regenerating examples locally.
-
-Python, Pillow, DejaVu fonts and FFmpeg do all thumbnail work on the existing runner, with no API key, image-generation fee or model subscription. CPU work and artifact storage still use the host's quota; publishing-service charges are separate. A complete set is staged before replacing outputs, and a generation failure stops the finish job.
-
-To regenerate covers from an existing take (without recording or uploading):
+For an existing clean take:
 
 ```sh
 python3 luanti/thumbnail.py TAKE/World/Movie.mp4 TAKE/Plan.json TAKE/World/edit.json OUTPUT
 ```
 
-Use matching movie, plan and edit files from the same take. Use the clean `World/Movie.mp4` before teaching overlays. Finished tutorials can also have title graphics on hero shots; do not pass those as clean input without first excluding the affected ranges. Test with `cd luanti && python3 -m unittest test_thumbnail`.
+Use matching files from the same take. A final tutorial can contain title overlays even during a hero shot; exclude those ranges when making a demonstration from a final edit. Review the output at phone size. The image quality is still limited by the recorded architecture and lighting.
+
+## Ongoing readiness and recovery
+
+The recording schedules have no end date. This does **not** promise uninterrupted lifetime service or an unlimited supply of original architecture.
+
+- **Daily recording readiness** checks the next applicable episode using the free local fallback and live history. It validates the design and both camera layouts without reserving a build, calling the model or uploading. Runs are at 06:35 India for today's episode and 19:53 India for tomorrow, and on relevant code pushes.
+- **Check BlockSaaz accounts** checks the connected publishing identities at 06:41 India without sending media. Account checks also run when their workflow changes. A valid connection is not proof that the next platform upload will succeed.
+- **Recover daily recordings** runs after a recording completes and at 11:23, 15:23 and 19:23 India. It can retry failed jobs on the original SHA/run only on the same India date, up to three total attempts. It never recreates a reserved build or changes its topic. If any upload claim exists or publication may have started, it stops for reconciliation instead of risking duplicates. API POSTs are not blindly retried after a network timeout.
+- A failed scheduler, exhausted attempts, uncertain upload or unavailable next design produces a failed check for investigation. GitHub notification settings determine email delivery. These checks cannot repair revoked credentials or a platform outage.
+- Ten of the current twelve families were unused when this change was prepared. The readiness check warns at three remaining and fails when no original design can be produced. The permanent uniqueness checks remain intact; expanding the architecture catalogue is still required for indefinite daily content. It will never silently recycle old videos to maintain a streak.
+
+For Shorts, a camera that hides the active block or builder is no longer accepted as a fallback. Rear/side/interior views are tried, then another clear passage of the same chapter can be selected. If a selected chapter has no clear passage, planning fails before recording. The tutorial and complete placement ledger are preserved.
 
 ## Privacy, disclosures and retries
 

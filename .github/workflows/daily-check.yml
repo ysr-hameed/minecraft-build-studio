@@ -9,6 +9,14 @@ on:
       - luanti/test_daily.py
       - luanti/novelty.py
       - luanti/test_novelty.py
+      - luanti/portrait.py
+      - luanti/route.py
+      - luanti/recovery.py
+      - luanti/readiness.py
+      - luanti/test_reliability.py
+      - luanti/test_production.py
+      - .github/workflows/daily-recovery.yml
+      - .github/workflows/daily-health.yml
       - luanti/thumbnail.py
       - luanti/test_thumbnail.py
       - luanti/finish.py
@@ -21,7 +29,7 @@ permissions:
 jobs:
   preview:
     runs-on: ubuntu-24.04
-    timeout-minutes: 8
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
@@ -36,7 +44,7 @@ jobs:
         env:
           JUNIPER_STYLE: grove
         run: |
-          python3 -m unittest test_daily test_blocksaaz test_novelty test_thumbnail
+          python3 -m unittest test_daily test_blocksaaz test_novelty test_thumbnail test_reliability test_production
           python3 daily.py
           if [ -f Blueprint.json ]; then
             python3 delivery.py stamp

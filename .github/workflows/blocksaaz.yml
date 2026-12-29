@@ -3,6 +3,8 @@ on:
   push:
     branches: [main]
     paths: [.github/workflows/blocksaaz.yml]
+  schedule:
+    - cron: '11 1 * * *' # 06:41 India: verify account connections before filming
   workflow_dispatch:
     inputs:
       provider:
@@ -19,7 +21,9 @@ permissions:
   contents: read
 jobs:
   verify:
-    if: github.repository == 'ysr-hameed/minecraft-build-studio' && github.ref == 'refs/heads/main'
+    if: github.repository == 'ysr-hameed/minecraft-build-studio' && github.ref == 'refs/heads/main' && vars.JUNIPER_DAILY != 'off'
+    env:
+      CHECK_PROVIDER: ${{ inputs.provider || (contains(fromJSON('["both","youtube","instagram"]'), vars.BLOCKSAAZ_PUBLISH) && 'direct' || 'zernio') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     strategy:
@@ -32,14 +36,13 @@ jobs:
           persist-credentials: false
       - name: Check the signed-in owner against @blocksaaz
         env:
-          CHECK_PROVIDER: ${{ inputs.provider || 'zernio' }}
           TIMER: ${{ vars.JUNIPER_DAILY == 'off' && 'off' || 'on' }}
           MODE: ${{ vars.BLOCKSAAZ_PUBLISH == 'zernio' && 'zernio' || vars.BLOCKSAAZ_PUBLISH == '' && 'zernio (default)' || vars.BLOCKSAAZ_PUBLISH == 'off' && 'off' || 'other' }}
-          ZERNIO_API_KEY: ${{ inputs.provider != 'direct' && secrets.ZERNIO_API_KEY || '' }}
-          BLOCKSAAZ_YT_CLIENT_ID: ${{ inputs.provider == 'direct' && startsWith(matrix.kind, 'youtube_') && secrets.BLOCKSAAZ_YT_CLIENT_ID || '' }}
-          BLOCKSAAZ_YT_CLIENT_SECRET: ${{ inputs.provider == 'direct' && startsWith(matrix.kind, 'youtube_') && secrets.BLOCKSAAZ_YT_CLIENT_SECRET || '' }}
-          BLOCKSAAZ_YT_REFRESH_TOKEN: ${{ inputs.provider == 'direct' && startsWith(matrix.kind, 'youtube_') && secrets.BLOCKSAAZ_YT_REFRESH_TOKEN || '' }}
-          BLOCKSAAZ_IG_PAGE_TOKEN: ${{ inputs.provider == 'direct' && matrix.kind == 'instagram_reel' && secrets.BLOCKSAAZ_IG_PAGE_TOKEN || '' }}
+          ZERNIO_API_KEY: ${{ env.CHECK_PROVIDER != 'direct' && secrets.ZERNIO_API_KEY || '' }}
+          BLOCKSAAZ_YT_CLIENT_ID: ${{ env.CHECK_PROVIDER == 'direct' && startsWith(matrix.kind, 'youtube_') && secrets.BLOCKSAAZ_YT_CLIENT_ID || '' }}
+          BLOCKSAAZ_YT_CLIENT_SECRET: ${{ env.CHECK_PROVIDER == 'direct' && startsWith(matrix.kind, 'youtube_') && secrets.BLOCKSAAZ_YT_CLIENT_SECRET || '' }}
+          BLOCKSAAZ_YT_REFRESH_TOKEN: ${{ env.CHECK_PROVIDER == 'direct' && startsWith(matrix.kind, 'youtube_') && secrets.BLOCKSAAZ_YT_REFRESH_TOKEN || '' }}
+          BLOCKSAAZ_IG_PAGE_TOKEN: ${{ env.CHECK_PROVIDER == 'direct' && matrix.kind == 'instagram_reel' && secrets.BLOCKSAAZ_IG_PAGE_TOKEN || '' }}
         run: |
           echo "Timer $TIMER, publishing mode $MODE"
           python3 luanti/blocksaaz.py check "${{ matrix.kind }}"

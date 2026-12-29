@@ -92,7 +92,7 @@ def cost(cam,scene,pitch):
     return (1 if size<.085 else 5)*math.log2(ratio)**2+((pitch-tilt)/35)**2
 
 
-def direct(doc,shots):
+def _direct(doc,shots):
     """Find the lowest-cost sequence, trading subject size against new cuts."""
     views=list(scenes(doc,shots))
     rim=next((t for t in reversed(doc['direction']['shots']) if t['label']=='Dig'),None)
@@ -132,11 +132,62 @@ def direct(doc,shots):
                     if all(not visibility(cam,a,w,g,p,strict=True) for a,_,_,w,g,p in run):
                         paths[j][yaw]=(score,paths[i][prev][1]+[cam]*(j-i))
             if j==i+1 and not paths[j]:
-                # A confined space may only offer a partially visible shot.
-                cam=position(s)
-                yaw,_=bearing(cam)
-                best=min(paths[i].values(),key=lambda p:p[0])
-                paths[j][yaw]=(best[0]+100,best[1]+[cam])
+                # Exhaust rear/side and interior viewpoints; never accept hidden work.
+                from route import room_camera
+                a, points, (size, _), walls, glass, props = views[i]
+                alternatives = [compose(points, yaw, pitch, size)
+                                for yaw in (-160, -120, -70, -30, 100, 140, 180)
+                                for pitch in (24, 36, 49, 60, 67)]
+                inside = room_camera(points, walls.union(props), glass, True)
+                if inside:
+                    alternatives.append(inside)
+                for cam in alternatives:
+                    yaw, pitch = bearing(cam)
+                    merit = cost(cam, views[i], pitch)
+                    if not math.isfinite(merit) or visibility(cam, a, walls, glass, props, strict=True):
+                        continue
+                    previous = min(paths[i], key=lambda prev: paths[i][prev][0] +
+                                   (abs((prev-yaw+180)%360-180)/16)**2)
+                    score = paths[i][previous][0] + merit + 12 + (abs((previous-yaw+180)%360-180)/16)**2
+                    if score < paths[j].get(yaw, (math.inf,))[0]:
+                        paths[j][yaw] = (score, paths[i][previous][1]+[cam])
+                if not paths[j]:
+                    raise HiddenHighlight(s)
     for s,cam in zip(shots,min(paths[-1].values(),key=lambda p:p[0])[1]):
         s.pop('fov',None)
         s.update(cam)
+
+
+class HiddenHighlight(ValueError):
+    def __init__(self, shot):
+        self.shot = shot
+        super().__init__(f"No unobstructed Short view for actions {shot['first']}–{shot['last']}")
+
+
+def direct(doc, shots):
+    """Keep every selected technique visible; choose another passage if necessary.
+
+    A Short samples a chapter. A blocked passage can be replaced by another
+    passage from that SAME chapter; the tutorial and placement ledger stay intact.
+    No usable passage means fail before recording, not silently hide the work.
+    """
+    from route import highlights
+    all_shots = [s for s in doc['direction']['shots'] if 'first' in s]
+    required = {s['chapter'] for s in shots}
+    for _ in range(len(all_shots)+1):
+        try:
+            if not required <= {s['chapter'] for s in shots}:
+                raise ValueError('Short reselection lost a required chapter')
+            _direct(doc, shots)
+            for shot, scene in zip(shots, scenes(doc, shots)):
+                a, points, _, walls, glass, props = scene
+                if not fits(shot, points, True) or visibility(shot, a, walls, glass, props, strict=True):
+                    raise HiddenHighlight(shot)
+            return
+        except HiddenHighlight as error:
+            error.shot['short_excluded'] = True
+            available = [s for s in all_shots if not s.get('short_excluded')]
+            if not required <= {s['chapter'] for s in available}:
+                raise ValueError(f"No clear Short coverage for chapter {error.shot['chapter']}; revise camera or build order") from error
+            shots[:] = highlights(all_shots)
+    raise ValueError('Could not select visible Short highlights')

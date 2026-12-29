@@ -1,0 +1,32 @@
+name: Daily recording readiness
+on:
+  push:
+    branches: [main]
+    paths:
+      - .github/workflows/daily-health.yml
+      - luanti/readiness.py
+      - luanti/recovery.py
+      - luanti/portrait.py
+      - luanti/route.py
+  schedule:
+    - cron: '5 1 * * *' # 06:35 India: check today's local fallback before production
+    - cron: '23 14 * * *' # 19:53 India: check tomorrow before the next morning
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  preflight:
+    if: github.repository == 'ysr-hameed/minecraft-build-studio' && github.ref == 'refs/heads/main' && vars.JUNIPER_DAILY != 'off'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Validate next episode without reserving or posting
+        env:
+          HISTORY_TOKEN: ${{ github.token }}
+        run: python3 luanti/readiness.py
