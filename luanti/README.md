@@ -25,6 +25,7 @@ Give the agent a building idea. It should design a complete project, run [Junipe
 | Guide/Details.csv | Times, viewing direction, dimensions and action ranges for the drawings shown in the tutorial |
 | Builder.png | The actual 64 × 32 Luanti skin shared by both recordings |
 | Guide/Architecture.json | Design notes and verified regions when supplied by a custom steps plan |
+| Thumbnail.jpg and Thumbnail-01/02/03.jpg | Automatically selected cover plus three alternatives, mobile previews, comparison sheet and source/score receipt; see [thumbnail details](DAILY.md#free-tutorial-thumbnails) |
 | Studio ZIP | Both edits, guide, source cues, licenses and logs for checking the capture |
 
 The tutorial shows the selected skin and isometric block icons from the capture. Each page holds up to twelve materials. Step counters use the same icons. The editor carries the pack in the landscape take so a parallel edit can reproduce it on a fresh machine. For older takes, regenerate the original Juniper style and skin with art.cjs before finishing. Run setup_runtime.py for the pinned Minetest Game textures. The portrait edit stays clean.

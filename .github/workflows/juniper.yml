@@ -187,7 +187,7 @@ jobs:
           name: Juniper-${{ matrix.layout }}-${{ github.run_id }}
           path: |
             luanti/result/*.mp4
-            luanti/result/Thumbnail.*
+            luanti/result/Thumbnail*
             luanti/result/Builder.png
             luanti/result/Guide/
             luanti/result/World/Export.json
@@ -243,7 +243,7 @@ jobs:
           name: Juniper-${{ matrix.layout }}-${{ github.run_id }}
           path: |
             luanti/result/*.mp4
-            luanti/result/Thumbnail.*
+            luanti/result/Thumbnail*
             luanti/result/Builder.png
             luanti/result/Guide/
             luanti/result/World/Export.json

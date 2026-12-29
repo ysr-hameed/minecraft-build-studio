@@ -26,3 +26,60 @@ class ThumbnailTests(TestCase):
             self.assertEqual(report['title'],'EXAMPLE LIBRARY')
             self.assertLess((root/'Thumbnail.jpg').stat().st_size,2000000)
             with self.assertRaises(ValueError):generate(movie,dict(title='Test'),[],root)
+
+    def test_false_hero_and_cards_are_excluded(self):
+        self.assertEqual(list(candidates([dict(hero=False,label='Preview',at=0,frames=25)])), [])
+
+    def test_title_keeps_words_and_rejects_empty(self):
+        from thumbnail import headline, typography
+        self.assertEqual(headline({'title':'Red Lighthouse with Lantern Room'}), 'RED LIGHTHOUSE')
+        self.assertEqual(headline({'title':'A very detailed mountain observatory'}), 'A VERY DETAILED MOUNTAIN')
+        self.assertEqual(headline({'title':'Café Tower'}), 'CAFÉ TOWER')
+        with self.assertRaises(ValueError): headline({'title':'!!!'})
+        lines, font = typography('A VERY DETAILED MOUNTAIN', 465, 96, 2)
+        from PIL import Image, ImageDraw
+        d = ImageDraw.Draw(Image.new('RGB', (1, 1)))
+        self.assertTrue(all(d.textbbox((0,0), line, font=font)[2] <= 465 for line in lines))
+
+    def test_three_options_winner_receipts_mobile_and_repeatability(self):
+        import hashlib
+        from PIL import Image
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            movie = root/'test.mp4'
+            subprocess.run(['ffmpeg','-v','error','-y','-f','lavfi','-i',
+                            'testsrc2=size=1280x720:rate=25:duration=2',
+                            '-c:v','libx264','-preset','ultrafast',str(movie)],check=True)
+            edits = [dict(hero=True,label='Preview',at=0,frames=25),
+                     dict(hero=True,label='Courtyard',at=1,frames=25)]
+            doc = dict(title='Mountain Observatory',recording=dict(run_id='same-take'))
+            report = generate(movie, doc, edits, root)
+            self.assertEqual(len(report['variants']), 3)
+            self.assertEqual(len({v['sha256'] for v in report['variants']}), 3)
+            best = max(report['variants'], key=lambda v: v['score'])
+            self.assertEqual(report['selected_file'], best['file'])
+            self.assertEqual((root/'Thumbnail.jpg').read_bytes(), (root/best['file']).read_bytes())
+            for i, variant in enumerate(report['variants'], 1):
+                path = root/variant['file']
+                self.assertEqual(hashlib.sha256(path.read_bytes()).hexdigest(),variant['sha256'])
+                self.assertLess(path.stat().st_size,2000000)
+                with Image.open(path) as im: self.assertEqual(im.size,(1280,720))
+                with Image.open(root/f'Thumbnail-{i:02d}-mobile.jpg') as im:
+                    self.assertEqual(im.size,(320,180))
+                self.assertGreaterEqual(variant['phone_text_size'], 10)
+            self.assertTrue((root/'Thumbnail-options.jpg').is_file())
+            self.assertEqual(report,generate(movie,doc,edits,root))
+            # Failed regeneration must not corrupt the last complete set.
+            original = (root/'Thumbnail.json').read_bytes()
+            with self.assertRaises(ValueError): generate(movie,doc,[],root)
+            self.assertEqual(original,(root/'Thumbnail.json').read_bytes())
+
+    def test_portrait_input_is_rejected(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root=Path(folder)
+            movie=root/'portrait.mp4'
+            subprocess.run(['ffmpeg','-v','error','-y','-f','lavfi','-i',
+                            'testsrc2=size=180x320:rate=25:duration=1',
+                            '-c:v','libx264','-preset','ultrafast',str(movie)],check=True)
+            with self.assertRaisesRegex(ValueError, '16:9'):
+                generate(movie,{'title':'Tower'},[dict(hero=True,label='Preview',at=0,frames=25)],root)

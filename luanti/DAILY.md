@@ -49,9 +49,29 @@ The **BlockSaaz daily research and checks** workflow tries live research, captio
 
 ## Free tutorial thumbnails
 
-`thumbnail.py` creates `Thumbnail.jpg` (1280 × 720 JPEG, below 2 MB) and `Thumbnail.json` during the landscape finish step. It samples up to six frames from completed-building views, rejects blank, very dark and heavily clipped frames, and ranks the others by brightness, local contrast and edge detail. It uses the clean movie before teaching overlays. The whole camera frame is retained so the generator does not invent rooms or crop away the design. FFmpeg adds restrained colour, a short real build title, BlockSaaz branding and a small Luanti label. No paid image API, stock photograph or copied Minecraft asset is used.
+`thumbnail.py` now creates three distinct 1280 × 720 JPEG covers for **every landscape tutorial**, including custom/manual runs, during `finish.py`. It samples only completed-building views (`Preview`, `Courtyard`, `Lanterns`) and rejects blank, very dark and heavily clipped frames. Construction shots, inventory cards and blueprint overlays are excluded. The clean movie supplies the source; the entire camera frame is retained, with restrained colour and sharpening. There is no invented building, fake before/after, stock image or image API.
 
-The scheduled tutorial sends this JPEG with the video through Zernio; the direct YouTube route uses the thumbnail upload endpoint. Shorts and Reels keep their existing covers. If creation or transfer fails, the job stops. YouTube requires custom-thumbnail eligibility. A provider can publish a video while skipping an ineligible thumbnail, so a successful video receipt alone is not proof that YouTube applied it. There is no automatic thumbnail A/B test or guaranteed click-through rate. The image quality is limited by the actual recorded building and lighting. Check the first live result in YouTube Studio. Tooling has no image-generation fee; GitHub and publishing-service quotas still apply.
+- `Thumbnail-01.jpg`: large skyline headline with a soft gradient.
+- `Thumbnail-02.jpg`: stacked editorial headline on the less detailed side.
+- `Thumbnail-03.jpg`: minimal lower headline with a subtle gradient.
+- `Thumbnail.jpg`: exact copy of the automatically selected option; existing YouTube and Zernio uploads keep using this filename.
+- `Thumbnail-01-mobile.jpg` through `Thumbnail-03-mobile.jpg`: 320 × 180 phone-size previews.
+- `Thumbnail-options.jpg`: comparison sheet showing all three and the selected option.
+- `Thumbnail.json`: source timestamps, scores, layout measurements, winner, run ID and hashes.
+
+Selection rewards frame clarity and readable type, and penalizes detail underneath the headline. It prefers different camera views when their visual scores are close. If only one usable view exists, the three typography treatments remain distinct. Selection is deterministic and works offline. **The score is not predicted CTR, semantic building detection or a YouTube A/B test.** It cannot recognize every obstructed roof or judge architectural appeal. Review the comparison sheet on a phone; the image quality remains limited by the captured building, framing and lighting. A title uses up to four whole words from the real project name (or a matching daily category), never invented clickbait.
+
+Both single-recorder and parallel-recorder artifacts include the full set; the Studio package carries it forward automatically. The scheduled tutorial sends the selected JPEG through Zernio or the direct YouTube thumbnail endpoint. Shorts and Reels retain their current covers. Custom-thumbnail eligibility and provider support still apply; a video receipt alone does not prove the platform applied its cover. No existing published video is changed by regenerating examples locally.
+
+Python, Pillow, DejaVu fonts and FFmpeg do all thumbnail work on the existing runner, with no API key, image-generation fee or model subscription. CPU work and artifact storage still use the host's quota; publishing-service charges are separate. A complete set is staged before replacing outputs, and a generation failure stops the finish job.
+
+To regenerate covers from an existing take (without recording or uploading):
+
+```sh
+python3 luanti/thumbnail.py TAKE/World/Movie.mp4 TAKE/Plan.json TAKE/World/edit.json OUTPUT
+```
+
+Use matching movie, plan and edit files from the same take. Use the clean `World/Movie.mp4` before teaching overlays. Finished tutorials can also have title graphics on hero shots; do not pass those as clean input without first excluding the affected ranges. Test with `cd luanti && python3 -m unittest test_thumbnail`.
 
 ## Privacy, disclosures and retries
 
