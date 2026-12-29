@@ -63,3 +63,27 @@ class ReadinessTests(unittest.TestCase):
                 readiness.check(dt.date(2026,12,30));self.assertEqual(frame.call_count,2)
             self.assertEqual(os.environ['GITHUB_EVENT_NAME'],'schedule')
             self.assertEqual(os.environ['COARENA_API_KEY'],'test-only')
+
+class ReservationCameraTests(unittest.TestCase):
+    def test_occluded_candidate_never_reserves_date(self):
+        import daily,novelty,tempfile,json
+        from pathlib import Path
+        from contextlib import ExitStack,chdir
+        spec=dict(kind='castle',wall='oak',roof='blue',yard='garden',shape=[5,4,0,2,4])
+        design=dict(title='Test',clicks=[{}]*960,shots=[{}]*32)
+        with tempfile.TemporaryDirectory() as tmp, chdir(tmp), ExitStack() as stack:
+            stack.enter_context(patch.dict(os.environ,{'GITHUB_EVENT_NAME':'schedule','HISTORY_TOKEN':'test'},clear=True))
+            stack.enter_context(patch.object(novelty,'history',return_value=({'builds':[]},None)))
+            stack.enter_context(patch.object(daily,'brief',return_value=spec))
+            stack.enter_context(patch.object(daily,'build',return_value={}))
+            stack.enter_context(patch.object(daily,'compile_plan',side_effect=[copy.deepcopy(design),copy.deepcopy(design)]))
+            stack.enter_context(patch.object(daily,'compare'))
+            stack.enter_context(patch.object(novelty,'signature',return_value={}))
+            stack.enter_context(patch.object(novelty,'check',return_value={}))
+            cameras=stack.enter_context(patch.object(daily,'camera_check',side_effect=[ValueError('hidden work'),None]))
+            reserve=stack.enter_context(patch.object(novelty,'reserve'))
+            daily.plan(dt.date(2026,12,30))
+            self.assertEqual(cameras.call_count,2)
+            reserve.assert_called_once()
+            self.assertEqual(reserve.call_args.args[0]['daily']['kind'],'villa')
+            self.assertEqual(json.loads(Path('Blueprint.json').read_text())['daily']['kind'],'villa')

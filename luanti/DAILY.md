@@ -73,6 +73,8 @@ The recording schedules have no end date. This does **not** promise uninterrupte
 - A failed scheduler, exhausted attempts, uncertain upload or unavailable next design produces a failed check for investigation. GitHub notification settings determine email delivery. These checks cannot repair revoked credentials or a platform outage.
 - Ten of the current twelve families were unused when this change was prepared. The readiness check warns at three remaining and fails when no original design can be produced. The permanent uniqueness checks remain intact; expanding the architecture catalogue is still required for indefinite daily content. It will never silently recycle old videos to maintain a streak.
 
+The daily planner checks both camera layouts before reserving a date. A camera failure rejects the candidate and tries another unused family; it does not strand the date on a known bad plan.
+
 For Shorts, a camera that hides the active block or builder is no longer accepted as a fallback. Rear/side/interior views are tried, then another clear passage of the same chapter can be selected. If a selected chapter has no clear passage, planning fails before recording. The tutorial and complete placement ledger are preserved.
 
 ## Privacy, disclosures and retries

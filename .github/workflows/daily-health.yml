@@ -4,6 +4,7 @@ on:
     branches: [main]
     paths:
       - .github/workflows/daily-health.yml
+      - luanti/daily.py
       - luanti/readiness.py
       - luanti/recovery.py
       - luanti/portrait.py

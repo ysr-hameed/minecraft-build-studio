@@ -115,6 +115,15 @@ def brief(day,signals=None,recent=()):
     return dict(**spec,source=source,shape=shape(day),mirror=bool((day.toordinal()+day.toordinal()//120)%2),research=signals or {},recent=list(recent))
 
 
+def camera_check(doc):
+    # Validate both captures BEFORE reserving this date. A bad candidate can
+    # still be replaced by another unused family instead of stranding the day.
+    import copy
+    from route import frame
+    for portrait in (False, True):
+        frame(copy.deepcopy(doc), portrait)
+
+
 def plan(day):
     from trends import research
     live=os.getenv('DAILY_RESEARCH')=='on'
@@ -139,6 +148,7 @@ def plan(day):
             doc['novelty']=check(signature(doc),archive)
             if not 800<=len(doc['clicks'])<=2200 or len(doc['shots'])<30:
                 raise ValueError('Check the scale of the lesson.')
+            camera_check(doc)
             break
         except (ValueError,subprocess.CalledProcessError) as e:
             print('Skipping invalid design',kind,type(e).__name__)
