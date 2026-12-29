@@ -3,6 +3,8 @@
 The score is an image/layout heuristic, NOT a click-through-rate prediction.
 Only completed-build shots are eligible; no generated scenery or paid API.
 """
+import math
+from functools import lru_cache
 import hashlib
 import io
 import json
@@ -12,13 +14,14 @@ import statistics
 import subprocess as sp
 import tempfile
 
-from PIL import Image, ImageDraw, ImageEnhance, ImageFilter, ImageFont, ImageOps
+from PIL import Image, ImageChops, ImageDraw, ImageEnhance, ImageFilter, ImageFont, ImageOps
 
 ROOT = Path(__file__).resolve().parent
 FONT = str(ROOT/'fonts'/'BarlowCondensed_700Bold.ttf')
 SANS = str(ROOT/'fonts'/'SpaceGrotesk_700Bold.ttf')
 SIZE = (1280, 720)
-STYLES = ('spotlight', 'cinematic', 'folio')
+PHONE = (320,180)
+STYLES = {'impact':(618,6),'sweep':(530,8),'wide':(668,4)}
 
 
 def run(args):
@@ -49,6 +52,8 @@ def quality(raw):
 def headline(doc):
     # Preserve Unicode and whole words; never invent a feature or clickbait claim.
     title = re.split(r'\s+with\s+', str(doc['title']), flags=re.I)[0]
+    if doc.get('daily',{}).get('kind') == 'lighthouse':
+        return 'LIGHTHOUSE BASE'
     if doc.get('daily',{}).get('composition'):
         return title.upper()
     words = re.findall(r'[^\W_]+', title, re.UNICODE)
@@ -63,24 +68,6 @@ def headline(doc):
     return ' '.join(words).upper()
 
 
-def typography(title, width, max_size, lines=1, face=FONT):
-    """Fit measured glyph bounds, never character-count guesses or clipped words."""
-    draw = ImageDraw.Draw(Image.new('RGB', (1, 1)))
-    words = title.split()
-    possibilities = [[title]]
-    if lines >= 2:
-        possibilities += [[' '.join(words[:i]), ' '.join(words[i:])] for i in range(1, len(words)) if words[i-1] != '&']
-    if lines == 3 and len(words)>2:
-        possibilities += [[' '.join(words[:i]),' '.join(words[i:j]),' '.join(words[j:])]
-                          for j in range(2,len(words)) for i in range(1,j) if '&' not in words]
-    for size in range(max_size, 19, -1):
-        font = ImageFont.truetype(face, size)
-        fits = [p for p in possibilities if all(draw.textbbox((0, 0), s, font=font)[2] <= width for s in p)]
-        if fits:
-            return min(fits, key=lambda p: max(draw.textlength(s, font=font) for s in p)), font
-    raise ValueError('Thumbnail title is too long; use a shorter project title')
-
-
 def clutter(im, box):
     """Detail under typography; lower means less likely to obscure the build."""
     crop = im.crop(box).convert('L').resize((80, 40))
@@ -88,63 +75,310 @@ def clutter(im, box):
     return statistics.mean(abs(raw[y*80+x]-raw[y*80+x-1]) for y in range(1,39) for x in range(1,79))
 
 
-def subject_bounds(doc, shot):
-    """Project the actual build ledger through its recorded camera, in pixels.
+def projection(doc, shot):
+    """Projected block coverage at quarter size plus precise source bounds.
 
-    Luanti's loc() flips the plan Z axis. Preserve every non-dig/non-water
-    placement, including paths and greenery, so crops cannot invent a cutout.
-    Unknown/moving cameras fall back to the complete source frame.
+    Keep the paths as well as the roof in frame. A skyline from the individual
+    blocks lets the title sit above a low wing without hitting a taller tower.
     """
-    import math
-    if not all(k in shot for k in ('eye', 'target')) or shot.get('slide') or not doc.get('clicks'):
-        return None
+    if not all(k in shot for k in ('eye','target')) or shot.get('slide') or not doc.get('clicks'):
+        return None, None
     eye = shot['eye']
-    a, b, c = [v-u for u, v in zip(eye, shot['target'])]
-    flat, length = math.hypot(a, c), math.sqrt(a*a+b*b+c*c)
+    a,b,c = [v-u for u,v in zip(eye,shot['target'])]
+    flat, length = math.hypot(a,c), math.sqrt(a*a+b*b+c*c)
     if flat < .001:
-        return None
-    vf = math.tan(math.radians(shot.get('fov', 54))/2)
-    hf = vf*16/9
-    projected = []
+        return None, None
+    vf = math.tan(math.radians(shot.get('fov',54))/2)
+    mask = Image.new('L',PHONE)
+    pen = ImageDraw.Draw(mask)
+    boxes = []
     for click in doc['clicks']:
-        if click['item'] in ('dig', 'water_bucket'):
+        if click['item'] in ('dig','water_bucket'):
             continue
-        for dx in (-.5, .5):
-            for dy in (-.5, .5):
-                for dz in (-.5, .5):
-                    i, j, k = [click['place'][n]+v-eye[n] for n, v in enumerate((dx, dy, dz))]
-                    along = (i*a+k*c)/flat
+        x,y,z = (q-e for q,e in zip(click['place'],eye))
+        corners = []
+        for i in (x-.5,x+.5):
+            for k in (z-.5,z+.5):
+                along = (i*a+k*c)/flat
+                for j in (y-.5,y+.5):
                     depth = (along*flat+j*b)/length
                     if depth <= .1:
-                        return None
-                    projected.append((640-(i*c-k*a)/flat/depth/hf*640,
-                                      360-(j*flat-along*b)/length/depth/vf*360))
-    if not projected:
-        return None
-    bounds = [min(p[0] for p in projected), min(p[1] for p in projected),
-              max(p[0] for p in projected), max(p[1] for p in projected)]
-    if bounds[0] < 0 or bounds[1] < 0 or bounds[2] > 1280 or bounds[3] > 720:
-        return None
-    return bounds
+                        return None, None
+                    scale = 360/(depth*vf)
+                    corners.append((640-(i*c-k*a)*scale/flat,
+                                    360-(j*flat-along*b)*scale/length))
+        xs,ys = zip(*corners)
+        box = min(xs),min(ys),max(xs),max(ys)
+        boxes.append(box)
+        pen.rectangle(tuple(int(v/4) for v in box),fill=255)
+    if not boxes:
+        return None, None
+    left,top,right,bottom = zip(*boxes)
+    bounds = [min(left),min(top),max(right),max(bottom)]
+    if bounds[0]<0 or bounds[1]<0 or bounds[2]>1280 or bounds[3]>720:
+        return None, None
+    return bounds,mask
 
 
-def framed_image(frame, bounds, size):
-    """Zoom only when the measured full build fits with breathing room."""
-    ratio = size[0]/size[1]
-    if bounds is not None:
-        left, top, right, bottom = bounds
-        width = max((right-left)+48, ((bottom-top)+44)*ratio)
-        height = width/ratio
-        if width <= 1280 and height <= 720:
-            x = min(max(0, (left+right-width)/2), 1280-width)
-            y = min(max(0, (top+bottom-height)/2), 720-height)
-            crop = (int(x), int(y), min(1280, int(x+width+.999)), min(720, int(y+height+.999)))
-            return frame.crop(crop).resize(size, Image.Resampling.LANCZOS), list(crop)
-    # Unknown geometry: fit the entire image, never a guessed centre crop.
-    photo = ImageOps.contain(frame, size, Image.Resampling.LANCZOS)
-    canvas = Image.new('RGB', size, '#101c25')
-    canvas.paste(photo, ((size[0]-photo.width)//2, (size[1]-photo.height)//2))
-    return canvas, [0, 0, 1280, 720]
+def title_lines(title):
+    words = title.split()
+    if len(words)==1:
+        return [title]
+    if '&' in words[1:-1]:
+        split = words.index('&')
+    else:
+        face = ImageFont.truetype(FONT,80)
+        split = min(range(1,len(words)), key=lambda i:
+                    abs(face.getlength(' '.join(words[:i])) - 1.4*face.getlength(' '.join(words[i:]))))
+    return [' '.join(words[:split]),' '.join(words[split:])]
+
+
+def lettering(line, width, height, gold):
+    """Build an outlined, bevelled word in transparent layers at 2x resolution."""
+    font = ImageFont.truetype(FONT,260)
+    # Optical spacing after emboldening. Keep counters open and leave a
+    # hairline of dark ink between adjacent letter faces.
+    glyphs = [font.getbbox(c) for c in line]
+    top = min(y for _,y,_,_ in glyphs)
+    mask = Image.new('L',(sum(r-l+19 for l,_,r,_ in glyphs)+40,
+                          max(b for _,_,_,b in glyphs)-top+40))
+    draw = ImageDraw.Draw(mask)
+    x = 20
+    for char,(l,_,r,_) in zip(line,glyphs):
+        draw.text((x-l,20-top),char,font=font,fill=255,stroke_width=8,stroke_fill=255)
+        x += r-l+14
+    mask = mask.crop(mask.getbbox())
+    # Keep letterforms substantial without stretching a very short word.
+    ratio = mask.width/mask.height
+    h = max(1,min(height,round(width*1.36/ratio)))
+    w = max(1,min(width,round(h*ratio*1.24)))
+    face = mask.resize((2*w,2*h),Image.Resampling.LANCZOS)
+    pad = 32
+    size = (face.width+pad*2,face.height+pad*2+30)
+    # Build the keyline from the actual letter masks.
+    rim = Image.new('L',size)
+    rim.paste(face,(pad,pad))
+    # A set of circular offsets dilates a glyph without square filter corners.
+    outline = rim.copy()
+    radius = min(18,max(9,round(h*.18)))
+    for i in range(28):
+        a = math.tau*i/28
+        offset = ImageChops.offset(rim,round(radius*math.cos(a)),round(radius*math.sin(a)))
+        outline = ImageChops.lighter(outline,offset)
+    art = Image.new('RGBA',size)
+    depth = max(1,min(26,round(.25*h)))
+    for dy in range(depth,0,-3):
+        art.paste('#08080c',(dy//4,dy,size[0]+dy//4,size[1]+dy),outline)
+    art.paste('#11121b',(0,0,*size),outline)
+    art.paste('#b36500' if gold else '#9295a1',(pad,pad+5,pad+2*w,pad+2*h+5),face)
+    art.paste('#fffab1' if gold else '#ffffff',(pad,pad,pad+2*w,pad+2*h),face)
+    gradient = ImageOps.colorize(Image.linear_gradient('L'),
+                                 '#ffef38' if gold else '#ffffff',
+                                 '#ffb600' if gold else '#e9ebf3').resize(face.size)
+    lit = ImageChops.darker(face,face.crop((0,-4,face.width,face.height-4)))
+    art.paste(gradient,(pad,pad),lit)
+    return art.crop(art.getbbox()),h
+
+
+@lru_cache(maxsize=12)
+def title_stack(title, style, compact):
+    lines = title_lines(title)
+    # White setup above a larger gold punch word. Slightly tuck the second
+    # outline into the first so the two lines read as one silhouette.
+    width,angle = STYLES[style]
+    if compact:
+        # Wide skylines sometimes leave only a narrow strip above the roof.
+        cap = 50-angle
+        parts = [lettering(line,1180,cap,i==len(lines)-1) for i,line in enumerate(lines)]
+        stack = Image.new('RGBA',(sum(im.width for im,_ in parts)+32,max(im.height for im,_ in parts)))
+        x = 0
+        for im,_ in parts:
+            stack.alpha_composite(im,(x,0))
+            x += im.width+32
+        stack = stack.crop(stack.getbbox())
+        if stack.width>2380:
+            stack = stack.resize((2380,stack.height),Image.Resampling.LANCZOS)
+        return stack,cap
+    parts = [lettering(line,width if i==0 else int(width*.92),
+                       132 if i or len(lines)==1 else 91,i==len(lines)-1)
+             for i,line in enumerate(lines)]
+    w = max(im.width for im,_ in parts)
+    h = sum(im.height for im,_ in parts)
+    stack = Image.new('RGBA',(w,h))
+    y = 0
+    for im,_ in parts:
+        stack.alpha_composite(im,((w-im.width)//2,y))
+        y += im.height-18
+    stack = stack.crop(stack.getbbox())
+    return stack,min(cap for _,cap in parts)
+
+
+@lru_cache(maxsize=16)
+def title_art(title, style, right, compact=False):
+    stack,cap = title_stack(title,style,compact)
+    angle = 0 if compact else STYLES[style][1]
+    # Forward lean plus baseline tilt, with no skew of the game itself.
+    lean = .19
+    stack = stack.transform((stack.width+math.ceil(lean*stack.height),stack.height),
+                            Image.Transform.AFFINE,(1,lean,-lean*stack.height,0,1,0),
+                            Image.Resampling.BICUBIC)
+    stack = stack.rotate(-angle if right else angle,expand=True,resample=Image.Resampling.BICUBIC)
+    stack = stack.crop(stack.getbbox())
+    return stack.resize((stack.width//2,stack.height//2),Image.Resampling.LANCZOS), cap
+
+
+def crops(bounds, right, style):
+    """Only translate and uniformly zoom within the recorded 16:9 frame."""
+    full = (0,0,1280,720)
+    if not bounds:
+        yield full
+        return
+    l,t,r,b = bounds
+    # Allow room for the builder at the foot of the structure.
+    units = min(80,math.ceil(max((r-l+54)/16,(b-t+52)/9,40)))
+    if style=='wide':
+        units = min(80,units+5)
+    for k in sorted({units,min(80,units+6),min(80,units+12),80}):
+        w,h = 16*k,9*k
+        # Move the subject into the opposite third, retaining clear margins.
+        inset = max(26,round(w*.12))
+        x = max(0,min(1280-w,math.floor(l-inset) if right else math.ceil(r+inset-w)))
+        y = max(0,min(720-h,math.ceil(b+30-h)))
+        if x<=l and x+w>=r and y<=t and y+h>=b:
+            yield (x,y,x+w,y+h)
+
+
+def layout(title,style,bounds,mask):
+    if bounds and mask is None:
+        mask = Image.new('L',PHONE)
+        ImageDraw.Draw(mask).rectangle(tuple(int(v/4) for v in bounds),fill=255)
+    best = None
+    for right in (False,True):
+        art,cap = title_art(title,style,right)
+        alpha = art.getchannel('A')
+        # At phone resolution all three variants must clear the roof and walls.
+        for crop in crops(bounds,right,style):
+            scale = 1280/(crop[2]-crop[0])
+            body = None
+            if mask is not None:
+                body = mask.resize(PHONE,Image.Resampling.NEAREST,box=tuple(v/4 for v in crop))
+                safe = body.filter(ImageFilter.MaxFilter(7))
+            for factor in (1,.91,.82,.72,.61,.5,.4,.3):
+                if cap*factor < 40:
+                    break
+                w,h = round(art.width*factor),round(art.height*factor)
+                x,y = 1280-32-w if right else 32,26
+                if body is not None:
+                    area = safe.crop((x//4,y//4,math.ceil((x+w)/4),math.ceil((y+h)/4)))
+                    if area.getbbox() and ImageChops.multiply(area,alpha.resize(area.size)).getbbox():
+                        continue
+                fill = (bounds[3]-bounds[1])*scale/720 if bounds else 0
+                score = 1.7*fill + factor - (.035 if right else 0)
+                if body is not None:
+                    # Prefer the side with a clear run to the top of the build.
+                    band = body.crop((0,round(h*.38/4),320,round(h*.56/4))).getbbox()
+                    if band:
+                        gap = (320-band[2] if right else band[0])*4-w-32
+                        score += min(.19,max(0,gap/1300))
+                if best is None or score>best[0]:
+                    best = score,crop,body,right,(x,y,x+w,y+h),factor,fill
+                break
+    if best is not None:
+        return (*best[1:],False)
+    # Keep type readable when neither corner fits. Try the measured sky
+    # first, then the foreground. Keep all the original pixels in view.
+    art,_ = title_art(title,style,False,True)
+    x = (1280-art.width)//2
+    ys = [14,720-art.height-14]
+    def overlap(y):
+        area = mask.crop((x//4,y//4,math.ceil((x+art.width)/4),math.ceil((y+art.height)/4)))
+        return area.histogram()[255]
+    y = min(ys,key=overlap) if mask is not None else ys[0]
+    box = (x,y,x+art.width,y+art.height)
+    fill = (bounds[3]-bounds[1])/720 if bounds else 0
+    return (0,0,*SIZE),None,False,box,1,fill,True
+
+
+def arrow_path(body,box,right):
+    """Find a real edge of the projected structure across the open sky."""
+    if body is None:
+        return None
+    l,t,r,b = box
+    if right:
+        body = ImageOps.mirror(body)
+        r = 1280-l
+    start = r+14
+    y = round(t+(b-t)*.50)
+    paths = []
+    for end_y in range(max(62,y-90),min(630,y+180),8):
+        row = body.crop((0,end_y//4,320,end_y//4+1)).getbbox()
+        if not row:
+            continue
+        end = row[0]*4-18
+        if end-start < 104:
+            continue
+        x = max(start,end-282)
+        path = []
+        for i in range(41):
+            u = i/40
+            xx = x+(end-x)*u
+            yy = y+(end_y-y)*u + min(13,(end-x)*.053)*math.sin(2*math.pi*u)
+            path.append((round(xx),round(yy)))
+        # Reserve extra space for the arrowhead. Never paint through the roof.
+        if any(body.crop(((a-12)//4,(v-18)//4,(a+13)//4,(v+19)//4)).getbbox() for a,v in path):
+            continue
+        paths.append((abs(end_y-y-6)+.54*abs(end-start-220),path))
+    if not paths:
+        return None
+    path = min(paths,key=lambda pair:pair[0])[1]
+    return [(1280-x if right else x,y) for x,y in path]
+
+
+def draw_arrow(image,path):
+    x,y = path[-1]
+    a,b = path[-8]
+    angle = math.atan2(y-b,x-a)
+    head = [(x-37*math.cos(angle+i),y-37*math.sin(angle+i)) for i in (-.62,.62)]
+    layer = Image.new('RGBA',(2560,1440))
+    d = ImageDraw.Draw(layer)
+    for color,width in (('#0a0a10',22),('#ffffff',11)):
+        for line in (path,[head[0],path[-1],head[1]]):
+            d.line([(2*i,2*j) for i,j in line],fill=color,width=2*width,joint='curve')
+            for i,j in (line[0],line[-1],path[-1]):
+                d.ellipse((i*2-width,j*2-width,i*2+width,j*2+width),fill=color)
+    image.paste(layer.resize(SIZE,Image.Resampling.LANCZOS),(0,0),layer.getchannel('A').resize(SIZE,Image.Resampling.LANCZOS))
+
+
+def grade(frame):
+    # Global tone and colour correction only. Preserve the recorded terrain,
+    # weather, shadows, sky and lighting, including the dusk reveal.
+    frame = frame.convert('RGB')
+    frame = ImageEnhance.Color(frame).enhance(1.22)
+    frame = ImageEnhance.Contrast(frame).enhance(1.07)
+    frame = frame.filter(ImageFilter.UnsharpMask(radius=18,percent=32,threshold=4))
+    return frame.filter(ImageFilter.UnsharpMask(radius=1.1,percent=62,threshold=4))
+
+
+def compose(frame, title, style, bounds=None, mask=None):
+    crop,body,right,box,factor,fill,compact = layout(title,style,bounds,mask)
+    image = grade(frame.crop(crop).resize(SIZE,Image.Resampling.LANCZOS))
+    x,y,r,b = box
+    detail = clutter(image,box)
+    # Favour daylight when equally clear takes have different lighting.
+    red,green,blue = image.crop(box).resize((1,1)).getpixel((0,0))
+    daylight = min(1,max(0,(blue-red)/60))
+    art,cap = title_art(title,style,right,compact)
+    text = art.resize((r-x,b-y),Image.Resampling.LANCZOS)
+    path = arrow_path(body,box,right)
+    if path:
+        draw_arrow(image,path)
+    image.paste(text,(x,y),text)
+    return image,dict(text_size=round(cap*factor),phone_text_size=round(cap*factor/4,1),
+                      text_region_detail=round(detail,3),daylight=round(daylight,3),text_box=list(box),crop=list(crop),
+                      subject_height_fraction=round(fill,3),lines=[title] if compact else title_lines(title),
+                      typeface='Barlow Condensed',corner='center' if compact else ('right' if right else 'left'),
+                      arrow_tip=list(path[-1]) if path else None,
+                      subject_bounds=None if bounds is None else [round(v,2) for v in bounds])
 
 
 def lockup(image, x, y, color):
@@ -154,83 +388,6 @@ def lockup(image, x, y, color):
         mark = mark.crop(mark.getbbox()).resize((46,52),Image.Resampling.LANCZOS)
     image.paste(mark,(x,y),mark)
     ImageDraw.Draw(image).text((x+58,y+25),'BlockSaaz',font=ImageFont.truetype(SANS,31),fill=color,anchor='lm')
-
-
-def photo_area(frame, bounds, size):
-    # In the fallback keep all source pixels visible. Extend the colour into
-    # the unused margin with a defocused version of the same recording.
-    photo, crop = framed_image(frame,bounds,size)
-    if crop == [0,0,1280,720] and size != SIZE:
-        backdrop = ImageOps.fit(frame,size).filter(ImageFilter.GaussianBlur(34))
-        full = ImageOps.contain(frame,size,Image.Resampling.LANCZOS)
-        photo = ImageEnhance.Brightness(backdrop).enhance(.55)
-        photo.paste(full,((size[0]-full.width)//2,(size[1]-full.height)//2))
-    return photo,crop
-
-
-def compose(frame, title, style, bounds=None):
-    frame = ImageEnhance.Color(frame.convert('RGB')).enhance(1.10)
-    frame = ImageEnhance.Contrast(frame).enhance(1.06)
-    frame = frame.filter(ImageFilter.UnsharpMask(radius=1.1,percent=62,threshold=3))
-    forest, cream, copper = '#102d25', '#fff6dd', '#ffad70'
-    image = Image.new('RGB', SIZE, forest)
-    d = ImageDraw.Draw(image)
-    if style == 'cinematic':
-        # Prioritise a large, continuous photograph. Only put type on the
-        # sky when its bottom edge clears the projected roof.
-        lines,font = typography(title,1140,121)
-        sky = bounds is not None and bounds[1] >= 155
-        banner = min(156,max(116,round(font.size*.83)+32))
-        size = SIZE if sky else (1280,720-banner)
-        photo,crop = (frame,[0,0,1280,720]) if sky else photo_area(frame,bounds,size)
-        image.paste(photo,(0,720-size[1]))
-        if sky:
-            shade = Image.new('L',(1,168))
-            shade.putdata([round(220*(1-y/168)**.7) for y in range(168)])
-            image.paste(forest,(0,0,1280,168),shade.resize((1280,168)))
-        box = [36,0,1244,banner]
-        top, bottom = font.getbbox(lines[0])[1::2]
-        d.text((640,(banner-bottom+top)//2),lines[0],font=font,anchor='mt',fill=cream)
-    else:
-        paper = style == 'folio'
-        panel = 452 if paper else 428
-        if bounds:
-            panel = max(340,min(panel,1280-round(bounds[2]-bounds[0])-53))
-        size = (1280-panel,720)
-        photo,crop = photo_area(frame,bounds,size)
-        image.paste(photo,(panel,0))
-        if paper:
-            d.rectangle((0,0,panel-1,719),fill=cream)
-        else:
-            # Fade the gutter into the shot. Keep type out of the image.
-            mask = Image.new('L',(54,1))
-            mask.putdata([round(235*(1-x/54)**2) for x in range(54)])
-            image.paste(forest,(panel,0,panel+54,720),mask.resize((54,720)))
-        ink = forest if paper else cream
-        accent = '#a4401b' if paper else copper
-        x = 36
-        lockup(image,x,42,ink)
-        text = title.title() if paper else title
-        lines,font = typography(text,panel-2*x,114 if paper else 142,3,SANS if paper else FONT)
-        if font.size < 40:
-            lines,font = typography(title,panel-2*x,142,3)
-        gap = round(font.size*.23)
-        heights = [font.getbbox(line)[3]-font.getbbox(line)[1] for line in lines]
-        y = (720-sum(heights)-gap*(len(lines)-1))//2
-        box = [x,y,panel-x,720-y]
-        for i,(line,height) in enumerate(zip(lines,heights)):
-            d.text((x,y),line,font=font,anchor='lt',fill=accent if i else ink)
-            y += height+gap
-        d.line((x,596,panel-x,596),fill='#b8b39c' if paper else '#496359',width=2)
-        d.text((x,636),'Luanti build guide',font=ImageFont.truetype(SANS,28),anchor='lm',fill=ink)
-    scale = min(size[0]/(crop[2]-crop[0]),size[1]/(crop[3]-crop[1]))
-    fill = 0 if bounds is None else (bounds[3]-bounds[1])*scale/720
-    obstruction = clutter(frame,box) if style=='cinematic' and sky else 0
-    return image,dict(text_size=font.size,phone_text_size=round(font.size/4,1),
-                      text_region_detail=round(obstruction,3),text_box=box,crop=crop,
-                      subject_height_fraction=round(fill,3),lines=lines,
-                      typeface=font.getname()[0],
-                      subject_bounds=None if bounds is None else [round(v,2) for v in bounds])
 
 
 def comparison(stage, variants, winner):
@@ -269,6 +426,7 @@ def generate(movie, doc, edit, dest):
     if info['width']*9 != info['height']*16:
         raise ValueError('Thumbnails require a 16:9 landscape recording')
     options, frames, bounds = [], {}, {}
+    projections = {}
     for label, second in candidates(edit):
         image = Image.open(io.BytesIO(run(['-ss', second, '-i', movie, '-frames:v', 1,
                   '-vf', 'scale=1280:720:flags=lanczos,setsar=1', '-f', 'image2pipe', '-vcodec', 'png', '-']))).convert('RGB')
@@ -277,7 +435,9 @@ def generate(movie, doc, edit, dest):
             options.append(dict(label=label, second=second, score=score))
             frames[second] = image
             shot = next(s for s in edit if s.get('label') == label and s['at'] <= second < s['at']+s['frames']/25)
-            bounds[second] = subject_bounds(doc, shot)
+            if shot['at'] not in projections:
+                projections[shot['at']] = projection(doc,shot)
+            bounds[second] = projections[shot['at']]
     if not options:
         raise ValueError('No clear completed-build frame. Do not publish a blank thumbnail.')
     title = headline(doc)
@@ -288,13 +448,14 @@ def generate(movie, doc, edit, dest):
         for index, style in enumerate(STYLES, 1):
             ranked = []
             for source in options:
-                image, metrics = compose(frames[source['second']], title, style, bounds[source['second']])
-                score = round(source['score'] - metrics['text_region_detail']*.9
-                              + min(metrics['phone_text_size'], 24)*.20 + metrics['subject_height_fraction']*12, 3)
+                image, metrics = compose(frames[source['second']], title, style, *bounds[source['second']])
+                score = round(source['score'] - metrics['text_region_detail']*.28
+                              + min(metrics['phone_text_size'], 26)*.45 + metrics['subject_height_fraction']*26
+                              + 4*metrics['daylight'] + (9 if metrics['arrow_tip'] else 0) + (3 if style=='impact' else 0), 3)
                 ranked.append((score, source, image, metrics))
             # Prefer different real camera views where their score remains competitive.
             ranked.sort(key=lambda row: row[0], reverse=True)
-            diverse = [r for r in ranked if r[1]['label'] not in used_labels and r[0] >= ranked[0][0]-8]
+            diverse = [r for r in ranked if r[1]['label'] not in used_labels and r[0] >= ranked[0][0]-13]
             score, source, image, metrics = (diverse or ranked)[0]
             used_labels.add(source['label'])
             name = f'Thumbnail-{index:02d}.jpg'
@@ -305,10 +466,10 @@ def generate(movie, doc, edit, dest):
         winner = max(variants, key=lambda v: v['score'])
         (stage/'Thumbnail.jpg').write_bytes((stage/winner['file']).read_bytes())
         comparison(stage, variants, winner)
-        report = dict(version=3, run_id=doc.get('recording', {}).get('run_id'), title=title,
+        report = dict(version=4, run_id=doc.get('recording', {}).get('run_id'), title=title,
                       selected=winner['source'], selected_file=winner['file'], variants=variants,
                       candidates=options, width=1280, height=720, sha256=winner['sha256'],
-                      selection_method='Frame clarity, measured build prominence and mobile text size minus text-region detail; not predicted CTR.',
+                      selection_method='Frame clarity, build size, phone text, arrow clearance, layout and background detail.',
                       source='Completed-build frames from this recording; colour and typography edited.')
         (stage/'Thumbnail.json').write_text(json.dumps(report, indent=2)+'\n')
         for path in sorted(stage.iterdir(), key=lambda p: p.name == 'Thumbnail.json'):

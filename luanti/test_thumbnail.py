@@ -31,15 +31,17 @@ class ThumbnailTests(TestCase):
         self.assertEqual(list(candidates([dict(hero=False,label='Preview',at=0,frames=25)])), [])
 
     def test_title_keeps_words_and_rejects_empty(self):
-        from thumbnail import headline, typography
+        from thumbnail import headline, title_art
         self.assertEqual(headline({'title':'Red Lighthouse with Lantern Room'}), 'RED LIGHTHOUSE')
         self.assertEqual(headline({'title':'A very detailed mountain observatory'}), 'A VERY DETAILED MOUNTAIN')
         self.assertEqual(headline({'title':'Café Tower'}), 'CAFÉ TOWER')
         with self.assertRaises(ValueError): headline({'title':'!!!'})
-        lines, font = typography('A VERY DETAILED MOUNTAIN', 465, 96, 2)
-        from PIL import Image, ImageDraw
-        d = ImageDraw.Draw(Image.new('RGB', (1, 1)))
-        self.assertTrue(all(d.textbbox((0,0), line, font=font)[2] <= 465 for line in lines))
+        self.assertEqual(headline(dict(title='Red Lighthouse with Lantern Room',
+                                       daily={'kind':'lighthouse'})), 'LIGHTHOUSE BASE')
+        art,cap = title_art('A VERY DETAILED MOUNTAIN','impact',False)
+        self.assertGreaterEqual(cap,40)
+        self.assertLess(art.width,720)
+        self.assertGreater(art.height,cap)
 
     def test_three_options_winner_receipts_mobile_and_repeatability(self):
         import hashlib
@@ -86,20 +88,58 @@ class ThumbnailTests(TestCase):
 
     def test_measured_crop_contains_entire_subject(self):
         from PIL import Image
-        from thumbnail import framed_image
+        from thumbnail import compose
         bounds=[410,170,840,610]
-        _,crop=framed_image(Image.new('RGB',(1280,720)),bounds,(840,720))
-        self.assertLessEqual(crop[0],bounds[0]);self.assertLessEqual(crop[1],bounds[1])
-        self.assertGreaterEqual(crop[2],bounds[2]);self.assertGreaterEqual(crop[3],bounds[3])
-        _,fallback=framed_image(Image.new('RGB',(1280,720)),None,(840,720))
-        self.assertEqual(fallback,[0,0,1280,720])
+        frame=Image.new('RGB',(1280,720))
+        _,report=compose(frame,'STONE TOWER','impact',bounds)
+        crop=report['crop']
+        self.assertLessEqual(crop[0],bounds[0])
+        self.assertLessEqual(crop[1],bounds[1])
+        self.assertGreaterEqual(crop[2],bounds[2])
+        self.assertGreaterEqual(crop[3],bounds[3])
+        self.assertEqual((crop[2]-crop[0])*9,(crop[3]-crop[1])*16)
+        _,fallback=compose(frame,'STONE TOWER','impact')
+        self.assertEqual(fallback['crop'],[0,0,1280,720])
+        self.assertIsNone(fallback['arrow_tip'])
+
+    def test_full_bleed_title_and_arrow_follow_the_real_silhouette(self):
+        from PIL import Image, ImageDraw, ImageOps
+        from thumbnail import PHONE, SIZE, compose, grade
+        # A high tower beside a low roof. The title can use the open sky
+        # above the roof even where it intersects the rectangular bounds.
+        mask=Image.new('L',PHONE)
+        draw=ImageDraw.Draw(mask)
+        draw.rectangle((103,88,208,152),fill=255)
+        draw.rectangle((186,44,208,110),fill=255)
+        frame=Image.new('RGB',SIZE,'#8ccbef')
+        expected=grade(frame).getpixel((0,0))
+        for side in ('left','right'):
+            with self.subTest(side=side):
+                l,t,r,b=mask.getbbox()
+                bounds=[v*4 for v in (l,t,r,b)]
+                image,report=compose(frame,'LIGHTHOUSE BASE','impact',bounds,mask)
+                self.assertEqual(report['corner'],side)
+                self.assertEqual(report['lines'],['LIGHTHOUSE','BASE'])
+                self.assertGreater(report['subject_height_fraction'],.8)
+                self.assertGreaterEqual(report['phone_text_size'],18)
+                # Neither opaque panels nor bars may cover the original scene.
+                for x in (0,1279):
+                    for y in (0,360,719):
+                        self.assertEqual(image.getpixel((x,y)),expected)
+                x,y=report['arrow_tip']
+                a,b,c,d=report['crop']
+                edge=(186 if side=='left' else 320-186)*4
+                self.assertLess(abs(a+x*(c-a)/1280-edge),24)
+                self.assertTrue(44*4 < b+y*(d-b)/720 < 88*4)
+                mask=ImageOps.mirror(mask)
 
     def test_projection_requires_known_static_camera(self):
-        from thumbnail import subject_bounds
+        from thumbnail import projection
         doc={'clicks':[{'item':'stone','place':[0,0,0]}]}
-        self.assertIsNone(subject_bounds(doc,{}))
-        self.assertIsNone(subject_bounds(doc,{'eye':[0,3,10],'target':[0,0,0],'slide':[1,0,0]}))
-        bbox=subject_bounds(doc,{'eye':[0,3,10],'target':[0,0,0]})
+        self.assertEqual(projection(doc,{}),(None,None))
+        self.assertEqual(projection(doc,{'eye':[0,3,10],'target':[0,0,0],'slide':[1,0,0]}),(None,None))
+        bbox,mask=projection(doc,{'eye':[0,3,10],'target':[0,0,0]})
+        self.assertEqual(mask.getpixel((160,90)),255)
         self.assertTrue(0<bbox[0]<640<bbox[2]<1280)
         self.assertTrue(0<bbox[1]<360<bbox[3]<720)
 
@@ -116,6 +156,9 @@ class ThumbnailTests(TestCase):
             self.assertIn(report['typeface'],('Space Grotesk','Barlow Condensed'))
             self.assertEqual(' '.join(report['lines']).upper(),title)
             self.assertGreaterEqual(report['phone_text_size'],10)
+            self.assertLess(report['text_box'][3],90)
+            self.assertEqual(report['corner'],'center')
+            self.assertIsNone(report['arrow_tip'])
             left,top,right,bottom = report['crop']
             self.assertTrue(left<=210 and top<=90 and right>=1010 and bottom>=603)
         self.assertEqual(font(23).getname()[0],'Space Grotesk')
