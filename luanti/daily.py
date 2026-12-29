@@ -118,10 +118,10 @@ def brief(day,signals=None,recent=()):
 def plan(day):
     from trends import research
     live=os.getenv('DAILY_RESEARCH')=='on'
-    from novelty import history, signature, check, reserve, series_event
+    from novelty import history, signature, check, reserve
     archive, _ = history(os.getenv('HISTORY_TOKEN'))
     recent = [row['kind'] for row in archive['builds']]
-    if series_event() and any(row['date'] == day.isoformat() for row in archive['builds']):
+    if os.getenv('GITHUB_EVENT_NAME') == 'schedule' and any(row['date'] == day.isoformat() for row in archive['builds']):
         return skip('An episode is already reserved for today. Retry its unfinished jobs.')
     if all(kind in recent for kind in KINDS):
         return skip('All current design families have been used. New architecture is needed.')
@@ -144,7 +144,7 @@ def plan(day):
             print('Skipping invalid design',kind,type(e).__name__)
     else:return skip('No fresh design passed the structure and lesson checks.')
     doc['daily']=dict(date=day.isoformat(),**option)
-    if series_event():
+    if os.getenv('GITHUB_EVENT_NAME') == 'schedule':
         reserve(doc, os.environ['HISTORY_TOKEN'])
     Path('Blueprint.json').write_text(json.dumps(doc))
     Path('DailyPlan.json').write_text(json.dumps(raw,indent=2)+'\n')

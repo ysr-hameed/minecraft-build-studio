@@ -153,9 +153,8 @@ def send_reel(file,copy,auth,synthetic):
 
 
 def scheduled():
-    from novelty import series_event
     ensure(os.getenv('GITHUB_REPOSITORY')==REPO and os.getenv('GITHUB_REF')=='refs/heads/main'
-           and series_event(),'Only the scheduled main workflow can publish')
+           and os.getenv('GITHUB_EVENT_NAME')=='schedule','Only the scheduled main workflow can publish')
 
 
 def package(root,kind):
