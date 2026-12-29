@@ -13,10 +13,8 @@ from route import frame
 
 def check(day):
     archive, _ = history(os.getenv('HISTORY_TOKEN'))
-    remaining = sorted(set(daily.KINDS)-{r['kind'] for r in archive['builds']})
-    print(f'{len(remaining)} unused building families remain.')
-    if len(remaining) <= 3:
-        print('::warning::Design catalogue nearly exhausted. Add original architecture before it runs out.')
+    remaining = daily.eligible([r['kind'] for r in archive['builds']])
+    print(f'{len(remaining)} eligible subjects before layout and novelty checks.')
     # This check must NEVER reserve a date, publish, or consume a model key.
     previous = {k: os.environ.get(k) for k in ('GITHUB_EVENT_NAME','COARENA_API_KEY','DAILY_RESEARCH','GITHUB_OUTPUT')}
     old_cwd = Path.cwd()
@@ -31,7 +29,7 @@ def check(day):
             doc=json.loads(path.read_text())
             for portrait in (False,True): frame(copy.deepcopy(doc),portrait)
             result=dict(date=day.isoformat(),title=doc['title'],kind=doc['daily']['kind'],
-                        placements=len(doc['clicks']),remaining_families=len(remaining),camera_layouts=['landscape','portrait'])
+                        placements=len(doc['clicks']),eligible_subjects=len(remaining),camera_layouts=['landscape','portrait'])
     finally:
         os.chdir(old_cwd)
         for k,v in previous.items():
@@ -40,7 +38,7 @@ def check(day):
     print('Readiness passed:',json.dumps(result))
     if os.getenv('GITHUB_STEP_SUMMARY'):
         with open(os.environ['GITHUB_STEP_SUMMARY'],'a') as out:
-            out.write(f"\nUpcoming episode {result['date']}: {result['title']}. Both camera layouts passed. {len(remaining)} unused families. This is a preflight, not an upload receipt.\n")
+            out.write(f"\nUpcoming episode {result['date']}: {result['title']}. Both camera layouts passed. {len(remaining)} eligible subjects. This is a preflight, not an upload receipt.\n")
     return result
 
 

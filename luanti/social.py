@@ -13,12 +13,15 @@ def drafts(doc,wide,tall):
     title=doc['title']
     day=doc.get('daily',{})
     topic=day.get('kind',title).lower()
+    if topic == 'gantry':topic='crane'
     feature=day.get('feature')
     count=sum(c['item']!='dig' for c in doc['clicks'])
     steps=len(doc['shots'])
     seconds=round(sum(x['frames'] for x in tall)/25)
     tag=''.join(re.findall('[A-Za-z0-9]+',topic.title()))[:35]
     detail=f'Watch the {topic} rise from the first floorboards to the {feature}.' if feature else f'Watch {title} take shape.'
+    if day.get('composition'):
+        detail=f"Watch {title.split(' with ')[0]} take shape, one block at a time."
     choices=dict(short=f'{title} in Luanti ({seconds}s)',
                  tutorial=f'How to Build {title} in Luanti',
                  hook=detail,
@@ -53,7 +56,9 @@ def drafts(doc,wide,tall):
     else:
         copy,source=choices,'local'
     common=['Luanti',topic+' build','Minetest Game']
-    if feature:common.extend([feature,topic+' tutorial','two storey '+topic])
+    if feature:common.extend([feature,topic+' tutorial'])
+    if day.get('composition'):common.extend(day['composition'].split('+'))
+    elif feature:common.append('two storey '+topic)
     hashtag=''
     if tip:
         copy=dict(copy,short=builder_title(copy['short'],doc,True),
@@ -63,7 +68,10 @@ def drafts(doc,wide,tall):
         hashtag=' #MinecraftBuildIdeas'
         tip+='\n\n'
     stats=f'{count:,} placements in {steps} steps.'
-    if day.get('shape'):
+    if day.get('composition'):
+        x,_,z=zip(*(c['place'] for c in doc['clicks']))
+        stats+=f' Site {max(x)-min(x)+1} × {max(z)-min(z)+1}.'
+    elif day.get('shape'):
         r,t,*_=day['shape']
         stats+=f' Main floor {2*r+1} × {2*t+1}.'
     feature_tag=''.join(re.findall('[a-zA-Z]+',(feature or 'Block Build').title()))

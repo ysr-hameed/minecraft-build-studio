@@ -38,6 +38,8 @@ def signature(doc):
     lessons = sorted(set(' '.join(re.findall(r'[a-z]+', s.get('guide', '').lower()))
                          for s in shots if s.get('guide')))
     data = dict(kind=doc['daily']['kind'], cells=points, lessons=lessons)
+    if 'composition' in doc['daily']:
+        data.update(composition=doc['daily']['composition'], headline=doc['daily']['headline'])
     data['fingerprint'] = hashlib.sha256(json.dumps(data, sort_keys=True).encode()).hexdigest()
     return data
 
@@ -55,17 +57,31 @@ def validate(data):
             or not isinstance(row.get('lessons'), list) or not row['lessons']
             or not isinstance(row.get('cells'), list) or not row['cells']):
             raise ValueError('Invalid permanent build record')
+        if 'composition' in row:
+            if (not re.fullmatch(r'[a-z]+(?:[+][a-z]+){2,5}', row['composition'])
+                    or row['kind'] not in row['composition'].split('+')
+                    or not isinstance(row.get('headline'), str) or not row['headline']):
+                raise ValueError('Invalid site composition')
         for p in row['cells']:
             if len(p) != 3 or any(type(n) is not int or abs(n) > 10000 for n in p):
                 raise ValueError('Invalid saved geometry')
         if not all(isinstance(s, str) and len(s) < 1000 for s in row['lessons']):
             raise ValueError('Invalid saved lessons')
+        fields = ['kind','cells','lessons']
+        if 'composition' in row:
+            members = row['composition'].split('+')
+            if members != sorted(set(members)):
+                raise ValueError('Invalid composition order')
+            fields += ['composition','headline']
+        raw = json.dumps({k:row[k] for k in fields},sort_keys=True).encode()
+        if hashlib.sha256(raw).hexdigest() != row['fingerprint']:
+            raise ValueError('History fingerprint mismatch')
         seen.add(row['run_id'])
     return data
 
 
-def request(token, payload=None):
-    req = Request(URL + ('?ref=main' if payload is None else ''),
+def request(token, payload=None, *, url=URL):
+    req = Request(url + ('?ref=main' if payload is None else ''),
                   data=None if payload is None else json.dumps(payload).encode(),
                   method='GET' if payload is None else 'PUT',
                   headers={'Authorization': 'Bearer ' + token, 'Accept': 'application/vnd.github+json',
@@ -74,35 +90,121 @@ def request(token, payload=None):
         return json.loads(reply.read(2000000))
 
 
+# Keep every Contents API read below its inline file limit. Write immutable,
+# content-addressed pages first, then CAS only the small history index. Unlinked
+# pages from an interrupted or conflicting transaction never become history.
+PAGE_BYTES = 700_000
+
+
+def encode(data):
+    return (json.dumps(data, separators=(',', ':'))+'\n').encode()
+
+
+def page_url(key):
+    if not re.fullmatch('[0-9a-f]{64}', key):
+        raise ValueError('Invalid history page key')
+    return URL.removesuffix('.json')+'/'+key+'.json'
+
+
+def read_page(key, token):
+    url = page_url(key)
+    if token:
+        raw = base64.b64decode(request(token, url=url)['content'])
+    else:
+        raw = (ROOT/'history'/(key+'.json')).read_bytes()
+    if hashlib.sha256(raw).hexdigest() != key:
+        raise ValueError('History page mismatch')
+    rows = json.loads(raw)
+    if not isinstance(rows, list) or not rows:
+        raise ValueError('Empty history page')
+    return rows
+
+
 def history(token=None):
     if token:
         reply = request(token)
-        data = json.loads(base64.b64decode(reply['content'], validate=False))
-        return validate(data), reply['sha']
-    if os.getenv('GITHUB_EVENT_NAME') == 'schedule':
-        raise ValueError('Scheduled runs require live permanent history')
-    return validate(json.loads((ROOT / 'history.json').read_text())), None
+        data = json.loads(base64.b64decode(reply['content']))
+        sha = reply['sha']
+    else:
+        if os.getenv('GITHUB_EVENT_NAME') == 'schedule':
+            raise ValueError('Scheduled runs require live permanent history')
+        data, sha = json.loads((ROOT/'history.json').read_text()), None
+    validate(data)
+    if 'pages' in data:
+        if not isinstance(data['pages'], list) or not data['pages']:
+            raise ValueError('Missing history pages')
+        prior = [r for key in data['pages'] for r in read_page(key, token)]
+        if len(prior) != data['archived']:
+            raise ValueError('Incomplete history')
+        data['builds'] = prior + data['builds']
+    elif 'archived' in data:
+        raise ValueError('Missing history index')
+    return validate(data), sha
+
+
+def pack(data, token):
+    known = set(data.get('pages', []))
+    pages, chunk, size, archived = [], [], 2, 0
+    for row in data['builds']:
+        length = len(encode(row))
+        if length + 2 > PAGE_BYTES:
+            raise ValueError('Oversized history entry')
+        if size + length > PAGE_BYTES:
+            raw = encode(chunk)
+            key = hashlib.sha256(raw).hexdigest()
+            if key not in known:
+                payload = dict(message='Archive daily designs [setup-only]', branch='main',
+                               content=base64.b64encode(raw).decode())
+                try:
+                    request(token, payload, url=page_url(key))
+                except HTTPError as error:
+                    if error.code not in (409, 422):
+                        raise
+                    # Another writer (or a previous interrupted save) may
+                    # already have created exactly this immutable page.
+                    read_page(key, token)
+            pages.append(key)
+            archived += len(chunk)
+            chunk, size = [], 2
+        chunk.append(row)
+        size += length
+    result = dict(version=1, builds=chunk)
+    if pages:
+        result.update(pages=pages, archived=archived)
+    return encode(result)
+
+
+def centered(points):
+    axes = list(zip(*points))
+    mid = [sorted(v)[len(v)//2] for v in axes]
+    return {(x-mid[0], y-mid[1], z-mid[2]) for x,y,z in points}
+
+
+def orientations(points):
+    return [centered(shape) for shape in views(set(map(tuple, points)))]
+
+
+def similarity(shapes, other):
+    shared = max(len(s & other) for s in shapes)
+    return shared / (len(shapes[0]) + len(other) - shared)
 
 
 def overlap(a, b):
-    # Align by the median, not the edge of a newly added outlying decoration.
-    def centered(points):
-        axes = list(zip(*points))
-        mid = [sorted(v)[len(v)//2] for v in axes]
-        return {(x-mid[0], y-mid[1], z-mid[2]) for x, y, z in points}
-    other = centered(b)
-    return max(len(shape & other) / len(shape | other)
-               for variant in views(set(map(tuple, a))) for shape in [centered(variant)])
+    return similarity(orientations(a), centered(b))
 
 
 def check(candidate, data):
     best = 0.0
+    shapes = orientations(candidate['cells'])
+    a = set(candidate['lessons'])
     for old in data['builds']:
-        if candidate['kind'] == old['kind']:
+        if candidate.get('composition') and candidate['composition'] == old.get('composition'):
+            raise Repeated('This combination of structures has already been used')
+        if candidate['kind'] == old['kind'] and not candidate.get('composition'):
             raise Repeated('This building topic has already been reserved')
-        geometry = overlap(candidate['cells'], old['cells'])
+        geometry = similarity(shapes, centered(old['cells']))
         best = max(best, geometry)
-        a, b = set(candidate['lessons']), set(old['lessons'])
+        b = set(old['lessons'])
         lesson = len(a & b) / max(1, len(a | b))
         if geometry >= GEOMETRY_LIMIT or lesson >= LESSON_LIMIT:
             raise Repeated('Structure or tutorial lessons are too similar to an earlier episode')
@@ -118,7 +220,7 @@ def save(token, change):
         if updated == data:
             return data
         payload = dict(message='Remember daily build progress [setup-only]', branch='main', sha=sha,
-                       content=base64.b64encode((json.dumps(updated, separators=(',', ':'))+'\n').encode()).decode())
+                       content=base64.b64encode(pack(updated, token)).decode())
         try:
             request(token, payload)
             return updated

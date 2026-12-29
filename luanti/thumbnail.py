@@ -12,11 +12,13 @@ import statistics
 import subprocess as sp
 import tempfile
 
-from PIL import Image, ImageDraw, ImageEnhance, ImageFilter, ImageFont
+from PIL import Image, ImageDraw, ImageEnhance, ImageFilter, ImageFont, ImageOps
 
-FONT = '/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf'
+ROOT = Path(__file__).resolve().parent
+FONT = str(ROOT/'fonts'/'BarlowCondensed_700Bold.ttf')
+SANS = str(ROOT/'fonts'/'SpaceGrotesk_700Bold.ttf')
 SIZE = (1280, 720)
-STYLES = ('spotlight', 'cinematic', 'blueprint')
+STYLES = ('spotlight', 'cinematic', 'folio')
 
 
 def run(args):
@@ -47,6 +49,8 @@ def quality(raw):
 def headline(doc):
     # Preserve Unicode and whole words; never invent a feature or clickbait claim.
     title = re.split(r'\s+with\s+', str(doc['title']), flags=re.I)[0]
+    if doc.get('daily',{}).get('composition'):
+        return title.upper()
     words = re.findall(r'[^\W_]+', title, re.UNICODE)
     if not words:
         raise ValueError('Missing thumbnail title')
@@ -59,15 +63,18 @@ def headline(doc):
     return ' '.join(words).upper()
 
 
-def typography(title, width, max_size, lines=1):
+def typography(title, width, max_size, lines=1, face=FONT):
     """Fit measured glyph bounds, never character-count guesses or clipped words."""
     draw = ImageDraw.Draw(Image.new('RGB', (1, 1)))
     words = title.split()
     possibilities = [[title]]
-    if lines == 2:
-        possibilities += [[' '.join(words[:i]), ' '.join(words[i:])] for i in range(1, len(words))]
+    if lines >= 2:
+        possibilities += [[' '.join(words[:i]), ' '.join(words[i:])] for i in range(1, len(words)) if words[i-1] != '&']
+    if lines == 3 and len(words)>2:
+        possibilities += [[' '.join(words[:i]),' '.join(words[i:j]),' '.join(words[j:])]
+                          for j in range(2,len(words)) for i in range(1,j) if '&' not in words]
     for size in range(max_size, 19, -1):
-        font = ImageFont.truetype(FONT, size)
+        font = ImageFont.truetype(face, size)
         fits = [p for p in possibilities if all(draw.textbbox((0, 0), s, font=font)[2] <= width for s in p)]
         if fits:
             return min(fits, key=lambda p: max(draw.textlength(s, font=font) for s in p)), font
@@ -126,7 +133,7 @@ def framed_image(frame, bounds, size):
     ratio = size[0]/size[1]
     if bounds is not None:
         left, top, right, bottom = bounds
-        width = max((right-left)*1.16+30, ((bottom-top)*1.16+30)*ratio)
+        width = max((right-left)+48, ((bottom-top)+44)*ratio)
         height = width/ratio
         if width <= 1280 and height <= 720:
             x = min(max(0, (left+right-width)/2), 1280-width)
@@ -134,88 +141,117 @@ def framed_image(frame, bounds, size):
             crop = (int(x), int(y), min(1280, int(x+width+.999)), min(720, int(y+height+.999)))
             return frame.crop(crop).resize(size, Image.Resampling.LANCZOS), list(crop)
     # Unknown geometry: fit the entire image, never a guessed centre crop.
-    from PIL import ImageOps
     photo = ImageOps.contain(frame, size, Image.Resampling.LANCZOS)
     canvas = Image.new('RGB', size, '#101c25')
     canvas.paste(photo, ((size[0]-photo.width)//2, (size[1]-photo.height)//2))
     return canvas, [0, 0, 1280, 720]
 
 
+def lockup(image, x, y, color):
+    """Use the channel's real mark and a single, consistently sized wordmark."""
+    with Image.open(ROOT.parent/'branding'/'BlockSaaz-Watermark.png') as src:
+        mark = src.convert('RGBA')
+        mark = mark.crop(mark.getbbox()).resize((46,52),Image.Resampling.LANCZOS)
+    image.paste(mark,(x,y),mark)
+    ImageDraw.Draw(image).text((x+58,y+25),'BlockSaaz',font=ImageFont.truetype(SANS,31),fill=color,anchor='lm')
+
+
+def photo_area(frame, bounds, size):
+    # In the fallback keep all source pixels visible. Extend the colour into
+    # the unused margin with a defocused version of the same recording.
+    photo, crop = framed_image(frame,bounds,size)
+    if crop == [0,0,1280,720] and size != SIZE:
+        backdrop = ImageOps.fit(frame,size).filter(ImageFilter.GaussianBlur(34))
+        full = ImageOps.contain(frame,size,Image.Resampling.LANCZOS)
+        photo = ImageEnhance.Brightness(backdrop).enhance(.55)
+        photo.paste(full,((size[0]-full.width)//2,(size[1]-full.height)//2))
+    return photo,crop
+
+
 def compose(frame, title, style, bounds=None):
-    frame = ImageEnhance.Color(frame.convert('RGB')).enhance(1.20)
-    frame = ImageEnhance.Contrast(frame).enhance(1.10)
-    frame = frame.filter(ImageFilter.UnsharpMask(radius=1.2, percent=65, threshold=3))
-    accent = '#ffca5c' if style != 'blueprint' else '#7aeee1'
-    image = Image.new('RGB', SIZE, '#0b1420')
-    if style == 'spotlight':
-        photo, crop = framed_image(frame, bounds, (840,720))
-        image.paste(photo, (440,0))
-        # Fade only the edge of the image into the headline panel.
-        shade = Image.new('RGBA', SIZE)
-        sd = ImageDraw.Draw(shade)
-        for x in range(440,510):
-            sd.line((x,0,x,720),fill=(11,20,32,int(220*(510-x)/70)))
-        image = Image.alpha_composite(image.convert('RGBA'),shade).convert('RGB')
-        x, y, width = 42, 190, 370
-        d = ImageDraw.Draw(image)
-        d.rectangle((42,135,95,142),fill=accent)
-        words = title.split()
-        first = words[0]
-        _, big = typography(first, width, 142)
-        d.text((x,y),first,font=big,fill=accent,anchor='lt')
-        rest = ' '.join(words[1:])
-        lines, font = typography(rest or 'BUILD',width,70,2)
-        yy = y+big.size+22
-        for line in lines:
-            d.text((x,yy),line,font=font,fill='white',anchor='lt'); yy += font.size+14
-        d.rounded_rectangle((42,580,253,623),radius=8,fill=accent)
-        d.text((58,590),'FULL BUILD GUIDE',font=ImageFont.truetype(FONT,18),fill='#0b1420')
-        obstruction = 0.0
-        box = [0,0,440,720]
-    elif style == 'blueprint':
-        photo, crop = framed_image(frame,bounds,(790,620))
-        # A framed, enlarged authentic scene with no fake architecture.
-        mask = Image.new('L',photo.size)
-        ImageDraw.Draw(mask).rounded_rectangle((0,0,789,619),radius=24,fill=255)
-        image.paste(photo,(465,50),mask)
-        d = ImageDraw.Draw(image)
-        d.rounded_rectangle((464,49,1256,671),radius=25,outline='#334958',width=2)
-        d.text((42,115),'THE BUILD SERIES',font=ImageFont.truetype(FONT,19),fill=accent)
-        lines,font=typography(title,390,92,2)
-        y=200
-        for i,line in enumerate(lines):
-            d.text((42,y),line,font=font,fill=accent if i==0 else 'white',anchor='lt'); y+=font.size+18
-        d.line((42,530,120,530),fill=accent,width=4)
-        d.text((42,555),'STEP BY STEP',font=ImageFont.truetype(FONT,24),fill='white')
-        obstruction=0.0;box=[0,0,440,720]
+    frame = ImageEnhance.Color(frame.convert('RGB')).enhance(1.10)
+    frame = ImageEnhance.Contrast(frame).enhance(1.06)
+    frame = frame.filter(ImageFilter.UnsharpMask(radius=1.1,percent=62,threshold=3))
+    forest, cream, copper = '#102d25', '#fff6dd', '#ffad70'
+    image = Image.new('RGB', SIZE, forest)
+    d = ImageDraw.Draw(image)
+    if style == 'cinematic':
+        # Prioritise a large, continuous photograph. Only put type on the
+        # sky when its bottom edge clears the projected roof.
+        lines,font = typography(title,1140,121)
+        sky = bounds is not None and bounds[1] >= 155
+        banner = min(156,max(116,round(font.size*.83)+32))
+        size = SIZE if sky else (1280,720-banner)
+        photo,crop = (frame,[0,0,1280,720]) if sky else photo_area(frame,bounds,size)
+        image.paste(photo,(0,720-size[1]))
+        if sky:
+            shade = Image.new('L',(1,168))
+            shade.putdata([round(220*(1-y/168)**.7) for y in range(168)])
+            image.paste(forest,(0,0,1280,168),shade.resize((1280,168)))
+        box = [36,0,1244,banner]
+        top, bottom = font.getbbox(lines[0])[1::2]
+        d.text((640,(banner-bottom+top)//2),lines[0],font=font,anchor='mt',fill=cream)
     else:
-        photo,crop=framed_image(frame,bounds,SIZE)
-        if bounds is not None and (bounds[1]-crop[1])*720/(crop[3]-crop[1]) < 170:
-            photo, crop = frame.copy(), [0,0,1280,720]
-        if bounds is None or bounds[1] < 170:
-            # No guaranteed sky band: reserve an actual header outside the photo.
-            from PIL import ImageOps
-            contained = ImageOps.contain(frame, (1280, 540), Image.Resampling.LANCZOS)
-            photo = Image.new('RGB', SIZE, '#0b1420')
-            photo.paste(contained, ((1280-contained.width)//2, 180+(540-contained.height)//2))
-            crop = [0,0,1280,720]
-        image=photo.convert('RGBA')
-        shade=Image.new('RGBA',SIZE);sd=ImageDraw.Draw(shade)
-        for yy in range(720):
-            sd.line((0,yy,1280,yy),fill=(6,13,23,int(215*max(0,1-yy/220)**1.6)))
-        image=Image.alpha_composite(image,shade).convert('RGB');d=ImageDraw.Draw(image)
-        lines,font=typography(title,1150,92)
-        d.text((48,49),lines[0],font=font,fill='white',anchor='lt',stroke_width=2,stroke_fill='#07131f')
-        d.rectangle((48,150,140,157),fill=accent)
-        box=[35,30,1240,180];obstruction=clutter(photo,box)
-    d=ImageDraw.Draw(image)
-    d.text((42,26),'BLOCKSAAZ',font=ImageFont.truetype(FONT,18),fill='white',stroke_width=1,stroke_fill='#07131f')
-    d.text((42,677),'LUANTI  /  BUILD TUTORIAL',font=ImageFont.truetype(FONT,15),fill='#c2d0d9',stroke_width=1,stroke_fill='#07131f')
-    fill = 0.0 if bounds is None else min(1, (bounds[3]-bounds[1])/(crop[3]-crop[1])) * (620/720 if style == 'blueprint' else 1)
-    metrics=dict(text_size=font.size,phone_text_size=round(font.size/4,1),text_region_detail=round(obstruction,3),
-                 text_box=box,crop=crop,subject_height_fraction=round(fill,3),
-                 subject_bounds=None if bounds is None else [round(v,2) for v in bounds])
-    return image,metrics
+        paper = style == 'folio'
+        panel = 452 if paper else 428
+        if bounds:
+            panel = max(340,min(panel,1280-round(bounds[2]-bounds[0])-53))
+        size = (1280-panel,720)
+        photo,crop = photo_area(frame,bounds,size)
+        image.paste(photo,(panel,0))
+        if paper:
+            d.rectangle((0,0,panel-1,719),fill=cream)
+        else:
+            # Fade the gutter into the shot. Keep type out of the image.
+            mask = Image.new('L',(54,1))
+            mask.putdata([round(235*(1-x/54)**2) for x in range(54)])
+            image.paste(forest,(panel,0,panel+54,720),mask.resize((54,720)))
+        ink = forest if paper else cream
+        accent = '#a4401b' if paper else copper
+        x = 36
+        lockup(image,x,42,ink)
+        text = title.title() if paper else title
+        lines,font = typography(text,panel-2*x,114 if paper else 142,3,SANS if paper else FONT)
+        if font.size < 40:
+            lines,font = typography(title,panel-2*x,142,3)
+        gap = round(font.size*.23)
+        heights = [font.getbbox(line)[3]-font.getbbox(line)[1] for line in lines]
+        y = (720-sum(heights)-gap*(len(lines)-1))//2
+        box = [x,y,panel-x,720-y]
+        for i,(line,height) in enumerate(zip(lines,heights)):
+            d.text((x,y),line,font=font,anchor='lt',fill=accent if i else ink)
+            y += height+gap
+        d.line((x,596,panel-x,596),fill='#b8b39c' if paper else '#496359',width=2)
+        d.text((x,636),'Luanti build guide',font=ImageFont.truetype(SANS,28),anchor='lm',fill=ink)
+    scale = min(size[0]/(crop[2]-crop[0]),size[1]/(crop[3]-crop[1]))
+    fill = 0 if bounds is None else (bounds[3]-bounds[1])*scale/720
+    obstruction = clutter(frame,box) if style=='cinematic' and sky else 0
+    return image,dict(text_size=font.size,phone_text_size=round(font.size/4,1),
+                      text_region_detail=round(obstruction,3),text_box=box,crop=crop,
+                      subject_height_fraction=round(fill,3),lines=lines,
+                      typeface=font.getname()[0],
+                      subject_bounds=None if bounds is None else [round(v,2) for v in bounds])
+
+
+def comparison(stage, variants, winner):
+    """Show each complete cover, plus the selected one at phone size."""
+    sheet = Image.new('RGB',(1360,896),'#f6f0df')
+    draw = ImageDraw.Draw(sheet)
+    ink = '#102d25'
+    lockup(sheet,36,18,ink)
+    draw.text((1324,44),'Cover proofs',anchor='rm',font=ImageFont.truetype(SANS,26),fill=ink)
+    for i,v in enumerate(variants):
+        x,y = 36+652*(i%2),100+396*(i//2)
+        with Image.open(stage/v['file']) as cover:
+            sheet.paste(cover.resize((636,358),Image.Resampling.LANCZOS),(x,y))
+        draw.text((x,y+373),v['style'].title(),font=ImageFont.truetype(SANS,20),anchor='lm',fill=ink)
+        if v is winner:
+            draw.text((x+636,y+373),'Selected',font=ImageFont.truetype(SANS,20),anchor='rm',fill='#99401f')
+    with Image.open(stage/winner['file'].replace('.jpg','-mobile.jpg')) as mobile:
+        sheet.paste(mobile,(846,575))
+    draw.text((1006,790),'Phone preview',font=ImageFont.truetype(SANS,20),anchor='mm',fill=ink)
+    save_jpeg(sheet,stage/'Thumbnail-options.jpg')
+
 
 def save_jpeg(im, path):
     for q in (94, 90, 85, 80):
@@ -228,8 +264,6 @@ def save_jpeg(im, path):
 def generate(movie, doc, edit, dest):
     dest = Path(dest)
     dest.mkdir(parents=True, exist_ok=True)
-    if not Path(FONT).is_file():
-        raise ValueError('Install fonts-dejavu-core for thumbnails')
     info = json.loads(sp.check_output(['ffprobe', '-v', 'error', '-select_streams', 'v:0',
                                       '-show_streams', '-of', 'json', str(movie)]))['streams'][0]
     if info['width']*9 != info['height']*16:
@@ -270,19 +304,7 @@ def generate(movie, doc, edit, dest):
                                  sha256=hashlib.sha256((stage/name).read_bytes()).hexdigest()))
         winner = max(variants, key=lambda v: v['score'])
         (stage/'Thumbnail.jpg').write_bytes((stage/winner['file']).read_bytes())
-        sheet = Image.new('RGB', (1280, 816), '#0b1220')
-        draw = ImageDraw.Draw(sheet)
-        draw.text((30, 18), 'BLOCKSAAZ / THUMBNAIL OPTIONS', font=ImageFont.truetype(FONT, 28), fill='white')
-        for i, v in enumerate(variants):
-            x, y = (i%2)*640, 70+(i//2)*373
-            sheet.paste(Image.open(stage/v['file']).resize((640,360)), (x, y))
-            draw.rectangle((x, y, x+255, y+28), fill='#0b1220')
-            label = f"{i+1:02d} / {v['style'].upper()}" + (' / SELECTED' if v is winner else '')
-            draw.text((x+10,y+5), label, font=ImageFont.truetype(FONT,16), fill='#ffcf62')
-        draw.text((665, 495), 'AUTOMATIC SELECTION', font=ImageFont.truetype(FONT,23), fill='#ffcf62')
-        for n, line in enumerate(['Based on frame clarity, text size', 'and detail behind the headline.', 'Visual heuristic, not a CTR forecast.', 'All views come from this video.']):
-            draw.text((665,545+n*34), line, font=ImageFont.truetype(FONT,21), fill='white')
-        save_jpeg(sheet, stage/'Thumbnail-options.jpg')
+        comparison(stage, variants, winner)
         report = dict(version=3, run_id=doc.get('recording', {}).get('run_id'), title=title,
                       selected=winner['source'], selected_file=winner['file'], variants=variants,
                       candidates=options, width=1280, height=720, sha256=winner['sha256'],

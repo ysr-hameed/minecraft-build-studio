@@ -1,25 +1,26 @@
 """Plain tutorial panels and a compact in-game material strip."""
 import math
 from functools import lru_cache
+from pathlib import Path
 from PIL import Image, ImageDraw, ImageFont
 from inventory import Inventory, WATER, NEAREST, MODS
 from lessons import lessons
 from plates import drawing
 from supplies import name, pages, step_groups, tally
 
-INK = '#f6f7f6'
-ACCENT = '#ffe09a'
-MUTED = '#c3ccca'
-PANEL = '#1c2325'
-LINE = '#465051'
-HUD = (12, 12, 12, 184)
+INK = '#fff8e9'
+ACCENT = '#ffb781'
+MUTED = '#c2d6c9'
+PANEL = '#102d25'
+LINE = '#3b5a4c'
+HUD = (9, 30, 24, 226)
 SIZE = (1280, 720)
 
 
 @lru_cache(maxsize=48)
 def font(size, bold=True):
-    return ImageFont.truetype('/usr/share/fonts/truetype/dejavu/DejaVuSans' +
-                              ('-Bold' if bold else '') + '.ttf', size)
+    face = 'SpaceGrotesk_700Bold.ttf' if bold else 'SpaceGrotesk_400Regular.ttf'
+    return ImageFont.truetype(str(Path(__file__).with_name('fonts')/face), size)
 
 
 def write(im, x, y, text, size=26, color=INK, limit=1050, anchor='lm', bold=True, outline=0):
@@ -46,9 +47,10 @@ def wrap(text, size, width):
 def panel():
     im = Image.new('RGBA', SIZE, (0,0,0,80))
     pen = ImageDraw.Draw(im)
-    pen.rectangle((72,60,1208,648), PANEL)
+    pen.rounded_rectangle((72,60,1208,648),radius=24,fill=PANEL)
+    pen.rounded_rectangle((110,151,218,156),radius=2,fill=ACCENT)
     for y in (154,558):
-        pen.line((110,y,1170,y), LINE, 2)
+        pen.line((222 if y==154 else 110,y,1170,y), LINE, 2)
     return im
 
 
@@ -64,8 +66,8 @@ def item(im, art, node, quantity, x, y, width, size, text=26):
 def supplies_page(art, title, orders, i):
     im = panel()
     im.alpha_composite(art.head(), (112,84))
-    write(im,178,108,'Materials',32)
-    write(im,1166,108,title,24,MUTED,630,'rm',False)
+    write(im,178,108,'Materials',38)
+    write(im,1166,108,title,25,MUTED,690,'rm',False)
     items = orders[i]
     rows = (len(items)+1)//2
     pitch = min(104,388//rows)
@@ -98,10 +100,10 @@ def plan_page(art, doc, shot, step):
     for j in range(rows):
         for i in range(cols):
             x,y = x0+i*cell,y0+j*cell
-            pen.rectangle((x,y,x+cell-1,y+cell-1),'#283134',LINE)
+            pen.rectangle((x,y,x+cell-1,y+cell-1),'#183b31',LINE)
             if (i,j) in grid:
                 node, count = grid[i,j]
-                pen.rectangle((x,y,x+cell-1,y+cell-1),'#4a585e')
+                pen.rectangle((x,y,x+cell-1,y+cell-1),'#426358')
                 size = max(1,cell-2)
                 im.alpha_composite(art.face(node).resize((size,size),NEAREST),(x+int(cell>2),y+int(cell>2)))
                 if count > 1 and cell>=16:
@@ -141,7 +143,7 @@ def opening(art, doc):
     xs,_,zs = zip(*(c['place'] for c in doc['clicks']))
     sub = f'{max(xs)-min(xs)+1} × {max(zs)-min(zs)+1} blocks'
     width = min(1180, max(330, math.ceil(font(30).getlength(doc['title']))+112))
-    ImageDraw.Draw(im).rectangle((32,28,32+width,120),HUD)
+    ImageDraw.Draw(im).rounded_rectangle((32,28,32+width,120),radius=16,fill=HUD)
     im.alpha_composite(art.head(), (52,50))
     write(im,118,55,doc['title'],30,INK,width-100)
     write(im,118,94,sub,20,MUTED,bold=False)
@@ -157,10 +159,13 @@ def gameplay(art, idx, count, phase, note, items):
     offset = math.ceil(font(20).getlength(title))+78
     lines = wrap(note,23,1210-offset)
     right = offset+math.ceil(max(font(23).getlength(t) for t in lines))+16
-    pen.rectangle((32,28,right,48+30*len(lines)),HUD)
-    write(im,48,53,title,20,ACCENT,outline=1)
+    pen.rounded_rectangle((32,28,right,48+30*len(lines)),radius=14,fill=HUD)
+    pen.line((offset-15,41,offset-15,35+30*len(lines)),LINE,2)
+    # Progress stays inside the instruction panel, away from the work.
+    pen.line((48,43+30*len(lines),48+round((right-64)*idx/count),43+30*len(lines)),ACCENT,3)
+    write(im,48,53,title,20,ACCENT)
     for j,t in enumerate(lines):
-        write(im,offset,53+j*30,t,23,INK,right-offset-12,outline=1)
+        write(im,offset,53+j*30,t,23,INK,right-offset-12)
 
     # One strip for the whole step. Each batch holds at most three materials.
     if not items:return im
@@ -171,7 +176,7 @@ def gameplay(art, idx, count, phase, note, items):
         width = min(400,86+math.ceil(font(21,False).getlength(label))+amount)
         entries.append((node,label,qty,amount,width))
     x = 32
-    pen.rectangle((x,632,x+sum(e[-1] for e in entries),690),HUD)
+    pen.rounded_rectangle((x,632,x+sum(e[-1] for e in entries),690),radius=14,fill=HUD)
     for node,label,qty,amount,width in entries:
         if x>32:
             pen.line((x,644,x,678),LINE,2)

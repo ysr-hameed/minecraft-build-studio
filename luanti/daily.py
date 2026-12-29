@@ -1,18 +1,38 @@
 """Daily builds. A model can choose the brief but cannot submit geometry or commands."""
 import datetime as dt
+import itertools
 import json
 import os
+import random
+import subprocess
 from pathlib import Path
 from urllib.error import HTTPError
 from urllib.request import Request, build_opener, HTTPRedirectHandler
 
-from estates import DESIGNS, build
-import itertools, random, subprocess, re
+import districts
+from estates import DESIGNS, build as estate
 from planner import compile_plan, WOOD, ROOF
 from originality import compare
 
 ROOT = Path(__file__).resolve().parent
-KINDS = tuple(DESIGNS)
+FEATURES = {**{k:v[3] for k,v in DESIGNS.items()}, **{k:v[1] for k,v in districts.SUBJECTS.items()}}
+KINDS = tuple(FEATURES)
+COOLDOWN = 7
+
+
+def build(spec):
+    if spec['kind'] in districts.SUBJECTS:
+        return districts.build(spec)
+    return estate(spec)
+
+
+def eligible(recent):
+    # Preserve the one-use rule for the original shared estate template.
+    # New subjects can lead again only after a break, with a new design.
+    return [k for k in KINDS if k not in recent[-COOLDOWN:] and
+            (k in districts.SUBJECTS or k not in recent)]
+
+
 YARDS = ('garden','pond','arch')
 MODELS = ('gpt-6-2-sol','deepseek-v4-1-flash-1017','gpt-6-1-terra','gpt-6-1-sol','gpt-6-luna')
 BASE = 'https://coarena.ai/api/v1/'
@@ -90,9 +110,11 @@ def brief(day,signals=None,recent=()):
     scores=(signals or {}).get('scores',{})
     offset=day.toordinal()%len(KINDS)
     rotation=KINDS[offset:]+KINDS[:offset]
-    choices=[k for k in rotation if k not in recent]
-    if not choices:
-        raise ValueError('All current design families have been used')
+    pool = eligible(recent)
+    choices = [k for k in rotation if k in pool]
+    # Rotate away from the shared estate layout between topical signals.
+    if any(k in DESIGNS for k in recent[-3:]):
+        choices.sort(key=lambda k:k in DESIGNS)
     choices.sort(key=lambda k:-scores.get(k,0))
     hot=[k for k in choices if scores.get(k,0)>0]
     # Keep all eligible designs on the table, even with sparse feeds.
@@ -106,18 +128,54 @@ def brief(day,signals=None,recent=()):
         if hot and data['kind'] not in hot:
             data=dict(data,kind=hot[0])
         return data
-    prompt=(f'Direct a two-storey BlockSaaz build on {day}. Compare the current Minecraft building themes '
+    prompt=(f'Direct a BlockSaaz build on {day}. Compare the current Minecraft building themes '
         'by recency-weighted popularity, distinct silhouette on a phone, practical lesson, lit reveal and contrast. '
         'Prefer themes with a positive signal when available. Select a coherent wall, roof and landscape. Return JSON with exactly kind, wall, roof, yard. '
         'The construction is original scripted Luanti gameplay. Allowed choices '+json.dumps(options)+
-        ' Themes with relative scores and techniques '+json.dumps({k:[scores.get(k,0),DESIGNS[k][3]] for k in choices}))
+        ' Themes with relative scores and techniques '+json.dumps({k:[scores.get(k,0),FEATURES[k]] for k in choices}))
     spec,source=ask(prompt,check,default)
-    return dict(**spec,source=source,shape=shape(day),mirror=bool((day.toordinal()+day.toordinal()//120)%2),research=signals or {},recent=list(recent))
+    return dict(**spec,source=source,seed=day.toordinal(),shape=shape(day),mirror=bool((day.toordinal()+day.toordinal()//120)%2),research=signals or {},recent=list(recent[-COOLDOWN:]))
+
+
+def candidates(day, spec, archive):
+    """Search cheap, deterministic layout proposals before running the camera solver."""
+    rows = archive['builds']
+    recent = [r['kind'] for r in rows]
+    pool = eligible(recent)
+    lead = spec['kind']
+    others = [k for k in pool if k != lead]
+    rng = random.Random(day.toordinal())
+    if lead in districts.SUBJECTS:
+        rng.shuffle(others)
+        others.sort(key=lambda k:k in DESIGNS)
+    used = {r.get('composition') for r in rows}
+    previous_sets = [set(r['composition'].split('+')) for r in rows[-3:] if 'composition' in r]
+    # Multiple passes over the subjects allow a fresh site after an occlusion.
+    for attempt in range(8):
+        for kind in [lead, *others]:
+            option = dict(spec,kind=kind,feature=FEATURES[kind])
+            if kind != lead:
+                option['source'] = 'local'
+            if kind in districts.SUBJECTS:
+                seed = rng.getrandbits(63)
+                lots = districts.layout(kind, seed)
+                # Never repeat the same set of structures in another order,
+                # orientation, colour, size or plot arrangement.
+                key = '+'.join(sorted(k for k,*_ in lots))
+                members = set(key.split('+'))
+                if key in used or (attempt < 3 and any(len(members & old) > 2 for old in previous_sets)):
+                    continue
+                used.add(key)
+                option.update(seed=seed,composition=key,shape=[list(p) for p in lots])
+                option.pop('mirror',None)
+            elif attempt:
+                continue
+            yield option
 
 
 def camera_check(doc):
     # Validate both captures BEFORE reserving this date. A bad candidate can
-    # still be replaced by another unused family instead of stranding the day.
+    # still be replaced by a fresh layout before the date is claimed.
     import copy
     from route import frame
     for portrait in (False, True):
@@ -132,16 +190,19 @@ def plan(day):
     recent = [row['kind'] for row in archive['builds']]
     if os.getenv('GITHUB_EVENT_NAME') == 'schedule' and any(row['date'] == day.isoformat() for row in archive['builds']):
         return skip('An episode is already reserved for today. Retry its unfinished jobs.')
-    if all(kind in recent for kind in KINDS):
-        return skip('All current design families have been used. New architecture is needed.')
     spec=brief(day,research() if live else {},recent)
     os.environ.pop('COARENA_API_KEY',None)
-    choices=[spec['kind']]+[k for k in KINDS if k!=spec['kind'] and k not in recent]
-    for kind in choices:
+    attempts = 0
+    for option in candidates(day,spec,archive):
         try:
-            option=dict(spec,kind=kind,feature=DESIGNS[kind][3])
-            if kind!=spec['kind']:option['source']='local'
             raw=build(option)
+            if option.get('composition'):
+                option['headline'] = raw['title'].split(' with ')[0]
+                if any(r.get('headline') == option['headline'] for r in archive['builds'][-28:]):
+                    continue
+            if 'steps' in raw and not 30 <= len(raw['steps']) <= 64:
+                continue
+            attempts += 1
             doc=compile_plan(json.dumps(raw))
             compare(doc,ROOT/'plans')
             doc['daily']=dict(date=day.isoformat(),**option)
@@ -151,9 +212,10 @@ def plan(day):
             camera_check(doc)
             break
         except (ValueError,subprocess.CalledProcessError) as e:
-            print('Skipping invalid design',kind,type(e).__name__)
+            print('Skipping invalid design',option['kind'],type(e).__name__)
+            if attempts >= 12:
+                return skip('No fresh design passed the structure and lesson checks.')
     else:return skip('No fresh design passed the structure and lesson checks.')
-    doc['daily']=dict(date=day.isoformat(),**option)
     if os.getenv('GITHUB_EVENT_NAME') == 'schedule':
         reserve(doc, os.environ['HISTORY_TOKEN'])
     Path('Blueprint.json').write_text(json.dumps(doc))

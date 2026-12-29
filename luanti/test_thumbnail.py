@@ -102,3 +102,23 @@ class ThumbnailTests(TestCase):
         bbox=subject_bounds(doc,{'eye':[0,3,10],'target':[0,0,0]})
         self.assertTrue(0<bbox[0]<640<bbox[2]<1280)
         self.assertTrue(0<bbox[1]<360<bbox[3]<720)
+
+    def test_brand_fonts_and_measured_mobile_layout(self):
+        from PIL import Image
+        from thumbnail import STYLES, compose, headline
+        from handbook import font, gameplay
+        title = headline(dict(title='Observatory & Conservatory with Glass Ribs',
+                              daily={'composition':'archive+conservatory+observatory'}))
+        self.assertEqual(title,'OBSERVATORY & CONSERVATORY')
+        frame = Image.new('RGB',(1280,720),'#a0cce8')
+        for style in STYLES:
+            image, report = compose(frame,title,style,[210,90,1010,603])
+            self.assertIn(report['typeface'],('Space Grotesk','Barlow Condensed'))
+            self.assertEqual(' '.join(report['lines']).upper(),title)
+            self.assertGreaterEqual(report['phone_text_size'],10)
+            left,top,right,bottom = report['crop']
+            self.assertTrue(left<=210 and top<=90 and right>=1010 and bottom>=603)
+        self.assertEqual(font(23).getname()[0],'Space Grotesk')
+        overlay=gameplay(None,3,36,'Roof','Step the roof in one block and join the two ridges.',[])
+        self.assertEqual(overlay.size,(1280,720))
+        self.assertEqual(overlay.getpixel((640,360))[3],0)

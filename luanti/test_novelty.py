@@ -53,7 +53,8 @@ class NoveltyTests(TestCase):
             with self.assertRaises(ValueError): n.history()
         with mock.patch.object(n, 'request', side_effect=TimeoutError()):
             with self.assertRaises(TimeoutError): n.history('token')
-        for data in ({}, dict(version=1, builds=[{}]), dict(version=2, builds=[])):
+        for data in ({}, dict(version=1, builds=[{}]), dict(version=2, builds=[]),
+                     dict(version=1, builds=[dict(entry(),kind='changed')])):
             with self.assertRaises(ValueError): n.validate(data)
 
     def test_conflict_reloads_and_preserves_new_records(self):
@@ -82,18 +83,46 @@ class NoveltyTests(TestCase):
             os.environ['GITHUB_RUN_ID'] = '3'
             with self.assertRaises(n.Repeated): n.reserve(doc('villa'), 'test')
 
-    def test_exhausted_catalogue_skips_without_model_or_stale_plan(self):
+    def test_exhausted_catalogue_still_compiles_fresh_plan_and_both_cameras(self):
+        from contextlib import chdir
         data = dict(version=1, builds=[entry(kind,str(i+1)) for i,kind in enumerate(daily.KINDS)])
-        with tempfile.TemporaryDirectory() as folder, mock.patch.object(n, 'history', return_value=(data,None)), \
-             mock.patch.object(daily, 'brief') as brief, mock.patch.dict(os.environ, GITHUB_EVENT_NAME='push'):
-            cwd = os.getcwd()
-            try:
-                os.chdir(folder)
-                Path('Blueprint.json').write_text('stale')
-                daily.plan(dt.date(2026,12,30))
-                self.assertFalse(Path('Blueprint.json').exists())
-                brief.assert_not_called()
-            finally: os.chdir(cwd)
+        with tempfile.TemporaryDirectory() as folder, chdir(folder), mock.patch.object(n, 'history', return_value=(data,None)), \
+             mock.patch.dict(os.environ, GITHUB_EVENT_NAME='push', COARENA_API_KEY='', DAILY_RESEARCH='off'):
+            Path('Blueprint.json').write_text('stale')
+            daily.plan(dt.date(2026,12,30))
+            doc=json.loads(Path('Blueprint.json').read_text())
+            self.assertIn('composition',doc['daily'])
+            self.assertEqual(doc['novelty']['compared'],len(data['builds']))
+            self.assertTrue(800 <= len(doc['clicks']) <= 2200)
+            self.assertGreaterEqual(len(doc['shots']),30)
+            self.assertEqual(daily.build(doc['daily']),json.loads(Path('DailyPlan.json').read_text()))
+
+    def test_archive_rollover_is_lossless_and_missing_page_fails_closed(self):
+        data = dict(version=1, builds=[entry('castle',str(i)) for i in range(12)])
+        store = {}
+        def api(token, payload=None, *, url=n.URL):
+            if payload:
+                store[url] = payload
+            return store[url]
+        with mock.patch.object(n,'request',side_effect=api), mock.patch.object(n,'PAGE_BYTES',1500):
+            store[n.URL] = dict(sha='index',content=base64.b64encode(n.pack(data,'test')))
+            saved,sha = n.history('test')
+            self.assertEqual(sha,'index')
+            self.assertEqual(saved['builds'],json.loads(json.dumps(data['builds'])))
+            self.assertGreater(len(saved['pages']),1)
+            self.assertEqual(n.pack(saved,'test'),base64.b64decode(store[n.URL]['content']))
+            store[n.page_url(saved['pages'][0])]['content'] = base64.b64encode(b'[]')
+            with self.assertRaisesRegex(ValueError,'mismatch'):
+                n.history('test')
+
+    def test_composition_cannot_be_recycled_with_a_new_lead(self):
+        row = dict(entry(),composition='arbor+crane+rocket')
+        candidate = dict(n.signature(doc('rocket')),composition=row['composition'],
+                         cells=[[x,0,0] for x in range(100)], lessons=['other'])
+        with self.assertRaisesRegex(n.Repeated,'combination'):
+            n.check(candidate,dict(builds=[row]))
+        candidate.update(kind='castle',composition='castle+robot+rocket')
+        self.assertEqual(n.check(candidate,dict(builds=[row]))['compared'],1)
 
     def test_publisher_requires_live_matching_receipt(self):
         with tempfile.TemporaryDirectory() as folder:

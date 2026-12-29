@@ -13,12 +13,46 @@ class DailyTests(TestCase):
         self.assertEqual(len({tuple(daily.shape(DAY+dt.timedelta(days=i))) for i in range(120)}),120)
         self.assertEqual(set(daily.KINDS),set(trends.THEMES))
         for kind in daily.KINDS:
+            if kind not in daily.DESIGNS:
+                continue
             for yard in daily.YARDS:
                 s=dict(kind=kind,shape=daily.shape(DAY),yard=yard,wall='brick',roof='blue')
                 plan=daily.build(s)
                 self.assertEqual(len(plan['steps']),len(plan['topics']))
                 self.assertTrue(30<=len(plan['steps'])<=64)
                 self.assertGreaterEqual(len(plan['architecture']['destinations']),5)
+
+    def test_district_workshops_support_access_and_rotation(self):
+        from districts import SUBJECTS
+        from plan_checks import diagnose
+        from planner import resolve
+        from originality import cells
+        from review_plan import reachable
+        for i,kind in enumerate(SUBJECTS):
+            for seed,yard in enumerate(daily.YARDS):
+                spec=dict(kind=kind,seed=i+seed*len(SUBJECTS),wall='oak',roof='blue',yard=yard)
+                plan=daily.build(spec)
+                self.assertEqual(plan,daily.build(spec))
+                self.assertEqual(len(plan['steps']),len(plan['topics']))
+                self.assertEqual(diagnose(resolve(json.dumps(plan))['chapters']),[],(kind,seed))
+                site=plan['architecture']
+                walk=reachable(cells(plan),tuple(site['entry']))
+                self.assertTrue(all(tuple(p) in walk for p in site['destinations'].values()),kind)
+
+    @mock.patch.dict(os.environ,COARENA_API_KEY='')
+    def test_subjects_can_return_without_repeating_a_composition(self):
+        archive=dict(builds=[dict(kind=k) for k in daily.DESIGNS])
+        seen=set()
+        for i in range(90):
+            day=DAY+dt.timedelta(days=i)
+            recent=[r['kind'] for r in archive['builds']]
+            spec=daily.brief(day,{},recent)
+            option=next(daily.candidates(day,spec,archive))
+            self.assertNotIn(option['kind'],recent[-daily.COOLDOWN:])
+            self.assertNotIn(option['composition'],seen)
+            seen.add(option['composition'])
+            archive['builds'].append(option)
+        self.assertEqual(len(seen),90)
 
     @mock.patch.dict(os.environ,COARENA_API_KEY='')
     def test_public_signals_and_repeat_guard(self):
@@ -50,7 +84,7 @@ class DailyTests(TestCase):
 
     @mock.patch.dict(os.environ,COARENA_API_KEY='')
     def test_furniture_and_drafts(self):
-        spec=daily.brief(DAY)
+        spec=dict(daily.brief(DAY),kind='villa')
         doc=daily.compile_plan(json.dumps(daily.build(spec)))
         furniture=[c for c in doc['clicks'] if c.get('indoors')]
         self.assertTrue(furniture)

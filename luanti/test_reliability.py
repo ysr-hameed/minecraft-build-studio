@@ -50,6 +50,20 @@ class VisibilitySafetyTests(unittest.TestCase):
         self.assertEqual(result,[second])
 
 
+    def test_reselection_pins_the_original_short_chapters_for_edit(self):
+        from route import highlights
+        chapters=[dict(first=i*10,last=i*10+7,chapter=i,label='Shell',guide='Build wall',weight=10)
+                  for i in range(1,40)]
+        alternative=dict(chapters[0],first=18,last=19,weight=1)
+        work=[chapters[0],alternative,*chapters[1:]]
+        selected=highlights(work)
+        original={s['chapter'] for s in selected}
+        with patch.object(portrait,'_direct',side_effect=[portrait.HiddenHighlight(chapters[0]),None]), \
+             patch.object(portrait,'scenes',return_value=[]):
+            portrait.direct({'direction':{'shots':work}},selected)
+        self.assertIn(alternative,selected)
+        self.assertEqual({s['chapter'] for s in highlights(work)},original)
+
 class ReadinessTests(unittest.TestCase):
     def test_never_reserves_and_restores_environment(self):
         import readiness

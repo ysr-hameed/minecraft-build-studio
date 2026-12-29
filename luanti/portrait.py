@@ -189,5 +189,11 @@ def direct(doc, shots):
             available = [s for s in all_shots if not s.get('short_excluded')]
             if not required <= {s['chapter'] for s in available}:
                 raise ValueError(f"No clear Short coverage for chapter {error.shot['chapter']}; revise camera or build order") from error
+            # Re-ranking all chapters by a replacement shot's weight can
+            # silently swap out a different technique in a long lesson.
+            # Keep the original selection for the final edit as well.
+            for passage in all_shots:
+                if passage['chapter'] not in required:
+                    passage['short_excluded'] = True
             shots[:] = highlights(all_shots)
     raise ValueError('Could not select visible Short highlights')
