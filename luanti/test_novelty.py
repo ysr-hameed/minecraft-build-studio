@@ -144,3 +144,28 @@ class NoveltyTests(TestCase):
             (root/'Recording.json').write_text(json.dumps(dict(visuals={'Short.mp4':'same-frames'})))
             with self.assertRaisesRegex(n.Repeated,'Decoded'): n.ready(root,'test')
             self.assertFalse((root/'Novelty.json').exists())
+
+    def test_later_timer_skips_every_reserved_state_before_research(self):
+        day = dt.date(2026, 12, 29)
+        with tempfile.TemporaryDirectory() as folder, \
+             mock.patch.dict(os.environ, GITHUB_EVENT_NAME='schedule', GITHUB_RUN_ID='4',
+                             HISTORY_TOKEN='test', DAILY_RESEARCH='on',
+                             GITHUB_OUTPUT=str(Path(folder) / 'outputs'), GITHUB_STEP_SUMMARY=''), \
+             mock.patch('trends.research') as research, mock.patch.object(n, 'reserve') as reserve:
+            from contextlib import chdir
+            with chdir(folder):
+                for status in ('planned', 'ready', 'published'):
+                    with self.subTest(status=status):
+                        row = dict(entry(), status=status)
+                        archive = dict(version=1, builds=[row])
+                        Path('outputs').write_text('')
+                        for filename in ('Blueprint.json', 'DailyPlan.json'):
+                            Path(filename).write_text('stale')
+                        with mock.patch.object(n, 'history', return_value=(archive, 'sha')) as read:
+                            daily.plan(day)
+                        read.assert_called_once_with('test')
+                        self.assertEqual(Path('outputs').read_text(), 'skip=true\n')
+                        self.assertFalse(Path('Blueprint.json').exists())
+                        self.assertFalse(Path('DailyPlan.json').exists())
+            research.assert_not_called()
+            reserve.assert_not_called()

@@ -5,6 +5,7 @@ on:
     paths: [luanti/request.txt]
   schedule:
     - cron: '45 1 * * *'  # 07:15 India time
+    - cron: '17 3 * * *'  # 08:47 India time, same daily reservation
   workflow_dispatch:
     inputs:
       build:
@@ -42,6 +43,10 @@ permissions:
   contents: read
 jobs:
   plan:
+    # A late primary and the backup must read live history in sequence.
+    concurrency:
+      group: juniper-plan-${{ github.event_name == 'schedule' && 'daily' || github.run_id }}
+      cancel-in-progress: false
     permissions:
       contents: write
       actions: read
