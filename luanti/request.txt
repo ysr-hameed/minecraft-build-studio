@@ -1,5 +1,4 @@
-plan:aurora-glasshouse-observatory
-Take f28a91c4d670
+plan:riftwater-skyvault-observatory
+Take 20261230-0820-riftwater-a6f3c9
 style=woodland
 skin=ember
-retake=yes
