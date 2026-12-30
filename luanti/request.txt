@@ -1,4 +1,5 @@
 plan:riftwater-skyvault-observatory
-Take 20261230-0820-riftwater-a6f3c9
+Take 20261230-0824-riftwater-2b7d9a
+retake=yes
 style=woodland
 skin=ember
