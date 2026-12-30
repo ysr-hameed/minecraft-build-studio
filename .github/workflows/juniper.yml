@@ -86,6 +86,8 @@ jobs:
         env:
           HISTORY_TOKEN: ${{ github.token }}
           DAILY_RESEARCH: 'on'
+          COARENA_API_KEY: ${{ secrets.COARENA_API_KEY }}
+          COARENA_MODEL: ${{ vars.COARENA_MODEL }}
         run: python3 release.py plan
       - name: Save both daily camera programs
         if: steps.daily.outputs.ready == 'true'

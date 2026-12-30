@@ -615,3 +615,60 @@ def subject_for(base,focus):
           'coral':'Coral','bonsai':'Bonsai','heart':'Heart','wings':'Winged',
           'pine':'Pine','orb':'Glowing Orb','helix':'Helix'}.get(focus,FEATURES[focus][0])
     return lead+' '+BASES[base]
+
+def rosette(base,accent,palette,seed,petals,style):
+    """Grow a radial sculpture when the familiar lead/focus pairs are spent.
+
+    Sample a polar curve instead of reading from a list of prefab crowns.
+    The count in the title is the number of physical lobes in the geometry.
+    """
+    p=PALETTES[palette]
+    d,b,w,g,l,v=p
+    biome='sky' if base in ('airship','island') else 'ocean' if base in (
+        'ship','lighthouse','bridge','aqueduct','suspension','viaduct','reef') else 'garden'
+    subject=f'{petals}-Petal {BASES[base]}'
+    name=subject+' with '+FEATURES[accent][1]
+    s=Scene(base,name,f'Can we fit {petals} petals around a single glowing centre?',biome,seed)
+    s.surface={'sky':-11,'ocean':0}.get(biome,-1)
+    h,reach,anchor=grow_base(s,base,p,s.rng)
+    radius=min(s.rng.randint(13,19),(51-h)//2)
+    middle=h+radius+1
+    s.step('Raise the hub',f'Build a central post {radius+1} blocks above the top.',18,19)
+    s.box(d,-1,h+1,-1,1,middle,1)
+    s.ball(l,0,middle,0,3,3,3)
+    s.step('Outline the petals',f'Mark {petals} equal sectors around a circle of radius {radius}.',-17,14)
+    depth=s.rng.randint(4,8)
+    def point(j,t,side):
+        a=(j+.44*side*sin(t*pi))*2*pi/petals
+        reach=(.14+.86*t)*radius
+        z=depth*sin(pi*t)*(-1 if style=='fluted' and j%2 else 1)
+        if style=='twisted':a+=t*pi/petals
+        return (reach*sin(a),middle+reach*cos(a),z)
+    for j in range(petals):
+        for side in (-1,1):
+            s.tube(g,*[(*point(j,t/24,side),1.1) for t in range(25)])
+    s.step('Glaze each curve','Bridge the two edges with glass. Keep the outer rib visible.',23,17)
+    for j in range(petals):
+        for t in range(5,26):
+            s.rod(v,point(j,t/30,-.74),point(j,t/30,.74))
+    s.step('Support the '+FEATURES[accent][1].lower(),'Extend a pair of supports from the base. Cap both ends at the same height.',-14,22)
+    tip=max(reach+6,radius+6)
+    for sign in (-1,1):
+        s.tube(d,(sign*reach,anchor,0,1.7),(sign*tip,h+2,0,1.3))
+        disc(s,'ironblock',sign*tip,h+2,0,4)
+    s.step('Finish the '+FEATURES[accent][1].lower(),TIPS[accent],8,16)
+    for sign in (-1,1):
+        feature(s,accent,p,(sign*tip,h+3,0),5,.2,6)
+    s.step('Light the centre','Wrap the core with bright blocks. Add one lamp to every tip.',-9,10)
+    s.loop('obsidian',(0,middle,-3),3,(1,0,0),(0,1,0),1)
+    for j in range(petals):s.ball(l,*point(j,1,0),1.2,1.2,1.2)
+    (x,X),(y,Y),_=bounds(s.blocks)
+    if len(s.blocks)>22000:raise ValueError('Rosette exceeds capture budget')
+    s.identity=dict(subject=subject,cover=subject,width=X-x+1,height=Y-y+1,
+                    question='Which blocks would you use for the petals?',palette=palette,
+                    focus='rosette',feature=accent,layout=style,petals=petals)
+    count=('four','five','six','seven','eight','nine','ten','eleven','twelve')[petals-4]
+    s.composition='+'.join(sorted((base,accent,style,'rosette',count)))
+    s.poses=[([radius*.7,middle+3,-radius*2.6],[0,middle,0],52,-4)]
+    s.main_steps=len(s.chapters)
+    return s

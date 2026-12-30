@@ -102,8 +102,8 @@ def choose(day,archive,signals,skip=(),catalog=None):
     # candidates even when the most prominent feed signal is on cooldown.
     fresh={k:forms.related(k).difference({f for f in forms.related(k)
             if forms.subject_for(k,f).casefold() in recent_subjects}) for k in allowed}
+    eligible_bases=allowed
     allowed=[k for k in allowed if fresh[k]]
-    if not allowed:raise ValueError('No new lead and focus within the cooldown')
     def pick(options,prior=()):
         def likelihood(k):
             w=weights.get(k,0)+sum(2*weights.get('+'.join(sorted((p,k))),0) for p in prior)
@@ -111,7 +111,7 @@ def choose(day,archive,signals,skip=(),catalog=None):
         return rng.choices(options,weights=[likelihood(k) for k in options],k=1)[0]
     errors=[]
     checked=0
-    for attempt in range(260):
+    for attempt in range(260 if allowed else 0):
         # Try a different topology when the day's strongest match has been used.
         # Move to unbiased exploration if the feeds keep proposing the same lead.
         if attempt==55:weights={}
@@ -148,6 +148,23 @@ def choose(day,archive,signals,skip=(),catalog=None):
             checked+=1
             errors.append(str(exc))
             if checked>=24:break
+    # A second, independent geometry route when themes are saturated.
+    # Check all title possibilities cheaply before compiling any more voxels.
+    weights=signals.get('momentum',{})
+    backup=[(k,a,n) for k in eligible_bases for a in sorted(forms.related(k))
+            for n in range(4,13)
+            if f'{n}-Petal {forms.BASES[k]}'.casefold() not in recent_subjects
+            and f'{n}-Petal {forms.BASES[k]} with {forms.FEATURES[a][1]}'.casefold() not in names]
+    rng.shuffle(backup)
+    backup.sort(key=lambda row:-(weights.get(row[0],0)+weights.get(row[1],0)))
+    for base,accent,n in backup[:16]:
+        palette=pick(list(forms.PALETTES),[base,accent])
+        try:
+            scene=forms.rosette(base,accent,palette,rng.randrange(10**8),n,rng.choice(('fluted','twisted')))
+            audience.design_titles(scene.title)
+            scene.identity['signals']=[k for k in (base,accent,palette) if weights.get(k,0)>0]
+            return validate(scene)
+        except ValueError as exc:errors.append(str(exc))
     raise ValueError('No fresh construction passed '+str(errors[-4:]))
 
 def daily_preview(day,live=False,skip=()):

@@ -54,5 +54,5 @@ jobs:
         run: |
           python3 -m unittest test_daily test_blocksaaz test_novelty test_thumbnail test_reliability test_production test_series_trigger test_cover_check
           cd dragon
-          python3 -m unittest test_engine test_release
+          python3 -m unittest test_engine test_release test_generation
           python3 release.py check

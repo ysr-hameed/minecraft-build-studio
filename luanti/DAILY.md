@@ -9,7 +9,10 @@
 - After the first Dragon Portal, the planner checks recent titles from ten public YouTube builder feeds, the weekly Minecraftbuilds community feed and Minecraft build coverage in Google News. Each signal is capped by source and weighted by age. Community mentions carry no YouTube view count. The planner ranks the matching subjects using aggregate scores. No posts or media are copied. If feeds fail or have no eligible themes, local rotation still works.
 - The planner reads permanent `history.json` on main before choosing a topic. Every scheduled plan is saved before recording. Planned and unfinished episodes still count as used. It never resets history because a token, network request or file failed. The initial history includes the confirmed library episode from run 52225724565; it is not an audit of every past upload on the accounts.
 - The Mineclonia recorder runs on both daily timers, dated recovery requests and files-only daily previews. It uses the approved Dragon Portal seed 14063622 for the first eligible launch. A previous portal reservation disables this launch choice. Custom requests keep their original Juniper recorder.
-- The picker rotates 18 non-house subjects in six groups. Each has two related smaller builds. A lead rests for 12 episodes. The last two groups are excluded when alternatives exist. Less-used subjects take priority, then feed scores. The planner rejects an existing combination, geometry overlap of 80% or more, or lesson overlap of 85% or more. It tries alternate seeds and subjects before failing. The catalogue is finite.
+- The daily planner uses each of the original 18 lead subjects at most once. It can also build entirely new scenes from a structural base, a centrepiece, smaller forms and measured connections. It varies the cross sections, paths, spans, radial symmetry, branches, material palette and lighting. When ordinary pairings run out, a separate polar curve generator can grow a new sculptural crown with a visible number of petals.
+- The planner scores public Minecraft build terms and pairs against the previous four weeks. It favours recent activity across independent feeds. This is a sample of builder activity. It cannot measure every trend or control recommendations.
+- If the existing CoArena key is configured, a zero-price model can propose original 3D shapes for emerging objects and themes. The planner sends the date, approved public keywords and geometry instructions. It does not send raw titles, viewer details, previous plans or channel data. The compiler accepts only bounded solids and approved words. It rejects missing lighting, disconnected parts, unusable scale, unsafe input and bad camera plans. An unavailable service or invalid proposal falls back to local construction.
+- A lead rests for 12 episodes and the local composer avoids reusing the same centrepiece with that lead for 180 episodes. These are rolling windows. History has no timed reset. The planner checks saved headlines, component combinations, the front, side and top outlines of the same subject, occupied cells across rotations and reflections (80% overlap), and lesson overlap (85%). It tries alternatives before stopping if none pass. New content requires no daily prompt or manual addition. The vocabulary, available shapes and recording space remain bounded. There is no guarantee of unlimited distinct designs.
 - Both camera programs, the date, the seed, the exact placement list and the commit are bound to the same recording. Both cameras and the guide are checked before reservation. The recorders then validate real materials and confirm all placements. Portal scenes also require full ignition and two confirmed crossings. The package checks both exports, their decoded frames, the cover, source credits and all three captions before the upload jobs.
 - Once history grows, older records move into checksum-addressed JSON pages under `luanti/history/`. The live index stays in `history.json`. Pages are written first, then linked with a conditional update. Missing or corrupt pages block publication. All pages and the active records participate in checks. Keep them together when copying the project.
 - Before publishing, the package job matches the reservation to the build, video hashes, decoded-frame signatures and thumbnail. Both publisher steps read the current permanent record again. Missing history, an altered export or a duplicate blocks publication. GitHub writes use a file-version check with at most three conflict retries, preserving other records.
@@ -17,7 +20,7 @@
 
 ## Publishing and questions
 
-Daily titles lead with the build and end with “For Minecraft Builders”. Each description and Reel caption gives a Minecraft palette suggestion based on the recorded blocks and identifies the build as unofficial. The keyword and hashtag describe this adaptation. Keep that context with the tags. The description identifies the footage as scripted Mineclonia on Luanti and links the pinned game source. See the [Minecraft naming guidelines](https://www.minecraft.net/en-us/usage-guidelines) and [YouTube metadata policy](https://support.google.com/youtube/answer/2801973).
+Daily titles identify the build and address Minecraft builders. They use measured details when available. Each description and Reel caption gives a Minecraft palette suggestion based on the recorded blocks and identifies the build as unofficial. The keyword and hashtag describe this adaptation. Keep that context with the tags. The description identifies the footage as scripted Mineclonia on Luanti and links the pinned game source. See the [Minecraft naming guidelines](https://www.minecraft.net/en-us/usage-guidelines) and [YouTube metadata policy](https://support.google.com/youtube/answer/2801973).
 
 The scheduled workflow publishes the public tutorial first. Its confirmed YouTube URL and exact title go at the top of both vertical captions. YouTube Shorts descriptions display plain text. If the public URL is missing, the workflow stops before either vertical upload. Private and unlisted links stay private. The saved Social.json contains the drafts before the public URL exists.
 
@@ -25,7 +28,7 @@ The separate [questions workflow](../.github/workflows/community.yml) checks up 
 
 ## Get the videos
 
-Download **Studio** from the run within three days. The daily package includes Short.mp4, Tutorial.mp4, Thumbnail.jpg, Blueprint.html, subtitles, credits, game notices, the signed plan and Social.json. Open Blueprint.html offline for layers and CSV export. The planner and captions use local rules and require no model key. Custom builds and standalone model checks remain separate.
+Download **Studio** from the run within three days. The daily package includes Short.mp4, Tutorial.mp4, Thumbnail.jpg, Blueprint.html, subtitles, credits, game notices, the signed plan and Social.json. Open Blueprint.html offline for layers and CSV export. The local planner and captions require no model key. Custom builds and standalone model checks remain separate.
 
 Review the videos, facts, captions, disclosures and credits. For automatic uploads, [connect @blocksaaz with one Zernio key](BLOCKSAAZ.md#easy-setup-with-zernio) or use direct platform credentials. Scheduled runs publish to both @blocksaaz accounts using Zernio by default. Use the Actions variable `BLOCKSAAZ_PUBLISH=off` to keep filming without posting. Manual runs with a blank publish date stay on GitHub. No vidIQ connection is used.
 
@@ -36,7 +39,7 @@ Run these commands from luanti with Python 3 and Node 22. No game or model key i
 ```sh
 python3 -m unittest test_daily
 cd dragon
-python3 -m unittest test_engine test_release
+python3 -m unittest test_engine test_release test_generation
 python3 release.py check
 ```
 
@@ -70,7 +73,7 @@ The recording schedules have no end date. This does **not** promise uninterrupte
 - **Check BlockSaaz accounts** checks the connected publishing identities at 06:41 India without sending media. Account checks also run when their workflow changes. A valid connection is not proof that the next platform upload will succeed.
 - **Recover daily recordings** runs after a recording completes and at 07:37, 11:23, 15:23 and 19:23 India. Only its timers can start a missing episode. They check live history, active runs and upload claims before dispatching on main. It can retry failed jobs on the original SHA/run only on the same India date, up to three total attempts. It never recreates a reserved build or changes its topic. If any upload claim exists or publication may have started, it stops for reconciliation instead of risking duplicates. API POSTs are not blindly retried after a network timeout.
 - A failed recovery request, exhausted attempts, uncertain upload or unavailable next design produces a failed check for investigation. GitHub notification settings determine email delivery. These checks cannot repair revoked credentials or a platform outage.
-- Readiness reports eligible subjects and the next validated local design. A camera failure causes another layout to be tried before the date is reserved.
+- Readiness reports the next validated local design and placement count. A camera failure causes another layout to be tried before the date is reserved.
 
 ## Privacy, disclosures and retries
 
