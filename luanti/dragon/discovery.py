@@ -1,5 +1,5 @@
 """Collect rising themes and co-occurrences, never publish text taken from a feed."""
-from collections import Counter, defaultdict
+from collections import Counter
 from datetime import datetime
 import itertools
 import math
@@ -33,7 +33,9 @@ CUES={
  'amethyst':'amethyst|purple|end|ender', 'desert':'desert|sandstone|egypt',
  'forest':'forest|moss|oak|wood|jungle', 'chain':'chain', 'vine':'vine|overgrown',
  'cable':'cable','arc':'arch|arched','buttress':'buttress|gothic','ribbon':'ribbon',
- 'fan':'fan|feather','fork':'fork|branch',
+ 'fan':'fan|feather','fork':'fork|branch','cascade':'cascade|waterfall',
+ 'grove':'grove|orchard','crown':'crown|royal','crescent':'crescent|moon',
+ 'spiral':'spiral|helix','arch':'arched|arch','truss':'truss|railway','sling':'sling|cable',
 }
 PATTERNS={k:re.compile(r'\b(?:'+v+r')(?:s|es)?\b',re.I) for k,v in CUES.items()}
 
@@ -65,3 +67,18 @@ def momentum(feeds,now):
         reach.update(weeks[0].keys())
     return {k:round(fresh[k]*(1+.3*min(reach[k]-1,4))*(1+fresh[k]/(fresh[k]+older[k]/4)),3)
             for k in sorted(fresh)}
+
+
+def emerging(feeds,now):
+    """Only recurring concrete words across independent sources. No copied titles."""
+    from .concepts import WORDS
+    support=Counter()
+    for rows in feeds:
+        here=set()
+        for title,stamp,_ in rows:
+            try:days=(now-datetime.fromisoformat(stamp.replace('Z','+00:00'))).total_seconds()/86400
+            except (TypeError,ValueError,AttributeError):continue
+            if 0<=days<14 and isinstance(title,str):
+                here.update(set(re.findall(r'[a-z]{3,15}',title[:240].lower())) & WORDS)
+        support.update(here)
+    return {k:n for k,n in sorted(support.items(),key=lambda x:(-x[1],x[0])) if n>=2 and k not in CUES}

@@ -23,7 +23,7 @@ def validate(s):
             if (0,0,z) not in s.blocks or any((0,j,z) in s.blocks for j in (1,2,3)):raise ValueError("No clear approach")
     return g
 
-def lens(cells,az,tilt,vertical=False):
+def lens(cells,az,tilt,vertical=False,fill=.8):
     # Use the actual projection of the points rather than the site's bounding sphere.
     cen=[(a+b)/2 for a,b in bounds(cells)]
     yaw,pitch=math.radians(az),math.radians(tilt)
@@ -34,16 +34,29 @@ def lens(cells,az,tilt,vertical=False):
     vf=46 if not vertical else 60
     tangent=math.tan(math.radians(vf*.5))
     h=tangent*(9/16 if vertical else 16/9)
-    d=max(dot(p,ray)+max((abs(dot(p,right))+1)/(.8*h),(abs(dot(p,up))+1)/(.72*tangent)) for p in cells)
+    d=max(dot(p,ray)+max((abs(dot(p,right))+1)/(fill*h),(abs(dot(p,up))+1)/(.72*tangent)) for p in cells)
     eye=[round(j+i*max(10,d),2) for j,i in zip(cen,ray)]
     return [eye,cen,vf,max(-6,min(6,d*.11))]
 
 def program(s,vertical=False,fast=False):
     groups=validate(s)
     shots=[]
+    generated=vertical and hasattr(s,'identity')
+    fill=.925 if generated else .8
+    def phone(cam):
+        # Move a distant lens inside the map and widen its FOV by the same
+        # projection ratio. Preserve the original look direction and margins.
+        eye,target,vf,pan=cam
+        if eye[2]<-76:
+            ratio=(target[2]+76)/(target[2]-eye[2])
+            eye=[round(b+(a-b)*ratio,2) for a,b in zip(eye,target)]
+            vf=math.degrees(2*math.atan(math.tan(math.radians(vf/2))/ratio))
+            if vf>94:raise ValueError('Too wide for phone capture')
+        return [eye,target,vf,min(3,pan)]
+
     for i,(g,row) in enumerate(zip(groups,s.chapters)):
         cells=[p[:3] for p in g]
-        cam=lens(cells,row['angle'],row['tilt'],vertical)
+        cam=lens(cells,row['angle'],row['tilt'],vertical,fill)
         if row['focus'] and not vertical:cam=row['focus']
         if vertical:
             # Compose the current region at phone scale. Wide subjects get their own overview.
@@ -53,13 +66,15 @@ def program(s,vertical=False,fast=False):
                          (-20,17,-36,-14,14,6),(19,8,-25,13,5,-5),(5,16,-40,0,1,-16),
                          (-10,8,-37,-3,3,-15)]
                 q=framing[i];cam=[q[:3],q[3:],59,4]
+            elif generated:cam=phone(cam)
             elif abs(cam[0][2])>76:cam[0][2]=-76
         if max(abs(v) for v in cam[0])>96:raise ValueError('Shot out of bounds')
         shots.append(dict(row,cam=cam,blocks=g,seconds=1.25 if fast else 3.6 if vertical else round(min(9,max(5,3.3+math.log2(len(g))/2)),1)))
     hero=s.hero if not vertical else None
-    hero=hero or lens(list(getattr(s,'original',s.blocks)),6,10,vertical)
+    hero=hero or lens(list(getattr(s,'original',s.blocks)),6,10,vertical,fill)
     # Allow sloped wing tips to stay visible in tall frames without sending the client outside the set.
-    if vertical and not s.portal and hero[0][2]<-76:
+    if generated:hero=phone(hero)
+    elif vertical and not s.portal and hero[0][2]<-76:
         hero[2]=min(82,math.degrees(2*math.atan(math.tan(math.radians(hero[2]/2))*abs(hero[0][2])/76)))
     if vertical:hero[0][2]=max(hero[0][2],-78)
     if s.portal and vertical:hero=[[0,13,-55],[0,14,0],61,-4]

@@ -121,10 +121,11 @@ def research():
             for i,rows in zip(missing,pool.map(feed,[CHANNELS[i] for i in missing])):
                 feeds[i]=rows
         extra=list(pool.map(community,COMMUNITY))
-        from dragon.discovery import momentum
+        from dragon.discovery import momentum, emerging
         now=datetime.now(timezone.utc)
         data=rank(feeds+extra,now)
         data['momentum']=momentum(feeds+extra,now)
+        data['objects']=emerging(feeds+extra,now)
         data['youtube_feeds']=sum(bool(f) for f in feeds)
         data['community_feeds']=sum(bool(f) for f in extra)
     print('Public feed signals',json.dumps({k:v for k,v in data.items() if k!='momentum'}))

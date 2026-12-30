@@ -194,16 +194,46 @@ def overlap(a, b):
     return similarity(orientations(a), centered(b))
 
 
+def silhouette(cells):
+    """Project normalized occupied cells, so resizing or recolouring a build
+    won't create an easy new subject. All three axes share the same scale."""
+    scale=max(max(axis) for axis in zip(*cells)) or 1
+    bins={v:round(31*v/scale) for row in cells for v in row}
+    planes=[set(),set(),set()]
+    for a,b,c in cells:
+        x,y,z=bins[a],bins[b],bins[c]
+        planes[0].add(32*x+y)
+        planes[1].add(32*z+y)
+        planes[2].add(32*x+z)
+    return planes
+
+
+def outline_match(first,second):
+    return min(len(a & b)/len(a | b) for a,b in zip(first,second))
+
+
 def check(candidate, data):
     best = 0.0
     shapes = orientations(candidate['cells'])
+    title = candidate.get('headline','').strip().casefold()
+    size = len(candidate['cells'])
+    profile = None
     a = set(candidate['lessons'])
     for old in data['builds']:
         if candidate.get('composition') and candidate['composition'] == old.get('composition'):
             raise Repeated('This combination of structures has already been used')
         if candidate['kind'] == old['kind'] and not candidate.get('composition'):
             raise Repeated('This building topic has already been reserved')
-        geometry = similarity(shapes, centered(old['cells']))
+        if title and title==old.get('headline','').strip().casefold():
+            raise Repeated('This build title has already been used')
+        # Geometry can never exceed the ratio of the two set sizes.
+        count=len(old['cells'])
+        geometry = (similarity(shapes, centered(old['cells']))
+                    if min(count,size)>=GEOMETRY_LIMIT*max(count,size) else 0.0)
+        if title and candidate['kind']==old['kind'] and geometry<GEOMETRY_LIMIT:
+            profile=profile or silhouette(candidate['cells'])
+            if outline_match(profile,silhouette(old['cells']))>=.88:
+                raise Repeated('The normalized front, side and plan views repeat a build')
         best = max(best, geometry)
         b = set(old['lessons'])
         lesson = len(a & b) / max(1, len(a | b))

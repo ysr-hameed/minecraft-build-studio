@@ -50,7 +50,13 @@ def select(day, archive, live):
             return scene
         except novelty.Repeated:
             pass
-    return rotation.choose(day, archive, trends.research() if live else {})
+    signals = {}
+    if live:
+        try:
+            signals=trends.research()
+        except (OSError, ValueError, TimeoutError):
+            print('Feed research unavailable. Using local design rules.')
+    return rotation.choose(day, archive, signals)
 
 
 def prepare(scene, day, folder, run, sha):
@@ -85,6 +91,7 @@ def plan():
         daily.skip('Today already has a recording. Keep its original run.')
         return
     scene = select(day, archive, os.getenv('DAILY_RESEARCH') == 'on')
+    os.environ.pop('COARENA_API_KEY',None)
     prepare(scene, day, PAIR, os.environ['GITHUB_RUN_ID'], os.environ['GITHUB_SHA'])
     with open(os.environ['GITHUB_OUTPUT'], 'a') as out:
         print('ready=true', 'engine=mineclonia', 'parts=1',

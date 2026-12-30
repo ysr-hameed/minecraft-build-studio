@@ -68,6 +68,17 @@ def choose(day,archive,signals,skip=(),catalog=None):
             if catalog:catalog.materials(p)
         return scene
 
+    # A new solid model can enter the same pipeline without editing the
+    # catalogue. A missing key, rate limit or invalid model falls back locally.
+    sculpture_recent=any('sculpture' in row.get('composition','').split('+') for row in history[-2:])
+    if not sculpture_recent and (signals.get('objects') or (weights and day.toordinal()%4==0)):
+        import concepts,os
+        if os.getenv('COARENA_API_KEY','').strip():
+            candidate=concepts.propose(day,signals,history,daily.ask)
+            if candidate and candidate.kind not in blocked:
+                try:return validate(candidate)
+                except ValueError:pass
+
     # Keep strong one-off lead builds. An already recorded subject doesn't get
     # another turn just because a side ornament changed.
     originals=[k for k in daily.eligible(recent) if k not in skip and k not in recent]
@@ -87,6 +98,12 @@ def choose(day,archive,signals,skip=(),catalog=None):
     past=[set(row.get('composition','').split('+')) for row in history[-6:]]
     # Keep words from the film itself, including the focal feature, distinct.
     recent_subjects={row.get('headline','').split(' with ')[0].casefold() for row in history[-180:]}
+    # Filter recently filmed subjects before sampling. This leaves useful
+    # candidates even when the most prominent feed signal is on cooldown.
+    fresh={k:forms.related(k).difference({f for f in forms.related(k)
+            if forms.subject_for(k,f).casefold() in recent_subjects}) for k in allowed}
+    allowed=[k for k in allowed if fresh[k]]
+    if not allowed:raise ValueError('No new lead and focus within the cooldown')
     def pick(options,prior=()):
         def likelihood(k):
             w=weights.get(k,0)+sum(2*weights.get('+'.join(sorted((p,k))),0) for p in prior)
@@ -94,34 +111,43 @@ def choose(day,archive,signals,skip=(),catalog=None):
         return rng.choices(options,weights=[likelihood(k) for k in options],k=1)[0]
     errors=[]
     checked=0
-    for _ in range(180):
+    for attempt in range(260):
+        # Try a different topology when the day's strongest match has been used.
+        # Move to unbiased exploration if the feeds keep proposing the same lead.
+        if attempt==55:weights={}
+        expanded=attempt>=85 or (day.toordinal()+attempt)%3!=1
         base=pick(allowed)
         choices=[k for k in forms.FEATURES if k not in blocked and all(k not in t for t in past[-3:])]
         if len(choices)<2:choices=list(forms.FEATURES)
         theme=forms.related(base)
         fits=[k for k in choices if k in theme]
         if len(fits)<2:fits=sorted(theme)
-        focus=pick(fits,[base])
+        focus=pick([f for f in fits if f in fresh[base]] or sorted(fresh[base]),[base])
         close=forms.related(base,focus)
         accents=[k for k in fits if k!=focus and k in close]
         accent=pick(accents or sorted(close-{focus}),[base,focus])
-        joint=pick(list(forms.JOINTS),[base])
+        layout=pick(list(forms.LAYOUTS),[base]) if expanded else None
+        if layout=='grove' and accent not in ('pine','bonsai','flower','coral','crystal','spire'):
+            continue
+        joint=pick(list(forms.BRACES if layout else forms.JOINTS),[base])
         palette=pick(list(forms.PALETTES),[base,focus])
-        proposal='+'.join(sorted((base,focus,accent,joint)))
+        signals_used=[k for k in (base,focus,accent,layout,joint,palette) if weights.get(k,0)>0]
+        if weights and not signals_used and attempt<28:continue
+        proposal='+'.join(sorted([base,focus,accent,joint]+([layout] if layout else [])))
         name=forms.subject_for(base,focus)
-        if (proposal in used or name.casefold() in recent_subjects or
-            (name+' with '+forms.FEATURES[accent][1]).casefold() in names):
+        if (proposal in used or
+            forms.layout_title(name,accent,layout).casefold() in names):
             continue
         seed=rng.randrange(10**8)
         try:
-            scene=forms.grow(base,focus,accent,joint,palette,seed)
+            scene=forms.grow(base,focus,accent,joint,palette,seed,layout)
             audience.design_titles(scene.title)
-            scene.identity['signals']=[k for k in (base,focus,accent,joint,palette) if weights.get(k,0)>0]
+            scene.identity['signals']=signals_used
             return validate(scene)
         except ValueError as exc:
             checked+=1
             errors.append(str(exc))
-            if checked>=14:break
+            if checked>=24:break
     raise ValueError('No fresh construction passed '+str(errors[-4:]))
 
 def daily_preview(day,live=False,skip=()):

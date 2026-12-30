@@ -73,7 +73,7 @@ def grow_base(s,k,p,rng):
         for x in range(-half,half+1,2*half//spans):
             s.box(d,x-1,-4,-3,x+1,h-1,3)
             for y in (0,h-2):s.box(b,x-2,y,-4,x+2,y+1,4)
-        step('Curve the ribs',f'Build {spans} equal spans. Mirror each half around its high point.',-14)
+        step('Curve the ribs','Mirror the two halves around the high point.' if spans==1 else f'Build {spans} equal spans. Mirror each half around its high point.',-14)
         for x in range(-half,half+1):
             t=((x+half)*spans/(2*half))%1
             y=round(1+(h-3)*sqrt(1-(2*t-1)**2))
@@ -81,7 +81,7 @@ def grow_base(s,k,p,rng):
                 s.box(b,x,y,z,x,h-1,z)
                 s.put(w,x,y-1,z)
                 if x%4==0:s.put(l,x,h-2,z)
-        step('Lay the crossing',f'Keep the middle five blocks clear along all {2*half+1} rows.',14,36)
+        step('Lay the crossing',f'Lay a five-block strip between the rails along all {2*half+1} rows.',14,36)
         s.box(d,-half,h,-3,half,h,3)
         s.box('glass_cyan' if k=='aqueduct' else w,-half,h,-2,half,h,2)
         for z in (-3,3):
@@ -155,7 +155,7 @@ def grow_base(s,k,p,rng):
         half=rng.randint(11,15)
         step('Set out the plan',f'Mark two rows of posts, {2*half+1} blocks across and 11 deep.',-22,30)
         for y in range(3):s.box(d if y==0 else b,-half-2+y,y,-7,half+2-y,y,7)
-        for x in (-half,-half//2,half//2,half):
+        for x in (-half,-(half//2),half//2,half):
             for z in (-5,5):
                 s.box(d,x-1,3,z-1,x+1,h,z+1)
                 s.box(g,x-1,h-2,z-1,x+1,h-1,z+1)
@@ -406,7 +406,93 @@ TIPS = {
 }
 
 
-def grow(base,focus,accent,joint,palette,seed):
+# Alternative support paths change the whole footprint, not just the trim.
+LAYOUTS=('spiral','crescent','crown','cascade','grove')
+BRACES=('truss','arch','sling')
+def layout_title(subject,accent,layout):
+    plural=FEATURES[accent][1]
+    if not layout:return subject+' with '+plural
+    phrase={'spiral':'a Spiral','crescent':'an Arc','crown':'a Crown',
+            'cascade':'a Cascade','grove':'a Grove'}[layout]
+    return f'{subject} with {phrase} of {plural}'
+
+
+def branches(s,p,h,reach,anchor,layout,brace,accent):
+    d,b,w,g,l,v=p
+    rng=s.rng
+    radius=min(24,max(17,reach+5))
+    r=rng.choice([4,5])
+    # Each support grows from the last anchor. Branches can have different
+    # elevations, headings and depths. Keep the foreground entrance clear.
+    edges=[]
+    tips=[]
+    if layout=='grove':
+        def fork(a,side,depth):
+            x,y,z=a
+            for sign in (-1,1):
+                end=(x+side*(5 if depth else 3),y+rng.randint(3,6),
+                     z+sign*(8 if depth else 4))
+                edges.append((a,end))
+                if depth:fork(end,side,depth-1)
+                else:tips.append(end)
+        r=3
+        for side in (-1,1):fork((side*reach,min(22,anchor),0),side,1)
+        hint='Split each arm twice. Raise the smaller forks above their parent.'
+    elif layout=='cascade':
+        for side in (-1,1):
+            a=(side*reach,anchor,0)
+            for j in range(3):
+                end=(side*(radius+3*j),max(5,min(31,anchor+9)-5*j),11-11*j)
+                tips.append(end)
+                edges.append((a,end))
+                a=end
+        hint='Step each pair down five blocks as it comes toward the front.'
+    else:
+        n=rng.randint(5,8)
+        sweep={'spiral':1.7,'crown':2,'crescent':1.12}[layout]*pi
+        for j in range(n):
+            t=j/(n if layout=='crown' else n-1)
+            a=sweep*(t-.5)+pi/2
+            y={'spiral':6+22*t,'crown':h+4,'crescent':h+8*sin(pi*t)}[layout]
+            end=(round(radius*cos(a)),round(y),round(radius*sin(a)))
+            if j:edges.append((tips[-1],end))
+            if not j or j==n-1 or j==n//2:
+                edges.append(((0,h,0),end))
+            tips.append(end)
+        if layout=='crown':edges.append((tips[-1],tips[0]))
+        hint={'crown':'Close the outer ring at a single height.',
+              'spiral':'Climb around the centre from layer 6 to layer 28.',
+              'crescent':'Lift the back of the arc above the two ends.'}[layout]
+    s.step('Map the '+layout,f'Mark {len(tips)} mounts. '+hint,24,33)
+    for a,b1 in edges:
+        s.tube(d,(*a,1.35),(*b1,1.2))
+    s.step({'truss':'Lock the triangles','arch':'Bow the ribs','sling':'Suspend the cables'}[brace],
+           {'truss':'Join the middle of each lower chord to both ends.',
+            'arch':'Raise the middle of each rib four blocks above its beam.',
+            'sling':'Dip each cable four blocks below the beam at its middle.'}[brace],-25,18)
+    for a,b1 in edges:
+        for j in range(25):
+            t=j/24
+            x,y,z=(a[k]*(1-t)+b1[k]*t for k in range(3))
+            gap=4*sin(pi*t) if brace!='truss' else 8*min(t,1-t)
+            other=(x,y+(gap if brace=='arch' else -gap),z)
+            s.put(g,*other)
+            if j in (6,12,18):
+                s.rod(w,(x,y,z),other)
+                s.put(l,*other)
+    s.step('Seat the '+FEATURES[accent][1].lower(),TIPS[accent],12,25)
+    for x,y,z in tips:
+        disc(s,b,x,y,z,r)
+        disc(s,'ironblock',x,y-1,z,r-1)
+        feature(s,accent,p,(x,y+1,z),r,.2,6)
+    s.step('Light the undersides','Set a lamp inside a dark rim underneath every mount.',-17,10)
+    for x,y,z in tips:
+        disc(s,'obsidian',x,y-2,z,r-1,wall=1)
+        disc(s,l,x,y-2,z,r-2)
+    return len(tips)
+
+
+def grow(base,focus,accent,joint,palette,seed,layout=None):
     # Build an actual attachment graph. Endpoints carry scaled copies, each
     # derived from its parent's height, reach and direction.
     biome={'island':'sky','airship':'sky','reef':'ocean','ship':'ocean','bridge':'ocean',
@@ -427,70 +513,73 @@ def grow(base,focus,accent,joint,palette,seed):
     feature(s,focus,p,(0,h+1,0),radius,rng.random(),count)
     # Expose the true scale regardless of material and adjust the detail lens.
     s.poses=[([radius*.65,h+radius*1.22,-radius*3.25],[0,h+radius,0],47,-radius*.5)]
-    s.step({'chain':'Hang the outriggers','arc':'Bend the arches','fork':'Split the arms',
-            'cable':'Tension the stays','vine':'Twist the vines','buttress':'Raise the braces',
-            'fan':'Spread the fan','ribbon':'Weave the bands'}[joint],
-           {'chain':'Drape each chain below the line between its ends.',
-            'arc':'Step up quickly at the ends. Flatten the arch at the top.',
-            'fork':'Build a single trunk and split it high above the base.',
-            'cable':'Keep the upper cables taut. Close the triangle below.',
-            'vine':'Turn the strands in opposite phases around the same axis.',
-            'buttress':'Brace both ends with a sloping strut and a vertical pier.',
-            'fan':'Space the outer rays evenly and join them to one seat.',
-            'ribbon':'Lay two contrasting bands along the same rising curve.'}[joint],-16,19)
-    arm=rng.randint(7,12)
-    target=min(26,max(14,reach+arm))
-    elevation=min(30,max(6,anchor+rng.randint(-4,9)))
-    depth=rng.choice([-7,-3,2,6])
-    sockets=[]
-    for side in (-1,1):
-        start=(side*reach,anchor,0)
-        end=(side*target,elevation,depth)
-        sockets.append(end)
-        for off in (-1,1):
-            route=[]
-            for j in range(29):
-                t=j/28
-                bump=sin(t*pi)
-                x=side*(reach+(target-reach)*t)
-                y=anchor+(elevation-anchor)*t
-                z=depth*t
-                if joint=='arc':y+=6*bump
-                if joint=='chain':y-=5*bump
-                if joint=='vine':y+=off*2*sin(t*2*pi);z+=off*2*cos(t*2*pi)
-                if joint=='ribbon':y+=off*2+3*sin(t*2*pi)
-                if joint=='fork':y+=4*bump;z+=off*3*bump
-                if joint=='fan':y+=off*bump*4
-                if joint=='cable':y+=off*7*min(t,1-t)
-                if joint=='buttress':y-=off*4*bump
-                route.append((x,y,z+off,1 if joint not in ('chain','cable') else .65))
-            s.tube(d if off==-1 else g,*route)
-            for pos in route[::7]:s.put(l,*pos[:3])
-        s.rod(d,(start[0],start[1],-2),(start[0],start[1],2))
-        if joint=='buttress' and biome!='sky':s.box(b,end[0]-1,-4,depth-1,end[0]+1,elevation,depth+1)
-        if joint in ('chain','cable','fan','fork'):
-            s.rod(w,start,(side*target,elevation-4,depth),end)
-    sr=rng.randint(4,6)
-    s.step('Mount the '+FEATURES[accent][1].lower(),TIPS[accent],7,12,'out')
-    for x,y,z in sockets:
-        disc(s,d,x,y,z,sr*.85)
-        feature(s,accent,p,(x,y+1,z),sr,.2,6)
-    # Parametric border that follows the generated silhouette and supports.
-    spacing=rng.choice([3,4])
-    s.step('Trace the edge lights',f'Space the lamps {spacing} blocks apart around each outer mount.',17,29)
-    for x,y,z in sockets:
-        for a,level,c in circle(x,y-1,z,sr*.8,max(6,round(2*pi*sr*.8/spacing))):
-            s.put(l,a,level,c)
-        s.rod(g,(x,y-1,z),(x,y-3,z))
-        s.ball(l,x,y-4,z,1,1,1)
-        disc(s,'ironblock',x,y-2,z,1.6,wall=1)
-        disc(s,v,x,y-4,z,2,wall=1)
-        disc(s,'obsidian',x,y-6,z,1.6)
+    if layout:
+        mounts=branches(s,p,h,reach,anchor,layout,joint,accent)
+    else:
+        s.step({'chain':'Hang the outriggers','arc':'Bend the arches','fork':'Split the arms',
+                'cable':'Tension the stays','vine':'Twist the vines','buttress':'Raise the braces',
+                'fan':'Spread the fan','ribbon':'Weave the bands'}[joint],
+               {'chain':'Drape each chain below the line between its ends.',
+                'arc':'Step up quickly at the ends. Flatten the arch at the top.',
+                'fork':'Build a single trunk and split it high above the base.',
+                'cable':'Keep the upper cables taut. Close the triangle below.',
+                'vine':'Turn the strands in opposite phases around the same axis.',
+                'buttress':'Brace both ends with a sloping strut and a vertical pier.',
+                'fan':'Space the outer rays evenly and join them to one seat.',
+                'ribbon':'Lay two contrasting bands along the same rising curve.'}[joint],-16,19)
+        arm=rng.randint(7,12)
+        target=min(26,max(14,reach+arm))
+        elevation=min(30,max(6,anchor+rng.randint(-4,9)))
+        depth=rng.choice([-7,-3,2,6])
+        sockets=[]
+        for side in (-1,1):
+            start=(side*reach,anchor,0)
+            end=(side*target,elevation,depth)
+            sockets.append(end)
+            for off in (-1,1):
+                route=[]
+                for j in range(29):
+                    t=j/28
+                    bump=sin(t*pi)
+                    x=side*(reach+(target-reach)*t)
+                    y=anchor+(elevation-anchor)*t
+                    z=depth*t
+                    if joint=='arc':y+=6*bump
+                    if joint=='chain':y-=5*bump
+                    if joint=='vine':y+=off*2*sin(t*2*pi);z+=off*2*cos(t*2*pi)
+                    if joint=='ribbon':y+=off*2+3*sin(t*2*pi)
+                    if joint=='fork':y+=4*bump;z+=off*3*bump
+                    if joint=='fan':y+=off*bump*4
+                    if joint=='cable':y+=off*7*min(t,1-t)
+                    if joint=='buttress':y-=off*4*bump
+                    route.append((x,y,z+off,1 if joint not in ('chain','cable') else .65))
+                s.tube(d if off==-1 else g,*route)
+                for pos in route[::7]:s.put(l,*pos[:3])
+            s.rod(d,(start[0],start[1],-2),(start[0],start[1],2))
+            if joint=='buttress' and biome!='sky':s.box(b,end[0]-1,-4,depth-1,end[0]+1,elevation,depth+1)
+            if joint in ('chain','cable','fan','fork'):
+                s.rod(w,start,(side*target,elevation-4,depth),end)
+        sr=rng.randint(4,6)
+        s.step('Mount the '+FEATURES[accent][1].lower(),TIPS[accent],7,12,'out')
+        for x,y,z in sockets:
+            disc(s,d,x,y,z,sr*.85)
+            feature(s,accent,p,(x,y+1,z),sr,.2,6)
+        # Parametric border that follows the generated silhouette and supports.
+        spacing=rng.choice([3,4])
+        s.step('Trace the edge lights',f'Space the lamps {spacing} blocks apart around each outer mount.',17,29)
+        for x,y,z in sockets:
+            for a,level,c in circle(x,y-1,z,sr*.8,max(6,round(2*pi*sr*.8/spacing))):
+                s.put(l,a,level,c)
+            s.rod(g,(x,y-1,z),(x,y-3,z))
+            s.ball(l,x,y-4,z,1,1,1)
+            disc(s,'ironblock',x,y-2,z,1.6,wall=1)
+            disc(s,v,x,y-4,z,2,wall=1)
+            disc(s,'obsidian',x,y-6,z,1.6)
     span=bounds(s.blocks)
     wide,high=[a[1]-a[0]+1 for a in span[:2]]
     if not 1300<=len(s.blocks)<=27000 or max(len(c) for c in s.groups())>14500:
         raise ValueError('Outside recording budget')
-    title=subject+' with '+FEATURES[accent][1]
+    title=layout_title(subject,accent,layout)
     s.title=title
     s.hook=rng.choice([
         f'Can we fit {FEATURES[accent][1].lower()} on both sides of a {wide}-block span?',
@@ -500,7 +589,10 @@ def grow(base,focus,accent,joint,palette,seed):
     s.identity=dict(subject=subject,cover=subject,question=f'What would you put beside this {BASES[base].lower()}?',
                     detail=FEATURES[accent][1],width=wide,height=high,focus=focus,joint=joint,
                     palette=palette,feature=accent)
-    s.composition='+'.join(sorted((base,focus,accent,joint)))
+    if layout:
+        s.identity['layout']=layout
+        s.hook=f'How do you balance {mounts} mounts in a {layout} around the centre?'
+    s.composition='+'.join(sorted([base,focus,accent,joint]+([layout] if layout else [])))
     s.main_steps=len(s.chapters)
     return s
 
