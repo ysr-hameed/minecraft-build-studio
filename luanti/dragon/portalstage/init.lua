@@ -127,12 +127,16 @@ local function stage()
             else mark("MISSING "..b[4].." "..node.name) end
         end end
         mark("BUILT "..total)
+        if plan.flows and #plan.flows>0 then
+            local running=core.find_nodes_in_area(V(-30,-6,-30),V(30,23,30),{"mcl_core:lava_flowing"})
+            mark("FLOWING "..#running)
+        end
     end
     add("inspect",fast and 2 or 5,plan.hero,nil,locked)
     for i,p in ipairs(plan.poses or {}) do add("detail"..i,fast and 2 or 5,p) end
     if portal then
         local lit=false
-        add("ignite",4,{{0,2.23,-3.5},{0,.6,0},69,0},function(t)
+        add("ignite",4,{{0,2.23,-3.5},{0,1.4,0},69,0},function(t)
             if t>.32 and not lit then
                 local tool=ItemStack("mcl_fire:flint_and_steel")
                 tool:get_definition().on_place(tool,player,{type="node",under=V(0,0,0),above=V(0,1,0)})
@@ -146,33 +150,43 @@ local function stage()
             end
         end)
         add("reveal",fast and 3 or 7,plan.hero)
+        add("mouth",5,{{-6,4,-29},{0,9,-2},plan.portrait and 57 or 43,11})
         add("approach",fast and 2 or 5,nil,function(t)
             local z=-22+t*20.95
             camera(V(0,2.18,z),V(0,3+6*(1-t),0))
         end,function() player:set_fov(66,false,0);camera(V(0,2.18,-22),V(0,9,0)) end)
         local function pass(y,dim)
             local arrived=false
+            local dir=dim=="nether" and 1 or -1
+            local landing=nil
             add("travel_"..dim,5,nil,function(t)
                 local p=player:get_pos()
                 if not arrived and mcl_worlds.pos_to_dimension(p)==dim then
                     assert(math.abs(p.x)<2 and math.abs(p.z)<2,"Wrong exit")
                     mark("ARRIVED "..dim.." "..tostring(p))
                     arrived=true
+                    landing=math.floor(p.y)
+                end
+                if arrived then
+                    assert(mcl_worlds.pos_to_dimension(p)==dim,"Unexpected re-entry")
+                    -- The native cool-down expires in four seconds. Walk outside the landing plane immediately.
+                    local z=dir*(.85+math.min(1,t*1.4)*7)
+                    camera(V(0,landing+2.16,z),V(0,landing+3,dir*17))
                 end
                 if t==1 then assert(arrived,"Portal transit failed") end
             end,function()
-                camera(V(0,y+2.14,0),V(0,y+3,7))
+                camera(V(0,y+2.14,0),V(0,y+3,dir*7))
                 mark("ENTER "..dim)
             end,.01)
         end
         pass(0,"nether")
-        add("nether",fast and 3 or 6,{{10,ny+7,-16},{0,ny+4,0},60,-10})
-        add("exit",3,{{0,ny+2.14,-10},{0,ny+3,0},63,0},function(t)
-            camera(V(0,ny+2.14,-10+9*t),V(0,ny+3,0))
+        add("nether",fast and 3 or 6,{{3,ny+5,12},{0,ny+3.5,0},56,-5})
+        add("exit",3,{{0,ny+2.14,10},{0,ny+3,0},63,0},function(t)
+            camera(V(0,ny+2.14,10-9*t),V(0,ny+3,0))
         end)
         pass(ny,"overworld")
     end
-    add("finish",fast and 3 or 7,plan.hero,nil,function()core.set_timeofday(.238) end,portal and 3 or 1.4)
+    add("finish",fast and 3 or 7,plan.hero,nil,function()core.set_timeofday(.255) end,portal and 3 or 1.4)
     camera(V(0,20,-33),V(0,11,0))
     core.after(5,shoot)
 end

@@ -37,10 +37,14 @@ return function(plan,off,resolve)
         if dim then
             h=floor(-11+ridge*(28+w*9))
             if a<=5 and math.abs(z)<21 then h=-1 end
+            if z>25 or z< -25 then h=math.max(h,math.floor(18+w*6)) end
         elseif hot then
             if z< -28 then h=math.min(h,floor(-4+w)) end
             if a<17 and z>=-16 and z<17 then h=math.max(h,math.min(-1,floor(7+w-d*.55))) end
             if a<9 and z<-9 then h=math.min(h,-8) end
+            if plan.kind=="portal" and z<=-29 and a<13+math.sin(z*.8)*2 then
+                h=math.min(0,floor(6-a*.55+w*.5))
+            end
         elseif not wet then
             h=math.max(h,base)
             if d<30 then h=base end
@@ -76,6 +80,11 @@ return function(plan,off,resolve)
         end
     end
     if dim then
+        for x=-r,r do for z=-r,r do
+            local h=math.floor(24+3*math.sin(x*.5)+2*math.cos(z*.7))
+            fill(x,z,h,h+3,"netherrack")
+            if (x*x+z*z)%43==5 then fill(x,z,h-1,h,"glowstone") end
+        end end
         for z=-20,20 do for x=-4,4 do
             fill(x,z,-1,0,math.abs(x)==4 and "blackstone_gilded" or "blackstone_brick_polished")
             if math.abs(x)==4 and z%5==0 then
@@ -92,9 +101,12 @@ return function(plan,off,resolve)
         for x=-3,3 do for y=0,7 do
             fill(x,0,y,y,(math.abs(x)==3 or y==0 or y==7) and "obsidian" or "air")
         end end
+    elseif plan.kind=="portal" then
+        for z=-50,-30 do
+            for x=-2,2 do fill(x,z,0,0,x==0 and "blackstone_chiseled_polished" or "deepslate_tiles") end
+        end
     end
     vm:set_data(data)
-    vm:calc_lighting()
     vm:write_to_map()
     vm:update_map()
 end

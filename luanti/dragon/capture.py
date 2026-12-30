@@ -6,8 +6,10 @@ out.mkdir(exist_ok=True)
 world=Path('session').resolve()
 world.mkdir()
 from director import program
-from gate import gate
-plan=program(gate(),fast=os.environ.get("QUICK")=="1")
+from topics import design
+portrait=os.environ.get("LAYOUT")=="portrait"
+dims="1080x1920" if portrait else "1920x1080"
+plan=program(design(os.getenv("TOPIC","portal"),int(os.getenv("SEED","0"))),vertical=portrait,fast=os.environ.get("QUICK")=="1")
 (world/"program.json").write_text(json.dumps(plan))
 shutil.copy(world/"program.json",out)
 shutil.copytree('portalstage',world/'worldmods/portalstage')
@@ -33,6 +35,7 @@ server_side_occlusion_culling = false
 full_block_send_enable_min_time_from_building = 0
 max_simultaneous_block_sends_per_client = 96
 '''
+if portrait:conf=conf.replace('screen_w = 1920','screen_w = 1080').replace('screen_h = 1080','screen_h = 1920')
 (world/'view.conf').write_text(conf)
 log=(out/'engine.log').open('w')
 game=sp.Popen(['/usr/games/luanti','--world',world,'--go','--config',world/'view.conf','--logfile',world/'debug.txt'],stdout=log,stderr=log)
@@ -43,7 +46,7 @@ try:
     while not tl.exists():
         if game.poll()!=None or time.monotonic()-start>150: raise RuntimeError('Client startup')
         time.sleep(.05)
-    ff=sp.Popen(['ffmpeg','-nostdin','-v','error','-f','x11grab','-framerate','25','-draw_mouse','0','-video_size','1920x1080','-i',os.environ['DISPLAY'],'-c:v','libx264','-preset','veryfast','-threads','3','-pix_fmt','yuv420p','-crf','18','-fps_mode','cfr',out/'raw.mkv'])
+    ff=sp.Popen(['ffmpeg','-nostdin','-v','error','-f','x11grab','-framerate','25','-draw_mouse','0','-video_size',dims,'-i',os.environ['DISPLAY'],'-c:v','libx264','-preset','veryfast','-threads','3','-pix_fmt','yuv420p','-crf','18','-fps_mode','cfr',out/'raw.mkv'])
     (out/'zero').write_text(str(time.monotonic()))
     seen=0
     while True:

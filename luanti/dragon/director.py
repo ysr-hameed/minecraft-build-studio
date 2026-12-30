@@ -43,12 +43,20 @@ def program(s,vertical=False,fast=False):
         cells=[p[:3] for p in g]
         cam=lens(cells,row['angle'],row['tilt'],vertical)
         if row['focus'] and not vertical:cam=row['focus']
-        if vertical and abs(cam[0][2])>76:cam[0][2]=-76
+        if vertical:
+            # Compose the current region at phone scale. Wide subjects get their own overview.
+            if s.portal:
+                framing=[(0,7,-21,0,6,0),(13,11,-37,3,5,0),(-12,21,-38,0,16,-3),
+                         (3,19,-33,0,18,-7),(-4,8,-33,0,8,-7),(13,28,-30,10,25,0),
+                         (-20,17,-36,-14,14,6),(19,8,-25,13,5,-5),(5,16,-40,0,1,-16),
+                         (-10,8,-37,-3,3,-15)]
+                q=framing[i];cam=[q[:3],q[3:],59,4]
+            elif abs(cam[0][2])>76:cam[0][2]=-76
         if max(abs(v) for v in cam[0])>96:raise ValueError('Shot out of bounds')
-        shots.append(dict(row,cam=cam,blocks=g,seconds=1.25 if fast else round(min(9,max(5,3.3+math.log2(len(g))/2)),1)))
+        shots.append(dict(row,cam=cam,blocks=g,seconds=1.25 if fast else 3.6 if vertical else round(min(9,max(5,3.3+math.log2(len(g))/2)),1)))
     hero=s.hero if not vertical else None
     hero=hero or lens(list(s.blocks),6,10,vertical)
     if vertical:hero[0][2]=max(hero[0][2],-78)
-    if s.portal and vertical:hero=[[0,13,-44],[0,14,0],57,-3]
+    if s.portal and vertical:hero=[[0,13,-55],[0,14,0],61,-4]
     return dict(kind=s.kind,title=s.title,hook=s.hook,biome=s.biome,seed=s.seed,shots=shots,hero=hero,
                 poses=s.poses,portal=s.portal or [],flows=s.flows,surface=s.surface,fast=fast,portrait=vertical)

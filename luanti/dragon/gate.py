@@ -86,6 +86,7 @@ def gate(seed=0):
         tube((B,B,H),(t*6,20,2,3.2),(t*11,24,4,2.3),(t*14,27,6,1.9))
         tube((Q,Q,'quartz_block'),(t*11,24,4,2.35),(t*15,27,6,1.8),(t*(17+k),31,8,.95),(t*(16+k),34,9,.5))
         ball(G,t*11,24,4,2.5,2.4,2.35)
+        box(Q,t*(16+k),32,8,t*(17+k),33,9)
         put(G,t*(16+k),35,9)
         tube(G,(t*3,21,1,1.45),(t*4,25,3,.6))
     for i in range(5):
@@ -101,6 +102,7 @@ def gate(seed=0):
         for p in tips:s.rod(N,b,p)
         tube((N,B),(*a,2.6),(15*t,19,7,2),(22*t,23,8,1.7),(*c,1),(*tips[-1],.6))
         tube(Q,(22*t,23,8,1.2),(24*t,26,7,.5))
+        put(Q,t*24,25,7)
         s.rod(G,(12*t,18,5),(20*t,23,6),(22*t,23,6))
     s.step('Anchor the claws','Curve three pale talons down over each ledge.',20,16,'down')
     for t in pair:
@@ -108,6 +110,7 @@ def gate(seed=0):
         for i in (-2,0,2):
             x=t*(13+i)
             tube(N,(13*t,3,-5,1.4),(x,3,-7,1.2))
+            put(Q,x,2,-10)
             tube(Q,(x,3,-8,1),(x,2,-9,.85),(x,1,-10,.55))
     s.step('Cross the ravine','Run a five-wide lane down the middle. Add slab curbs.',32,33,'bridge')
     for z in range(-29,0):
@@ -134,6 +137,7 @@ def gate(seed=0):
             put('chain',5*t,3,z);put('lantern_ceiling',5*t,2,z)
             put('lantern_floor',x,2,z-1)
         for x in (13*t,):
+            box(B,x-2,-7,-16,x+2,0,-12)
             for k in range(4):
                 a=2 if k in (0,3) else 1
                 box((H,B),x-a,1+k,-14-a,x+a,1+k,-14+a)
@@ -142,5 +146,10 @@ def gate(seed=0):
     # The portal plane is a protected, exact mask, independent of decorative overlaps.
     for k in empty:s.blocks.pop(k,None)
     for k in sorted(frame):s.blocks[k]=(0,O,0)
-    s.poses=[([15,19,-25],[3,16,-6],47,-6),([-13,7,-38],[0,12,-2],47,8)]
+    s.poses=[([15,19,-25],[3,16,-6],47,-6),([-13,7,-38],[0,12,-2],47,8),([19,20,-17],[7,22,0],48,-7),([-19,7,-21],[-11,4,-7],56,5)]
+    s.chapters[3]['focus']=[[3,20,-26],[0,18,-6],39,-5]
+    s.chapters[4]['focus']=[[-3,6,-29],[0,8,-7],43,5]
+    s.chapters[7]['focus']=[[21,9,-24],[12,5,-5],43,-6]
+    s.chapters[8]['focus']=[[14,20,-38],[0,0,-15],42,-6]
+    s.chapters[9]['focus']=[[-13,7,-33],[-3,3,-16],48,6]
     return s
