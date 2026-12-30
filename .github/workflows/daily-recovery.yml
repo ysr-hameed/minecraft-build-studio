@@ -4,6 +4,7 @@ on:
     workflows: [Juniper Luanti recording]
     types: [completed]
   schedule:
+    - cron: '7 2 * * *'  # 07:37 IST, start a missing episode
     - cron: '53 5,9,13 * * *'
   workflow_dispatch:
 permissions:
@@ -14,7 +15,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   recover:
-    if: github.repository == 'ysr-hameed/minecraft-build-studio' && vars.JUNIPER_DAILY != 'off'
+    if: github.ref == 'refs/heads/main' && github.repository == 'ysr-hameed/minecraft-build-studio' && vars.JUNIPER_DAILY != 'off'
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
@@ -23,7 +24,7 @@ jobs:
         with:
           ref: main
           persist-credentials: false
-      - name: Retry only before publication, on the original day and commit
+      - name: Start a missing episode or retry its original pre-upload failure
         env:
           GH_TOKEN: ${{ github.token }}
         run: python3 luanti/recovery.py

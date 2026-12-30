@@ -1,6 +1,6 @@
 # Connect @blocksaaz once
 
-GitHub runs the build at 7:15 am India time and uploads after recording and checks finish. No ChatGPT session, vidIQ account, running laptop or separate video host is needed. Only the scheduled job can upload. A manual build or push produces files only.
+GitHub targets a 7:15 am India start and uploads after recording and checks finish. Scheduled runs and explicit [same-day release requests](DAILY.md) can publish. Ordinary pushes and manual runs with a blank publish date produce files only. All release paths use the same reservation and upload checks.
 
 ## Easy setup with Zernio
 

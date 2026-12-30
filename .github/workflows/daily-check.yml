@@ -13,7 +13,8 @@ on:
       - luanti/route.py
       - luanti/recovery.py
       - luanti/readiness.py
-      - luanti/test_novelty.py
+      - luanti/series_trigger.py
+      - luanti/test_series_trigger.py
       - luanti/test_reliability.py
       - luanti/test_production.py
       - .github/workflows/daily-recovery.yml
@@ -45,7 +46,7 @@ jobs:
         env:
           JUNIPER_STYLE: grove
         run: |
-          python3 -m unittest test_daily test_blocksaaz test_novelty test_thumbnail test_reliability test_production
+          python3 -m unittest test_daily test_blocksaaz test_novelty test_thumbnail test_reliability test_production test_series_trigger
           python3 daily.py
           if [ -f Blueprint.json ]; then
             python3 delivery.py stamp

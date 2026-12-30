@@ -296,9 +296,26 @@ def verify(root, doc, token):
     check(signature(doc), dict(version=1, builds=[b for b in data['builds'] if b is not row]))
 
 
+def published(token):
+    """The final job runs only after the configured upload jobs succeed."""
+    if not series_event():
+        raise ValueError('Expected a daily release')
+    def change(data):
+        row = next((b for b in data['builds'] if b['run_id'] == os.environ['GITHUB_RUN_ID']), None)
+        if not row or row['status'] not in ('ready', 'published') or not row.get('files'):
+            raise ValueError('Missing verified recording')
+        row['status'] = 'published'
+        return data
+    save(token, change)
+
+
 if __name__ == '__main__':
     try:
-        if sys.argv[1] != 'ready': raise ValueError('Unknown history operation')
-        ready(Path(sys.argv[2]), os.environ['HISTORY_TOKEN'])
+        if sys.argv[1] == 'published':
+            published(os.environ['HISTORY_TOKEN'])
+        elif sys.argv[1] == 'ready':
+            ready(Path(sys.argv[2]), os.environ['HISTORY_TOKEN'])
+        else:
+            raise ValueError('Unknown history operation')
     except Exception as error:
-        sys.exit('History check failed ('+type(error).__name__+'). No upload is allowed.')
+        sys.exit('History check failed ('+type(error).__name__+'). Inspect the run and upload receipts before retrying.')

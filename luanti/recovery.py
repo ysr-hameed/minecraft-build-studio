@@ -13,11 +13,11 @@ class NoRedirect(HTTPRedirectHandler):
     def redirect_request(self,*args): return None
 
 
-def api(path,method='GET'):
+def api(path,method='GET',payload=None):
     if not path.startswith('/actions/'):
         raise ValueError('Unexpected recovery endpoint')
     req=Request('https://api.github.com/repos/'+REPO+path,method=method,
-        data=b'{}' if method=='POST' else None,
+        data=json.dumps(payload or {}).encode() if method=='POST' else None,
         headers={'Authorization':'Bearer '+os.environ['GH_TOKEN'],
                  'Accept':'application/vnd.github+json','Content-Type':'application/json',
                  'User-Agent':'BlockSaaz-recovery','X-GitHub-Api-Version':'2022-11-28'})
@@ -36,7 +36,11 @@ def items(path,key):
 
 
 def decision(run,jobs,artifacts,today,history):
-    if (run.get('event')!='schedule' or run.get('head_branch')!='main'
+    reserved=any(str(r['run_id'])==str(run['id']) and r.get('date')==today.isoformat()
+                 for r in history['builds'])
+    # Only a live date reservation can promote a push/dispatch to a retryable episode.
+    owned_event=run.get('event')=='schedule' or (reserved and run.get('event') in ('push','workflow_dispatch'))
+    if (not owned_event or run.get('head_branch')!='main'
         or run.get('path')!='.github/workflows/juniper.yml'
         or run.get('repository',{}).get('full_name')!=REPO):
         return False,'Not an owned daily recording'
@@ -52,24 +56,62 @@ def decision(run,jobs,artifacts,today,history):
             if (step['name'] in ('Publish to @blocksaaz','Reserve this daily upload before contacting the platform')
                 and step.get('status') in ('in_progress','completed') and step.get('conclusion')!='skipped'):
                 return False,'Publication may have started; no automatic resend'
-    reserved=any(str(r['run_id'])==str(run['id']) for r in history['builds'])
-    if reserved and any(j['name']=='plan' and j.get('conclusion') in ('failure','timed_out') for j in jobs):
+    if any(str(r['run_id'])==str(run['id']) for r in history['builds']) and any(j['name']=='plan' and j.get('conclusion') in ('failure','timed_out') for j in jobs):
         return False,'Plan reserved before failure; preserve the original take for review'
     return True,'Retry failed jobs on the original commit and run'
+
+
+def recover_missing(now):
+    # Only timer events may start a new episode. A completed workflow must never
+    # recursively create a replacement. The planner still checks live history
+    # under the same lock as the main schedule, even if both start together.
+    if now.time() < dt.time(7, 15):
+        print('Before the India release window.')
+        return
+    day=now.date().isoformat()
+    runs=items('/actions/workflows/juniper.yml/runs?branch=main&created='+day,'workflow_runs')
+    for run in runs:
+        if run['status']!='completed':
+            print('A recording is already queued or running.',run['id'])
+            return
+    # Never infer a missing upload from a failed or incomplete history read.
+    # Claims are created before bytes are sent and survive ambiguous outcomes.
+    for kind in ('youtube_tutorial','youtube_short','instagram_reel'):
+        name=f'blocksaaz-{day}-{kind}'
+        if items('/actions/artifacts?name='+name,'artifacts'):
+            raise ValueError('Upload already reserved. Inspect receipts.')
+    api('/actions/workflows/juniper.yml/dispatches','POST',
+        {'ref':'main','inputs':{'build':'daily','publish_date':day}})
+    print('Requested missing daily recording for',day)
 
 
 def main():
     from novelty import history
     now=dt.datetime.now(IST)
     event=json.loads(Path(os.environ['GITHUB_EVENT_PATH']).read_text())
-    if 'workflow_run' in event:
-        run_ids=[event['workflow_run']['id']]
-    else:
-        runs=items('/actions/workflows/juniper.yml/runs?event=schedule&branch=main&created='+now.date().isoformat(),'workflow_runs')
-        run_ids=[r['id'] for r in runs]
-        if not run_ids:
-            raise ValueError('No scheduled recording has started today; check the scheduler')
     archive,_=history(os.environ['GH_TOKEN'])
+    today=[r for r in archive['builds'] if r['date']==now.date().isoformat()]
+    if len(today)>1:
+        raise ValueError('Conflicting reservations')
+    if today and today[0]['status']=='published':
+        print('Today is already published.')
+        return
+    if 'workflow_run' in event:
+        triggered=event['workflow_run']
+        if triggered['conclusion'] not in ('failure','timed_out'):
+            return
+        if today and str(triggered['id'])!=str(today[0]['run_id']):
+            return
+        if not today and triggered['event']!='schedule':
+            return
+        run_ids=[triggered['id']]
+    elif today:
+        run_ids=[today[0]['run_id']]
+    elif os.environ.get('GITHUB_EVENT_NAME')=='schedule':
+        return recover_missing(now)
+    else:
+        print('No reserved run to retry.')
+        return
     for run_id in run_ids:
         run=api(f'/actions/runs/{int(run_id)}')
         jobs=items(f'/actions/runs/{int(run_id)}/jobs?filter=latest','jobs')

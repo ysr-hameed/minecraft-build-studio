@@ -410,3 +410,22 @@ jobs:
       TUTORIAL_LINK: ${{ needs.tutorial.outputs.link }}
       BLOCKSAAZ_YT_VISIBILITY: ${{ vars.BLOCKSAAZ_YT_VISIBILITY }}
     steps: *post_steps
+
+  published:
+    needs: [plan, tutorial, vertical]
+    if: >-
+      !cancelled() && needs.plan.outputs.release == 'true' &&
+      needs.vertical.result == 'success' &&
+      (needs.tutorial.result == 'success' || vars.BLOCKSAAZ_PUBLISH == 'instagram')
+    permissions:
+      contents: write
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Record success after every configured destination has accepted its upload
+        env:
+          HISTORY_TOKEN: ${{ github.token }}
+        run: python3 luanti/novelty.py published

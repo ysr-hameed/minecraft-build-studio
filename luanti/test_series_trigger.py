@@ -46,3 +46,104 @@ class ReleaseTests(unittest.TestCase):
         self.assertFalse(self.approved(inputs=dict(build='daily', publish_date='2000-01-01')))
         self.assertFalse(self.approved(inputs=dict(build='other', publish_date=self.day)))
         self.assertTrue(self.approved(inputs=dict(build='daily', publish_date=self.day)))
+
+
+class BackupTests(unittest.TestCase):
+    def setUp(self):
+        import recovery
+        self.now = dt.datetime(2026, 12, 31, 7, 37, tzinfo=gate.IST)
+        self.items = self.enterContext(patch.object(recovery,'items',return_value=[]))
+        self.api = self.enterContext(patch.object(recovery,'api'))
+        self.recover = recovery.recover_missing
+
+    def test_missing_starts_one_dated_dispatch(self):
+        self.recover(self.now)
+        self.api.assert_called_once_with('/actions/workflows/juniper.yml/dispatches','POST',
+            {'ref':'main','inputs':{'build':'daily','publish_date':'2026-12-31'}})
+
+    def test_active_and_early_are_ignored(self):
+        self.recover(self.now.replace(hour=5))
+        self.items.assert_not_called()
+        self.items.return_value = [dict(id=12, status='queued')]
+        self.recover(self.now)
+        self.api.assert_not_called()
+
+    def test_claim_and_listing_errors_block_dispatch(self):
+        self.items.side_effect = [[], [], [{'name':'blocksaaz-2026-12-31-youtube_short'}]]
+        with self.assertRaisesRegex(ValueError, 'reserved'):
+            self.recover(self.now)
+        self.items.side_effect = ConnectionError
+        with self.assertRaises(ConnectionError):
+            self.recover(self.now)
+        self.api.assert_not_called()
+
+    def test_reserved_push_can_only_retry_same_day_before_upload(self):
+        from recovery import decision
+        run = dict(id=12,event='push',head_branch='main',path='.github/workflows/juniper.yml',
+                   repository=dict(full_name=gate.REPO),created_at='2026-12-31T01:48:00Z',
+                   status='completed',conclusion='failure')
+        history = dict(builds=[dict(run_id='12',date='2026-12-31')])
+        for mode in ('push','workflow_dispatch'):
+            run['event'] = mode
+            self.assertTrue(decision(run,[],[],self.now.date(),history)[0])
+            self.assertFalse(decision(run,[],[],self.now.date(),dict(builds=[]))[0])
+            self.assertFalse(decision(run,[],[dict(name='blocksaaz-claim')],self.now.date(),history)[0])
+
+    def test_published_only_on_matching_verified_record(self):
+        import novelty
+        row = dict(run_id='12',status='planned',files={'Short.mp4':'test'})
+        with patch.dict(os.environ,GITHUB_EVENT_NAME='schedule',GITHUB_RUN_ID='12'), \
+             patch.object(novelty,'save',side_effect=lambda token, change:change(dict(builds=[row]))):
+            with self.assertRaises(ValueError):
+                novelty.published('test')
+            row['status']='ready'
+            novelty.published('test')
+            self.assertEqual(row['status'],'published')
+            row['run_id']='13'
+            with self.assertRaises(ValueError):
+                novelty.published('test')
+
+
+class RecoveryRouting(unittest.TestCase):
+    def setUp(self):
+        import recovery
+        self.main = recovery.main
+        self.day = dt.datetime.now(gate.IST).date().isoformat()
+        self.archive = {'builds': []}
+        self.enterContext(patch.dict(os.environ, GITHUB_EVENT_PATH='event', GH_TOKEN='test',
+                                     GITHUB_EVENT_NAME='schedule'))
+        self.enterContext(patch('novelty.history',return_value=(self.archive,None)))
+        self.payload = self.enterContext(patch.object(Path,'read_text',return_value='{}'))
+        self.dispatch = self.enterContext(patch.object(recovery,'recover_missing'))
+        self.api = self.enterContext(patch.object(recovery,'api'))
+        self.enterContext(patch.object(recovery,'items',return_value=[]))
+
+    def test_only_timers_can_request_missing_recording(self):
+        self.main()
+        self.dispatch.assert_called_once()
+        self.dispatch.reset_mock()
+        os.environ['GITHUB_EVENT_NAME']='workflow_dispatch'
+        self.main()
+        self.dispatch.assert_not_called()
+        self.api.assert_not_called()
+
+    def test_success_and_ordinary_failure_cannot_loop(self):
+        os.environ['GITHUB_EVENT_NAME']='workflow_run'
+        for outcome in ('success','failure'):
+            self.payload.return_value=json.dumps(dict(workflow_run=dict(id=8,event='push',conclusion=outcome)))
+            self.main()
+        self.dispatch.assert_not_called()
+        self.api.assert_not_called()
+
+    def test_existing_reservation_never_starts_new_episode(self):
+        self.archive['builds']=[dict(run_id='8',date=self.day,status='planned')]
+        self.api.return_value=dict(id=8,event='push',head_branch='main',path='.github/workflows/juniper.yml',
+            repository=dict(full_name=gate.REPO),created_at=self.day+'T02:00:00Z',
+            status='completed',conclusion='failure')
+        self.main()
+        self.api.assert_called_with('/actions/runs/8/rerun-failed-jobs','POST')
+        self.api.reset_mock()
+        self.archive['builds'][0]['status']='published'
+        self.main()
+        self.dispatch.assert_not_called()
+        self.api.assert_not_called()
