@@ -70,16 +70,41 @@ def markers(cuts):
         elapsed+=c['frames']
     return '\n'.join(f'{t//60:02}:{t%60:02}  {s}' for t,s in marks) if len(marks)>=3 else ''
 
+EXTRAS={'beacon':'Signal Tower','bonsai':'Bonsai','buoy':'Buoy','compass':'Compass',
+        'crystal':'Crystals','furnace':'Brazier','lily':'Light Lily','skiff':'Sailboat',
+        'sundial':'Sun Ring','turbine':'Turbine'}
+
+SHORT_HOOKS={
+    'portal':"A Nether Portal in a Dragon’s Mouth", 'kraken':'A Giant Kraken in the Bay',
+    'submarine':'A Submarine Made of Blocks','balloon':'A Balloon Above the Mountains',
+    'butterfly':'A Butterfly with Four Giant Wings','dragon':'A Dragon on the Ridgeline',
+    'sword':'A Giant Sword in Stone','volcano':'Lava Pours Down the Volcano',
+    'rocket':'Three Engines, One Rocket','robot':'Building a Giant Robot',
+    'radar':'Building a Dish for Deep Space','gantry':'A Crane Over Open Water',
+    'observatory':'A Telescope Under a Dome','mushroom':'Giant Mushrooms with Hidden Lights',
+    'arbor':'A Tunnel Made of Flowers','shrine':'A Shrine Above the Water',
+    'pyramid':'A Temple for the Sun','obelisk':'Crystal Rings in the Sky',
+}
+
+def titles(kind,composition,seconds):
+    subject=SUBJECTS[kind][0]
+    names=[EXTRAS[k] for k in sorted(composition.split('+')) if k and k!=kind]
+    detail=' & '.join(names)
+    label=' | For Minecraft Builders'
+    article='' if kind in ('mushroom','obelisk') else 'a '
+    extra=(', '+detail) if detail else ''
+    title=f'How to Build {article}{subject}{extra}{label}'
+    suffix=(' • '+detail if detail else '')+label
+    short=SHORT_HOOKS[kind]+f' in {seconds}s'+suffix
+    if len(short)>100:short=SHORT_HOOKS[kind]+suffix
+    if max(len(title),len(short))>100:raise ValueError('Audience title too long')
+    return title,short
+
 def drafts(plan,db,cuts):
     subject,_,question=SUBJECTS[plan['kind']]
     counts,swaps=stats(plan,db)
-    extra=plan['title'].partition(' & ')[2]
-    if extra=='Beacon':extra='Signal Tower'
-    title=f'How to Build a {subject}'+(f' + {extra}' if extra else '')+' | For Minecraft Builders'
-    if subject.startswith(('Giant Glowing','Floating Crystal')):title=title.replace('Build a ','Build ')
-    if subject.startswith(('Ocean','Orbital','Iron')):title=title.replace('Build a ','Build an ')
     seconds=round(sum(c['frames'] for c in cuts)/25)
-    short=(f"A Nether Portal Inside a Dragon's Mouth" if plan['portal'] else subject)+f' in {seconds}s | For Minecraft Builders'
+    title,short=titles(plan['kind'],plan.get('composition',''),seconds)
     tags=['Minecraft build ideas',subject,subject+' build','Minecraft building tutorial','Mineclonia','BlockSaaz']
     keyword='#NetherPortal' if plan['portal'] else '#'+''.join(subject.split())
     tip='Minecraft palette options\n'+'\n'.join(swaps) if swaps else ''

@@ -72,6 +72,19 @@ class Tests(unittest.TestCase):
         b=rotation.choose(day+datetime.timedelta(days=1),archive,dict(scores={'radar':20,'robot':18}))
         self.assertNotEqual(daily.CATEGORY[a.kind],daily.CATEGORY[b.kind])
 
+    def test_titles_identify_each_distinct_scene(self):
+        from itertools import combinations
+        from surroundings import themes
+        seen=set()
+        for kind in daily.CATEGORY:
+            for a,b in combinations(themes[design(kind).biome].split(),2):
+                pair=audience.titles(kind,'+'.join([a,kind,b]),57)
+                self.assertEqual(pair,audience.titles(kind,'+'.join([kind,b,a]),57))
+                for title in pair:
+                    self.assertLessEqual(len(title),100)
+                    self.assertNotIn(title,seen)
+                    seen.add(title)
+
     def test_one_plan_for_two_cuts(self):
         with TemporaryDirectory() as folder:
             scene=rotation.extend(design('portal',52),52)
