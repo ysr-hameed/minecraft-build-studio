@@ -1,0 +1,100 @@
+-- A continuous set below and behind the build. Real lava, water and emissive nodes.
+local V=vector.new
+return function(plan,off,resolve)
+    local dim=off~=0
+    local biome=dim and "nether" or plan.biome
+    local hot=dim or biome=="caldera"
+    local wet=biome=="ocean"
+    local sky=biome=="sky"
+    local vm=VoxelManip()
+    local r=dim and 47 or 83
+    local base=dim and -6 or plan.surface
+    local lo,hi=vm:read_from_map(V(-r,off+math.min(-17,base-3),-r),V(r,off+51,r))
+    local area=VoxelArea:new{MinEdge=lo,MaxEdge=hi}
+    local data=vm:get_data()
+    local cache={}
+    local function id(m)
+        if not cache[m] then cache[m]=core.get_content_id(resolve(m)) end
+        return cache[m]
+    end
+    local function fill(x,z,y,h,m)
+        local pos=area:index(x,y+off,z)
+        local val=id(m)
+        for j=y,h do data[pos]=val;pos=pos+area.ystride end
+    end
+    local floor=math.floor
+    local rand=PseudoRandom(931+plan.seed%198161)
+    local colors=hot and {"basalt","blackstone","deepslate","basalt_smooth","deepslate_cobbled"} or
+        {"stone","andesite","stone","stone","cobble"}
+    local level=hot and -7 or base
+    local deep=math.min(-14,base-3)
+    for z=-r,r do for x=-r,r do
+        local a=math.abs(x)
+        local d=math.sqrt(x*x+z*z)
+        local w=math.sin(x*.17+1.2)*math.cos(z*.18)+.6*math.sin(z*.23+x*.31)+.28*math.cos(x*.8-z*.4)
+        local ridge=math.max(0,math.min(1,(d-(dim and 17 or 38))/23))
+        local h=floor(level-3+ridge*(13+w*7)+w*1.35)
+        if dim then
+            h=floor(-11+ridge*(28+w*9))
+            if a<=5 and math.abs(z)<21 then h=-1 end
+        elseif hot then
+            if z< -28 then h=math.min(h,floor(-4+w)) end
+            if a<17 and z>=-16 and z<17 then h=math.max(h,math.min(-1,floor(7+w-d*.55))) end
+            if a<9 and z<-9 then h=math.min(h,-8) end
+        elseif not wet then
+            h=math.max(h,base)
+            if d<30 then h=base end
+        end
+        h=math.max(deep,math.min(38,h))
+        if not sky or d>37 then
+            local mat=colors[1+math.abs(floor(x*.37+z*.19+w*2))%#colors]
+            fill(x,z,deep,h,mat)
+            if h<level then
+                fill(x,z,h+1,level,dim and "nether_lava_source" or (hot and "lava_source" or "water_source"))
+            elseif not hot then
+                fill(x,z,h,h,biome=="desert" and "sandstone" or "dirt_with_grass")
+            elseif h>level and rand:next(1,19)==1 then fill(x,z,h,h,"magma") end
+        end
+    end end
+    -- Irregular basalt spires at the perimeter. Never plant between lens and subject.
+    for i=1,(dim and 55 or 83) do
+        local x=rand:next(-r+5,r-5)
+        local z=rand:next(-r+5,r-5)
+        if (dim and math.abs(x)>9) or (not dim and (z>32 or (math.abs(x)>42 and z>-22))) then
+            local h=rand:next(6,dim and 31 or 34)
+            local b=rand:next(2,5)
+            for dx=-b,b do for dz=-b,b do
+                local dist=math.sqrt(dx*dx+dz*dz)
+                if dist<=b then
+                    local top=h-floor(dist*rand:next(1,4))
+                    fill(x+dx,z+dz,level-1,top,colors[rand:next(1,#colors)])
+                    if hot and dx==0 and dz==-b and i%3==1 then
+                        fill(x+dx,z+dz,level,top,dim and "nether_lava_source" or "lava_source")
+                    end
+                end
+            end end
+        end
+    end
+    if dim then
+        for z=-20,20 do for x=-4,4 do
+            fill(x,z,-1,0,math.abs(x)==4 and "blackstone_gilded" or "blackstone_brick_polished")
+            if math.abs(x)==4 and z%5==0 then
+                fill(x,z,1,3,"nether_brick")
+                fill(x,z,4,4,"shroomlight")
+            end
+        end end
+        for z=-16,16,8 do if z~=0 then
+            for x=-7,7 do
+                local h=12-math.max(0,math.abs(x)-3)
+                fill(x,z,math.abs(x)==7 and -6 or h,h,math.abs(x)==3 and "glowstone" or "red_nether_brick")
+            end
+        end end
+        for x=-3,3 do for y=0,7 do
+            fill(x,0,y,y,(math.abs(x)==3 or y==0 or y==7) and "obsidian" or "air")
+        end end
+    end
+    vm:set_data(data)
+    vm:calc_lighting()
+    vm:write_to_map()
+    vm:update_map()
+end

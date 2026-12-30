@@ -5,6 +5,11 @@ out=Path('out').resolve()
 out.mkdir(exist_ok=True)
 world=Path('session').resolve()
 world.mkdir()
+from director import program
+from gate import gate
+plan=program(gate(),fast=os.environ.get("QUICK")=="1")
+(world/"program.json").write_text(json.dumps(plan))
+shutil.copy(world/"program.json",out)
 shutil.copytree('portalstage',world/'worldmods/portalstage')
 (world/'world.mt').write_text('gameid = mineclonia\nbackend = sqlite3\nplayer_backend = sqlite3\nauth_backend = sqlite3\nmod_storage_backend = sqlite3\ncreative_mode = true\nenable_damage = false\n')
 conf=Path('../run.conf').read_text().replace('screen_w = 1280','screen_w = 1920').replace('screen_h = 720','screen_h = 1080').replace('enable_fog = true','enable_fog = false').replace('viewing_range = 60','viewing_range = 90')
@@ -36,9 +41,9 @@ ff=None
 try:
     start=time.monotonic()
     while not tl.exists():
-        if game.poll()!=None or time.monotonic()-start>80: raise RuntimeError('Client startup')
+        if game.poll()!=None or time.monotonic()-start>150: raise RuntimeError('Client startup')
         time.sleep(.05)
-    ff=sp.Popen(['ffmpeg','-nostdin','-v','error','-f','x11grab','-framerate','25','-draw_mouse','0','-video_size','1920x1080','-i',os.environ['DISPLAY'],'-c:v','libx264','-preset','ultrafast','-threads','3','-pix_fmt','yuv420p','-crf','17','-fps_mode','cfr',out/'raw.mkv'])
+    ff=sp.Popen(['ffmpeg','-nostdin','-v','error','-f','x11grab','-framerate','25','-draw_mouse','0','-video_size','1920x1080','-i',os.environ['DISPLAY'],'-c:v','libx264','-preset','veryfast','-threads','3','-pix_fmt','yuv420p','-crf','18','-fps_mode','cfr',out/'raw.mkv'])
     (out/'zero').write_text(str(time.monotonic()))
     seen=0
     while True:

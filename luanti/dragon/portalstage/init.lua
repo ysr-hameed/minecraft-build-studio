@@ -29,48 +29,165 @@ local function inventory()
     local f=assert(io.open(dir.."catalog.json","w"))
     f:write(core.write_json(catalog)); f:close()
 end
-local function test()
-    inventory()
-    local ny=mcl_vars.mg_nether_min+63
-    mark("ready "..ny)
-    for _,y in ipairs({0,ny}) do
-        core.load_area(V(-17,y-6,-24),V(17,y+23,18))
-        for x=-12,12 do for z=-15,12 do
-            core.set_node(V(x,y-1,z),{name="mcl_core:stonebrick"})
-        end end
-        for x=-5,5 do for i=0,13 do
-            local edge=math.abs(x)==5 or i==0 or i==13
-            core.set_node(V(x,y+i,0),{name=edge and "mcl_core:obsidian" or "air"})
-        end end
-    end
-    camera(V(2,6,-19),V(0,6,0))
-    core.after(7,function()
-        assert(mcl_portals.light_nether_portal(V(0,ny+1,0)))
-        assert(mcl_portals.light_nether_portal(V(0,1,0)))
-        mark("lit")
-    end)
-    local function enter(y,dim,then_do)
-        camera(V(0,y+2.15,0),V(0,y+2,5))
-        mark("enter "..dim)
-        local function wait(t)
-            local pos=player:get_pos()
-            if mcl_worlds.pos_to_dimension(pos)==dim then
-                mark("arrived "..dim.." "..tostring(pos))
-                camera(V(0,math.floor(pos.y)+3,-12),V(0,math.floor(pos.y)+5,0))
-                core.after(6,then_do)
-            elseif t>140 then error("No transition "..tostring(pos))
-            else core.after(.1,wait,t+1) end
+local landscape=dofile(core.get_modpath("portalstage").."/land.lua")
+local file=assert(io.open(dir.."program.json"))
+local plan=core.parse_json(file:read("*a"));file:close()
+local ny=mcl_vars.mg_nether_min+63
+local portal=plan.portal and #plan.portal>0
+local lookup={}
+local function resolve(m)
+    if not lookup[m] and core.registered_nodes[m] then return m end
+    assert(lookup[m],"Missing or ambiguous material "..m)
+    return lookup[m]
+end
+local function index()
+    for n,def in pairs(core.registered_nodes) do
+        local k=n:match(":(.+)$")
+        if k then
+            if lookup[k]==nil then lookup[k]=n else lookup[k]=false end
         end
-        wait(0)
     end
-    core.after(12,function()
-        enter(0,"nether",function()
-            enter(ny,"overworld",function() mark("DONE") end)
+    for _,row in ipairs(plan.shots) do
+        for _,b in ipairs(row.blocks) do
+            local name=resolve(b[4])
+            local def=core.registered_nodes[name]
+            if b[5]~=0 then assert(def.paramtype2=="facedir" or def.paramtype2=="4dir",name) end
+        end
+    end
+end
+local function vec(x) return V(x[1],x[2],x[3]) end
+local function ease(t) return t*t*(3-2*t) end
+local timeline={}
+local function add(name,seconds,cam,action,init,wait)
+    timeline[#timeline+1]={name=name,len=seconds,cam=cam,run=action,init=init,wait=wait}
+end
+local function point(cam,t)
+    local a,b=vec(cam[1]),vec(cam[2])
+    local d=b-a
+    local right=vector.normalize(V(d.z,0,-d.x))
+    camera(a+right*cam[4]*(t-.5)+d*(t*.044),b)
+end
+local function shoot()
+    local function take(i)
+        local s=timeline[i]
+        if not s then mark("DONE");return end
+        if s.init then s.init() end
+        if s.cam then
+            player:set_fov(s.cam[3],false,0)
+            point(s.cam,0)
+        end
+        core.after(s.wait or 1.2,function()
+            local start=core.get_us_time()
+            mark("SHOT "..s.name)
+            local function tick()
+                local t=math.min(1,(core.get_us_time()-start)/1e6/s.len)
+                if s.cam then point(s.cam,t) end
+                if s.run then s.run(t) end
+                if t==1 then
+                    core.after(.55,function()
+                        mark("END "..s.name)
+                        core.after(.32,take,i+1)
+                    end)
+                else core.after(.035,tick) end
+            end
+            tick()
         end)
-    end)
+    end
+    take(1)
+end
+local function stage()
+    core.set_timeofday(.37)
+    inventory()
+    index()
+    if portal then
+        landscape(plan,ny,resolve)
+        assert(mcl_portals.light_nether_portal(V(0,ny+1,0)))
+    end
+    landscape(plan,0,resolve)
+    mark("READY")
+    local function shot(row,i)
+        local count=0
+        add("build"..i,row.seconds,row.cam,function(t)
+            local nextblock=math.floor(#row.blocks*math.min(1,t*1.12))
+            while count<nextblock do
+                count=count+1
+                local b=row.blocks[count]
+                local pos=vec(b)
+                core.set_node(pos,{name=resolve(b[4]),param2=b[5]})
+            end
+        end)
+    end
+    for i,row in ipairs(plan.shots) do shot(row,i) end
+    local fast=plan.fast
+    local function locked()
+        local total=0
+        for i,row in ipairs(plan.shots) do for _,b in ipairs(row.blocks) do
+            local node=core.get_node(vec(b))
+            if node.name==resolve(b[4]) then total=total+1
+            else mark("MISSING "..b[4].." "..node.name) end
+        end end
+        mark("BUILT "..total)
+    end
+    add("inspect",fast and 2 or 5,plan.hero,nil,locked)
+    for i,p in ipairs(plan.poses or {}) do add("detail"..i,fast and 2 or 5,p) end
+    if portal then
+        local lit=false
+        add("ignite",4,{{0,2.23,-3.5},{0,.6,0},69,0},function(t)
+            if t>.32 and not lit then
+                local tool=ItemStack("mcl_fire:flint_and_steel")
+                tool:get_definition().on_place(tool,player,{type="node",under=V(0,0,0),above=V(0,1,0)})
+                local total=0
+                for i,r in ipairs(plan.portal) do for x=-r,r do
+                    assert(core.get_node(V(x,i,0)).name=="mcl_portals:portal","Unlit portal")
+                    total=total+1
+                end end
+                lit=true
+                mark("IGNITED "..total)
+            end
+        end)
+        add("reveal",fast and 3 or 7,plan.hero)
+        add("approach",fast and 2 or 5,nil,function(t)
+            local z=-22+t*20.95
+            camera(V(0,2.18,z),V(0,3+6*(1-t),0))
+        end,function() player:set_fov(66,false,0);camera(V(0,2.18,-22),V(0,9,0)) end)
+        local function pass(y,dim)
+            local arrived=false
+            add("travel_"..dim,5,nil,function(t)
+                local p=player:get_pos()
+                if not arrived and mcl_worlds.pos_to_dimension(p)==dim then
+                    assert(math.abs(p.x)<2 and math.abs(p.z)<2,"Wrong exit")
+                    mark("ARRIVED "..dim.." "..tostring(p))
+                    arrived=true
+                end
+                if t==1 then assert(arrived,"Portal transit failed") end
+            end,function()
+                camera(V(0,y+2.14,0),V(0,y+3,7))
+                mark("ENTER "..dim)
+            end,.01)
+        end
+        pass(0,"nether")
+        add("nether",fast and 3 or 6,{{10,ny+7,-16},{0,ny+4,0},60,-10})
+        add("exit",3,{{0,ny+2.14,-10},{0,ny+3,0},63,0},function(t)
+            camera(V(0,ny+2.14,-10+9*t),V(0,ny+3,0))
+        end)
+        pass(ny,"overworld")
+    end
+    add("finish",fast and 3 or 7,plan.hero,nil,function()core.set_timeofday(.238) end,portal and 3 or 1.4)
+    camera(V(0,20,-33),V(0,11,0))
+    core.after(5,shoot)
 end
 core.register_on_joinplayer(function(p)
     player=p
-    core.set_timeofday(.38)
-    core.after(5,test)
+    core.set_timeofday(.37)
+    hide()
+    local function main()
+        core.emerge_area(V(-84,-18,-84),V(84,53,84),function(_,_,n)
+            if n==0 then core.after(.2,stage) end
+        end)
+    end
+    if portal then
+        core.emerge_area(V(-48,ny-18,-48),V(48,ny+53,48),function(_,_,n)
+            if n==0 then core.after(.2,main) end
+        end)
+    else main() end
 end)

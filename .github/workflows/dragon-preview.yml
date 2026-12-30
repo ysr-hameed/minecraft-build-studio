@@ -12,6 +12,7 @@ jobs:
     container: debian:trixie
     timeout-minutes: 17
     env:
+      QUICK: "1"
       LP_NUM_THREADS: 3
       LIBGL_ALWAYS_SOFTWARE: '1'
     steps:
