@@ -45,7 +45,7 @@ def program(s,vertical=False,fast=False):
         if row['focus'] and not vertical:cam=row['focus']
         if vertical:
             # Compose the current region at phone scale. Wide subjects get their own overview.
-            if s.portal:
+            if s.portal and i<10:
                 framing=[(0,7,-21,0,6,0),(13,11,-37,3,5,0),(-12,21,-38,0,16,-3),
                          (3,19,-33,0,18,-7),(-4,8,-33,0,8,-7),(13,28,-30,10,25,0),
                          (-20,17,-36,-14,14,6),(19,8,-25,13,5,-5),(5,16,-40,0,1,-16),
@@ -55,7 +55,10 @@ def program(s,vertical=False,fast=False):
         if max(abs(v) for v in cam[0])>96:raise ValueError('Shot out of bounds')
         shots.append(dict(row,cam=cam,blocks=g,seconds=1.25 if fast else 3.6 if vertical else round(min(9,max(5,3.3+math.log2(len(g))/2)),1)))
     hero=s.hero if not vertical else None
-    hero=hero or lens(list(s.blocks),6,10,vertical)
+    hero=hero or lens(list(getattr(s,'original',s.blocks)),6,10,vertical)
+    # Allow sloped wing tips to stay visible in tall frames without sending the client outside the set.
+    if vertical and not s.portal and hero[0][2]<-76:
+        hero[2]=min(82,math.degrees(2*math.atan(math.tan(math.radians(hero[2]/2))*abs(hero[0][2])/76)))
     if vertical:hero[0][2]=max(hero[0][2],-78)
     if s.portal and vertical:hero=[[0,13,-55],[0,14,0],61,-4]
     return dict(kind=s.kind,title=s.title,hook=s.hook,biome=s.biome,seed=s.seed,shots=shots,hero=hero,

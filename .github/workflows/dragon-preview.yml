@@ -6,18 +6,38 @@ on:
 permissions:
   contents: read
 jobs:
+  plan:
+    if: github.ref == 'refs/heads/preview/dragon-gate-mineclonia'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 7
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Plan once from the India calendar and read-only history
+        working-directory: luanti/dragon
+        env:
+          RESEARCH: 'on'
+        run: python3 rotation.py pair
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: paired-plan
+          path: luanti/dragon/pair/
+          retention-days: 3
+          if-no-files-found: error
   rehearsal:
+    needs: plan
     if: github.ref == 'refs/heads/preview/dragon-gate-mineclonia'
     runs-on: ubuntu-24.04
     container: debian:trixie
     strategy:
       fail-fast: false
       matrix:
-        layout: [landscape]
-    timeout-minutes: 17
+        layout: [landscape, portrait]
+    timeout-minutes: 20
     env:
       LAYOUT: ${{ matrix.layout }}
-      TOPIC: gallery
+      PAIR_DIR: pair
       LP_NUM_THREADS: 3
       LIBGL_ALWAYS_SOFTWARE: '1'
     steps:
@@ -28,6 +48,10 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: paired-plan
+          path: luanti/dragon/pair
       - name: Load pinned Mineclonia game
         working-directory: luanti/dragon
         run: sh install.sh
@@ -37,10 +61,25 @@ jobs:
           size=1920x1080
           if [ "$LAYOUT" = portrait ]; then size=1080x1920; fi
           xvfb-run -a -s "-screen 0 ${size}x24" python3 -u capture.py
+      - name: Validate both layouts against the live catalog
+        working-directory: luanti/dragon
+        run: CATALOG_PATH=out/catalog.json python3 -m unittest test_engine
+      - name: Edit, decode and verify native footage
+        working-directory: luanti/dragon
+        run: |
+          if [ "$LAYOUT" = portrait ]; then
+            python3 finish.py out out/Short.mp4
+          else
+            python3 finish.py out out/Tutorial.mp4
+            python3 blueprint.py out out/Blueprint.html
+            python3 covers.py out out
+          fi
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()
         with:
           name: mineclonia-${{ matrix.layout }}
-          path: luanti/dragon/out/
+          path: |
+            luanti/dragon/out/
+            !luanti/dragon/out/raw.mkv
           retention-days: 3
           if-no-files-found: warn

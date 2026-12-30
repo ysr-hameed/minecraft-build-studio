@@ -10,7 +10,11 @@ from topics import design,topics
 portrait=os.environ.get("LAYOUT")=="portrait"
 dims="1080x1920" if portrait else "1920x1080"
 topic=os.getenv("TOPIC","portal")
-if topic=="gallery":
+if os.environ.get("PAIR_DIR"):
+    layout='portrait' if portrait else 'landscape'
+    plan=json.loads((Path(os.environ['PAIR_DIR'])/(layout+'.json')).read_text())
+    assert plan['portrait']==portrait
+elif topic=="gallery":
     plan=dict(gallery=[program(design(k)) for k in topics])
 elif topic=="daily":
     import datetime,rotation

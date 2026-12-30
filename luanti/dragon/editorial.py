@@ -68,6 +68,8 @@ def edits(plan,ranges,short):
             cut('build'+str(j),min(3.18, duration),row['title'],'',f'{j:02}  /  {total:02}',j,True)
         else:
             cut('build'+str(j),duration+.2,row['title'],row['note'],f'BUILD   /   {j:02} OF {total:02}',j)
+        if not short and not portal and plan.get('poses') and j==len(chapters)-2:
+            cut('detail1',2.72,'Check the silhouette',plan['hook'],'DETAIL')
         if not short and portal:
             if j==1:
                 widths=[str(r*2+1) for i,r in enumerate(plan['portal']) if not i or plan['portal'][i-1]!=r]
@@ -92,6 +94,6 @@ def edits(plan,ranges,short):
         cut('travel_overworld',1.3 if short else 2.32,skip=1.88)
     else:
         for i,_ in enumerate(plan.get('poses',[])):
-            cut(f'detail{i+1}',2 if short else 3.92)
+            if short or i:cut(f'detail{i+1}',2 if short else 3.92)
     cut('finish',2.4 if short else 4.68,'','' if short else '','')
     return shots

@@ -7,11 +7,14 @@ from topics import design,topics
 from director import program
 from sculpture import *
 from catalog import Catalog
+from surroundings import additions
 
 def extend(s,seed):
     """Select a coherent new silhouette and a context-specific second lesson."""
     r=random.Random(seed+636)
-    if s.portal:return s
+    if s.portal:
+        additions(s,r)
+        return s
     # A pair of orthogonal axis changes alter proportions while keeping each row contiguous.
     groups=s.groups()
     factors=r.sample([1.,1.15,1.28,1.37],3)
@@ -30,11 +33,17 @@ def extend(s,seed):
     height=ext[1][1]-ext[1][0]+1
     # Adapt the detail shot and lesson to the actual chosen proportions.
     s.poses=[([width*.61,height*.56,-max(18,width*.73)],[0,height*.51,0],45,-width*.28)]
+    additions(s,r)
     return s
 
+def document(s):
+    """Native input to the production geometry + lesson comparison."""
+    return dict(shots=[dict(chapter=i,guide=r['note']) for i,r in enumerate(s.chapters)],
+        clicks=[dict(item=m,place=list(pos),chapter=i) for pos,(i,m,p) in s.blocks.items()],
+        daily=dict(kind=s.kind,composition=s.composition,headline=s.title))
+
 def signature(s):
-    return novelty.signature(dict(shots=[dict(chapter=i,guide=r['note']) for i,r in enumerate(s.chapters)],
-        clicks=[dict(item=m,place=list(pos),chapter=i) for pos,(i,m,p) in s.blocks.items()],daily=dict(kind=s.kind)))
+    return novelty.signature(document(s))
 
 def choose(day,archive,signals,skip=(),catalog=None):
     """Fail closed on stale history, compare geometry even on a second visit to a theme."""
@@ -52,10 +61,7 @@ def choose(day,archive,signals,skip=(),catalog=None):
             try:
                 s=extend(design(k,seed),seed)
                 data=signature(s)
-                shapes=novelty.orientations(data['cells'])
-                for old in archive['builds']:
-                    if novelty.similarity(shapes,novelty.centered(old['cells']))>=novelty.GEOMETRY_LIMIT:
-                        raise ValueError('Near-duplicate geometry')
+                novelty.check(data,archive)
                 for vertical in [False,True]:
                     p=program(s,vertical)
                     if catalog:catalog.materials(p)
@@ -66,3 +72,22 @@ def choose(day,archive,signals,skip=(),catalog=None):
 def daily_preview(day,live=False,skip=()):
     data,_=novelty.history(None)
     return choose(day,data,trends.research() if live else {},skip)
+
+
+def plan_pair(scene,directory):
+    directory=Path(directory)
+    directory.mkdir(exist_ok=True,parents=True)
+    stamp=signature(scene)
+    for layout in ('landscape','portrait'):
+        take=program(scene,layout=='portrait')
+        take.update(composition=scene.composition,fingerprint=stamp['fingerprint'])
+        (directory/(layout+'.json')).write_text(json.dumps(take,separators=(',',':')))
+    (directory/'proposal.json').write_text(json.dumps(stamp,separators=(',',':')))
+    print(scene.title,scene.kind,scene.seed,len(scene.blocks),stamp['fingerprint'])
+
+
+if __name__=='__main__':
+    import os
+    india=datetime.timezone(datetime.timedelta(hours=5,minutes=30))
+    day=datetime.date.fromisoformat(os.getenv('PREVIEW_DAY') or datetime.datetime.now(india).date().isoformat())
+    plan_pair(daily_preview(day,os.getenv('RESEARCH')=='on'),sys.argv[1])
