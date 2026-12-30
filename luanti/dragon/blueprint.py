@@ -1,6 +1,6 @@
 """An offline, measured, searchable by layer companion to every tutorial."""
 import json,html
-from audience import SUBJECTS,stats,outline,label,OPTIONS
+from audience import describe,stats,outline,label,OPTIONS
 from editorial import inspect
 from pathlib import Path
 
@@ -13,7 +13,7 @@ def export(root,path):
     _,swaps=stats(p,db)
     if swaps:action+='  Optional Minecraft swaps · '+'  /  '.join(swaps)
     template=Path(__file__).with_name('guide.html').read_text()
-    path.write_text(template.replace('%%TITLE%%',html.escape(SUBJECTS[p['kind']][0])).replace('%%TOTAL%%',f'{total:,}').replace('%%ACTION%%',html.escape(action)).replace('%%DATA%%',data))
+    path.write_text(template.replace('%%TITLE%%',html.escape(describe(p)[0])).replace('%%TOTAL%%',f'{total:,}').replace('%%ACTION%%',html.escape(action)).replace('%%DATA%%',data))
 if __name__=='__main__':
     import sys
     export(*map(Path,sys.argv[1:3]))

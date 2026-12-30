@@ -63,5 +63,5 @@ def program(s,vertical=False,fast=False):
         hero[2]=min(82,math.degrees(2*math.atan(math.tan(math.radians(hero[2]/2))*abs(hero[0][2])/76)))
     if vertical:hero[0][2]=max(hero[0][2],-78)
     if s.portal and vertical:hero=[[0,13,-55],[0,14,0],61,-4]
-    return dict(kind=s.kind,title=s.title,hook=s.hook,biome=s.biome,seed=s.seed,shots=shots,hero=hero,
+    return dict(**({"identity":s.identity} if hasattr(s,"identity") else {}),kind=s.kind,title=s.title,hook=s.hook,biome=s.biome,seed=s.seed,shots=shots,hero=hero,
                 poses=s.poses,portal=s.portal or [],flows=s.flows,surface=s.surface,fast=fast,portrait=vertical)

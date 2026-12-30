@@ -42,6 +42,13 @@ OPTIONS={
     'deepslate_cobbled':'Cobblestone','sandstone':'Cut Sandstone','stone':'Andesite','blackstone':'Basalt',
     'tree_spruce':'Oak Log','leaves_cherry_blossom':'Azalea Leaves','concrete_red':'Red Terracotta',
 }
+def describe(plan):
+    if 'identity' in plan:
+        meta=plan['identity']
+        return meta['subject'],meta['cover'],meta['question']
+    return SUBJECTS[plan['kind']]
+
+
 def label(m,db):
     return LABELS.get(m) or db.nodes[db.resolve(m)]['description'].splitlines()[0]
 
@@ -89,28 +96,45 @@ SHORT_HOOKS={
 }
 
 def titles(kind,composition,seconds):
+    if kind=='portal' and composition=='beacon+crystal+portal':
+        return ('Dragon Nether Portal for Minecraft Builders | 13 × 12 Frame Tutorial',
+                'A Dragon Mouth Nether Portal for Minecraft Builders | 11 × 10 Opening')
     subject=SUBJECTS[kind][0]
     names=[EXTRAS[k] for k in sorted(composition.split('+')) if k and k!=kind]
     detail=' & '.join(names)
     label=' | For Minecraft Builders'
     article='' if kind in ('mushroom','obelisk') else 'a '
     extra=(', '+detail) if detail else ''
-    title=f'How to Build {article}{subject}{extra}{label}'
+    title=f'{subject} for Minecraft Builders | {detail} Tutorial' if detail else f'How to Build {article}{subject}{label}'
     suffix=(' • '+detail if detail else '')+label
     short=SHORT_HOOKS[kind]+f' in {seconds}s'+suffix
     if len(short)>100:short=SHORT_HOOKS[kind]+suffix
     if max(len(title),len(short))>100:raise ValueError('Audience title too long')
     return title,short
 
+def design_titles(name):
+    pair=(f'{name} | Tutorial for Minecraft Builders', f'{name} | Minecraft Build Idea')
+    if max(map(len,pair))>100:
+        raise ValueError('Long design title')
+    return pair
+
+
 def drafts(plan,db,cuts):
-    subject,_,question=SUBJECTS[plan['kind']]
+    subject,_,question=describe(plan)
     counts,swaps=stats(plan,db)
     seconds=round(sum(c['frames'] for c in cuts)/25)
-    title,short=titles(plan['kind'],plan.get('composition',''),seconds)
+    if 'identity' in plan:
+        title,short=design_titles(plan['title'])
+    else:
+        title,short=titles(plan['kind'],plan.get('composition',''),seconds)
     tags=['Minecraft build ideas',subject,subject+' build','Minecraft building tutorial','Mineclonia','BlockSaaz']
     keyword='#NetherPortal' if plan['portal'] else '#'+''.join(subject.split())
     tip='Minecraft palette options\n'+'\n'.join(swaps) if swaps else ''
     body=outline(plan)+'\n\n'+tip+'\n\n'+NOTICE
+    if 'identity' in plan:
+        info=plan['identity']
+        body=(f"{plan['title']} for Minecraft builders. {info['width']} wide × {info['height']} high. "
+              f"{sum(counts.values()):,} placements in {len(plan['shots'])} steps.\n\n"+body)
     credits=MINECLONIA_CREDIT+'\n'+SCORE_CREDIT
     if plan['portrait']:
         desc=f"{question}  {sum(counts.values()):,} placements in {seconds}s.\n\n{body}\n\n#MinecraftBuildIdeas {keyword} #BlockSaaz"

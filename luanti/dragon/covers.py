@@ -4,14 +4,14 @@ from pathlib import Path
 from editorial import inspect
 sys.path.append(str(Path(__file__).resolve().parents[1]))
 import thumbnail
-from audience import SUBJECTS
+from audience import describe
 
 
 def export(root,folder):
     plan,ranges,_=inspect(root)
     if plan.get('portrait') or 'gallery' in plan:
         raise ValueError('Need a landscape tutorial take')
-    doc=dict(title=SUBJECTS[plan['kind']][1],daily=dict(kind=plan['kind']),
+    doc=dict(title=describe(plan)[1],daily=dict(kind=plan['kind']),
              clicks=[dict(item=b[3],place=b[:3]) for row in plan['shots'] for b in row['blocks'] if not plan['portal'] or (b[1]>=3 and b[2]>=-14)])
     if 'recording' in plan:doc['recording']=plan['recording']
     edit=[]

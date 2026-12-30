@@ -3,7 +3,7 @@ import json, itertools, re
 from pathlib import Path
 from collections import Counter
 from catalog import Catalog
-from audience import SUBJECTS
+from audience import describe
 
 def inspect(root):
     plan=json.loads((root/'program.json').read_text())
@@ -46,7 +46,7 @@ def edits(plan,ranges,short):
             key='demo_'+scene['kind']
             a,b=ranges[key]
             if b-a<3.18:raise ValueError('Short showcase take')
-            reel.append(dict(key=key,start=round(a+.5,3),frames=65,title=SUBJECTS[scene['kind']][1],
+            reel.append(dict(key=key,start=round(a+.5,3),frames=65,title=describe(scene)[1],
                 note='',badge=f"BLOCKSAAZ    /    {j:02} OF {len(plan['gallery']):02}",n=0))
         return reel
     chapters=plan['shots']
@@ -58,7 +58,7 @@ def edits(plan,ranges,short):
         if span<.55:raise ValueError('Shot too short '+key)
         start=b-.13-span if late else a+skip
         shots.append(dict(key=key,start=round(start,3),frames=round(25*span),title=title,note=note,badge=badge,n=n))
-    subject,cover,_=SUBJECTS[plan['kind']]
+    subject,cover,_=describe(plan)
     cut('reveal' if portal else 'inspect',1.88 if short else 2.68,cover if short else subject,'' if short else plan['hook'],'BLOCKSAAZ   /   FOR MINECRAFT BUILDERS')
     if portal:
         cut('detail1',1.08 if short else 1.84)
