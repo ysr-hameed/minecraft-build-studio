@@ -1,0 +1,76 @@
+"""Turn verified live takes into an educational cut and a short cut. All clock times are seconds."""
+import json, math, re
+from pathlib import Path
+from collections import Counter
+from catalog import Catalog
+
+def inspect(root):
+    plan=json.loads((root/'program.json').read_text())
+    steps=plan['shots']
+    catalog=Catalog(root/'catalog.json')
+    catalog.materials(plan)
+    log=(root/'timeline.log').read_text()
+    zero=float((root/'zero').read_text())
+    ranges={}
+    opened=None
+    for row in log.splitlines():
+        t,event,*a=row.split()
+        if event=='SHOT':
+            if opened or a[0] in ranges:raise ValueError('Repeated take')
+            opened=a[0]
+            start=int(t)/1e6-zero
+        if event=='END':
+            if opened!=a[0]:raise ValueError('Wrong take boundary')
+            ranges[opened]=(start,int(t)/1e6-zero)
+            opened=None
+    if not log.strip().endswith('DONE') or opened:raise ValueError('Incomplete capture')
+    count=sum(len(s['blocks']) for s in steps)
+    if 'MISSING ' in log or int(re.search(r'BUILT (\d+)',log)[1])!=count:raise ValueError('World differs from plan')
+    if plan.get('portal'):
+        expected=sum(2*r+1 for r in plan['portal'])
+        if int(re.search(r'IGNITED (\d+)',log)[1])!=expected:raise ValueError('Partial ignition')
+        if re.findall(r'ARRIVED (\w+)',log)!=['nether','overworld']:raise ValueError('Incomplete transit')
+        if (root/'engine.log').read_text().count('singleplayer teleported to')!=2:raise ValueError('Unexpected return')
+    if plan.get('flows') and int(re.search(r'FLOWING (\d+)',log)[1])<=0:raise ValueError('No flow detected')
+    return plan,ranges,catalog
+
+def edits(plan,ranges,short):
+    chapters=plan['shots']
+    portal=bool(plan.get('portal'))
+    shots=[]
+    def cut(key,seconds,title='',note='',badge='',n=0,late=False,skip=.21):
+        a,b=ranges[key]
+        span=min(seconds,b-a-skip-.13)
+        if span<.55:raise ValueError('Shot too short '+key)
+        start=b-.13-span if late else a+skip
+        shots.append(dict(key=key,start=round(start,3),frames=round(25*span),title=title,note=note,badge=badge,n=n))
+    cut('reveal' if portal else 'inspect',1.88 if short else 2.68,plan['title'],'' if short else plan['hook'],'BLOCKSAAZ   /   MINECLONIA')
+    if portal:
+        cut('detail1',1.08 if short else 1.84)
+        if not short:cut('approach',1.72,'Will it open?','','THE TEST',late=True)
+    for j,row in enumerate(chapters,1):
+        duration=row['seconds']
+        total=len(chapters)
+        if short:
+            cut('build'+str(j),min(3.18, duration),row['title'],'',f'{j:02}  /  {total:02}',j,True)
+        else:
+            cut('build'+str(j),duration+.2,row['title'],row['note'],f'BUILD   /   {j:02} OF {total:02}',j)
+        if not short and portal:
+            if j==1:cut('build1',2.8,'11   →   9   →   7   →   5','Count the open spaces. Narrow the top three rows.','ROW WIDTHS',late=True)
+            if j==4:cut('detail1',2.84,'Light behind the brow','Leave a dark pupil so the eyes read from far away.','DETAIL',late=True)
+            if j==6:cut('detail3',2.48)
+            if j==8:cut('detail4',2.36)
+    if portal:
+        cut('detail2',1.48 if short else 3.6,'One last step' if not short else '','Use flint and steel on the inside edge.' if not short else '','IGNITION' if not short else '')
+        cut('ignite',2.36 if short else 3.7,skip=.22)
+        cut('mouth',1.6 if short else 3.88)
+        cut('approach',1.72 if short else 4.7,late=True)
+        cut('travel_nether',1.84 if short else 4.28,skip=.44)
+        cut('nether',1.6 if short else 3.52,'The return gate' if not short else '','A second frame links the two sides.' if not short else '','NETHER' if not short else '')
+        cut('exit',1.25 if short else 2.78,late=True)
+        cut('travel_overworld',1.3 if short else 3.0,skip=.48)
+    else:
+        for i,_ in enumerate(plan.get('poses',[])):
+            cut(f'detail{i+1}',2 if short else 3.92)
+    cut('finish',2.4 if short else 4.68,'','' if short else '','')
+    return shots

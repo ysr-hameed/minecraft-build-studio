@@ -51,7 +51,7 @@ local function index()
         for _,b in ipairs(row.blocks) do
             local name=resolve(b[4])
             local def=core.registered_nodes[name]
-            if b[5]~=0 then assert(def.paramtype2=="facedir" or def.paramtype2=="4dir",name) end
+            if b[5]~=0 then assert(def.paramtype2=="facedir" or def.paramtype2=="4dir" or name:match("^mcl_trees:leaves"),name) end
         end
     end
 end
@@ -95,7 +95,25 @@ local function shoot()
     end
     take(1)
 end
+local function gallery()
+    inventory()
+    mark("READY")
+    local function showcase(entry)
+        add("demo_"..entry.kind,3.4,entry.hero,nil,function()
+            plan=entry
+            index()
+            landscape(plan,0,resolve,true)
+            for _,row in ipairs(plan.shots) do for _,b in ipairs(row.blocks) do
+                core.set_node(vec(b),{name=resolve(b[4]),param2=b[5]})
+            end end
+            mark("SCENE "..entry.kind)
+        end,3.2)
+    end
+    for _,entry in ipairs(plan.gallery) do showcase(entry) end
+    core.after(2,shoot)
+end
 local function stage()
+    if plan.gallery then gallery();return end
     core.set_timeofday(.37)
     inventory()
     index()

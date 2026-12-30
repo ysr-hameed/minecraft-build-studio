@@ -1,6 +1,6 @@
 -- A continuous set below and behind the build. Real lava, water and emissive nodes.
 local V=vector.new
-return function(plan,off,resolve)
+return function(plan,off,resolve,reset)
     local dim=off~=0
     local biome=dim and "nether" or plan.biome
     local hot=dim or biome=="caldera"
@@ -12,6 +12,11 @@ return function(plan,off,resolve)
     local lo,hi=vm:read_from_map(V(-r,off+math.min(-17,base-3),-r),V(r,off+51,r))
     local area=VoxelArea:new{MinEdge=lo,MaxEdge=hi}
     local data=vm:get_data()
+    if reset then
+        local air=core.CONTENT_AIR
+        for i=1,#data do data[i]=air end
+
+    end
     local cache={}
     local function id(m)
         if not cache[m] then cache[m]=core.get_content_id(resolve(m)) end

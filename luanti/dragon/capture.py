@@ -6,10 +6,18 @@ out.mkdir(exist_ok=True)
 world=Path('session').resolve()
 world.mkdir()
 from director import program
-from topics import design
+from topics import design,topics
 portrait=os.environ.get("LAYOUT")=="portrait"
 dims="1080x1920" if portrait else "1920x1080"
-plan=program(design(os.getenv("TOPIC","portal"),int(os.getenv("SEED","0"))),vertical=portrait,fast=os.environ.get("QUICK")=="1")
+topic=os.getenv("TOPIC","portal")
+if topic=="gallery":
+    plan=dict(gallery=[program(design(k)) for k in topics])
+elif topic=="daily":
+    import datetime,rotation
+    day=datetime.date.fromisoformat(os.environ["PREVIEW_DAY"])
+    plan=program(rotation.daily_preview(day,os.getenv("RESEARCH")=="on"),vertical=portrait)
+else:
+    plan=program(design(topic,int(os.getenv("SEED","0"))),vertical=portrait,fast=os.environ.get("QUICK")=="1")
 (world/"program.json").write_text(json.dumps(plan))
 shutil.copy(world/"program.json",out)
 shutil.copytree('portalstage',world/'worldmods/portalstage')
