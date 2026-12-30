@@ -3,6 +3,7 @@ from PIL import Image, ImageDraw, ImageFont
 from functools import lru_cache
 from pathlib import Path
 from collections import Counter
+from audience import label
 import math
 fonts=Path(__file__).resolve().parent.parent/'fonts'
 white='#fffef6'; yellow='#ffda52'; dark='#131424'
@@ -28,6 +29,7 @@ def card(shot,plan,short,target,catalog):
     if short:
         y=242 if n else 222
         if n:txt(540,y,shot['badge'],36,yellow,True,3,anchor='mt')
+        else:txt(540,y,'FOR MINECRAFT BUILDERS',35,white,True,3,anchor='mt')
         txt(540,y+54,shot['title'].upper(),76 if n else 133,white if n else yellow,True,5,840,'mt')
     else:
         bottom=shot['badge'].startswith('BLOCKSAAZ')
@@ -60,7 +62,7 @@ def card(shot,plan,short,target,catalog):
                 col=white if m==common else yellow
                 d.rectangle((a,b,a+scale-.48,b+scale-.48),fill=col)
             txt(1729,234,f'{nx} × {ny}   '+('TOP' if axes[1]==2 else 'FRONT'),24,white,anchor='mt')
-            mat=catalog.nodes[catalog.resolve(common)]['description']
+            mat=label(common,catalog)
             amount=sum(b[3]==common for b in blocks)
             material=f'{amount:,} × {mat}'
             d.rounded_rectangle((70,875,108+font(29).getlength(material),929),radius=11,fill=(10,15,29,212))

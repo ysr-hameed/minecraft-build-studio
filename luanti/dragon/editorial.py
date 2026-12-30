@@ -3,6 +3,7 @@ import json, itertools, re
 from pathlib import Path
 from collections import Counter
 from catalog import Catalog
+from audience import SUBJECTS
 
 def inspect(root):
     plan=json.loads((root/'program.json').read_text())
@@ -45,7 +46,7 @@ def edits(plan,ranges,short):
             key='demo_'+scene['kind']
             a,b=ranges[key]
             if b-a<3.18:raise ValueError('Short showcase take')
-            reel.append(dict(key=key,start=round(a+.5,3),frames=65,title=scene['title'],
+            reel.append(dict(key=key,start=round(a+.5,3),frames=65,title=SUBJECTS[scene['kind']][1],
                 note='',badge=f"BLOCKSAAZ    /    {j:02} OF {len(plan['gallery']):02}",n=0))
         return reel
     chapters=plan['shots']
@@ -57,7 +58,8 @@ def edits(plan,ranges,short):
         if span<.55:raise ValueError('Shot too short '+key)
         start=b-.13-span if late else a+skip
         shots.append(dict(key=key,start=round(start,3),frames=round(25*span),title=title,note=note,badge=badge,n=n))
-    cut('reveal' if portal else 'inspect',1.88 if short else 2.68,plan['title'],'' if short else plan['hook'],'BLOCKSAAZ   /   MINECLONIA')
+    subject,cover,_=SUBJECTS[plan['kind']]
+    cut('reveal' if portal else 'inspect',1.88 if short else 2.68,cover if short else subject,'' if short else plan['hook'],'BLOCKSAAZ   /   FOR MINECRAFT BUILDERS')
     if portal:
         cut('detail1',1.08 if short else 1.84)
         if not short:cut('approach',1.72,'Will it open?','','THE TEST',late=True)
@@ -65,21 +67,19 @@ def edits(plan,ranges,short):
         duration=row['seconds']
         total=len(chapters)
         if short:
-            cut('build'+str(j),min(3.18, duration),row['title'],'',f'{j:02}  /  {total:02}',j,True)
+            cut('build'+str(j),min(3.18, duration),(f"{plan['portal'][0]*2+1} × {len(plan['portal'])} opening" if portal and j==1 else row['title']),'',f'{j:02}  /  {total:02}',j,True)
         else:
             cut('build'+str(j),duration+.2,row['title'],row['note'],f'BUILD   /   {j:02} OF {total:02}',j)
         if not short and not portal and plan.get('poses') and j==len(chapters)-2:
             cut('detail1',2.72,'Check the silhouette',plan['hook'],'DETAIL')
         if not short and portal:
             if j==1:
-                widths=[str(r*2+1) for i,r in enumerate(plan['portal']) if not i or plan['portal'][i-1]!=r]
-                # Change the overlay on a continuous shot. Replaying the last seconds rolls the build back.
-                rows=[f'{w*2+1} wide × {len(list(group))}' for w,group in itertools.groupby(plan['portal'])]
+                width,height=plan['portal'][0]*2+1,len(plan['portal'])
                 first=shots[-1]
                 if first['frames']>=145:
                     first['frames']-=78
                     shots.append(dict(first,start=round(first['start']+first['frames']/25,3),frames=78,
-                        title='   /   '.join(widths),note='Bottom to top      '+'     ·     '.join(rows),badge='OPENING   /   ROW WIDTHS'))
+                        title=f'{width+2} × {height+2} frame',note=f'Keep all {width*height} blocks inside empty. Add the teeth in front.',badge='MINECRAFT   /   PORTAL SIZE'))
             if j==4:cut('detail1',2.84,'Light behind the brow','Leave a dark pupil so the eyes read from far away.','DETAIL',late=True)
             if j==6:cut('detail3',2.48)
             if j==8:cut('detail4',2.36)
@@ -89,7 +89,7 @@ def edits(plan,ranges,short):
         cut('mouth',1.6 if short else 3.88)
         cut('approach',1.72 if short else 4.7,late=True)
         cut('travel_nether',1.84 if short else 2.2,skip=1.92)
-        cut('nether',1.6 if short else 3.52,'The return gate' if not short else '','A second frame links the two sides.' if not short else '','NETHER' if not short else '')
+        cut('nether',1.6 if short else 3.52,'The return gate' if not short else '','This return frame was built before the trip.' if not short else '','NETHER   /   MINECLONIA' if not short else '')
         cut('exit',1.25 if short else 2.78,late=True)
         cut('travel_overworld',1.3 if short else 2.32,skip=1.88)
     else:

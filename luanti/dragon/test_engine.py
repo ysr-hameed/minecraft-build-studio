@@ -12,6 +12,7 @@ import rotation
 from rotation import daily,novelty
 from editorial import inspect,edits
 from quality import longest
+import audience
 
 
 class Tests(unittest.TestCase):
@@ -27,11 +28,28 @@ class Tests(unittest.TestCase):
                 self.assertGreaterEqual(len(s.chapters),6)
                 self.assertTrue(all(r['note'] and r['blocks'] for r in a['shots']))
                 self.assertNotEqual(a['hero'],b['hero'])
-                if db:db.materials(a)
+                if db:
+                    db.materials(a)
+                    for p in (a,b):
+                        cuts=edits(p,__import__('collections').defaultdict(lambda:(1,12)),p['portrait'])
+                        draft=audience.drafts(p,db,cuts)
+                        for channel in ('youtube_short','instagram_reel') if p['portrait'] else ('youtube_tutorial',):
+                            copy=draft[channel]
+                            if 'title' in copy:
+                                self.assertIn('Minecraft Builders',copy['title'])
+                                self.assertLessEqual(len(copy['title']),100)
+                            desc=copy.get('description',copy.get('caption'))
+                            self.assertIn('Mineclonia on Luanti',desc)
+                            self.assertIn('Minecraft palette options',desc)
+                            self.assertLess(len(desc),2200)
 
     def test_frame_and_walkway(self):
         s=design('portal')
-        self.assertEqual(120,sum(2*r+1 for r in s.portal))
+        self.assertEqual(110,sum(2*r+1 for r in s.portal))
+        self.assertEqual(46,sum(m=='obsidian' for _,m,_ in s.blocks.values()))
+        s.portal[-1]-=1
+        with self.assertRaisesRegex(ValueError,'rectangular'):validate(s)
+        s.portal[-1]+=1
         for k in ((0,1,0),(0,3,-10),(0,0,0)):
             s.blocks[k]=(0,'stone',0)
             with self.assertRaises(ValueError):validate(s)
@@ -69,11 +87,12 @@ class Tests(unittest.TestCase):
             (root/'zero').write_text('0')
             (root/'engine.log').write_text('singleplayer teleported to\n'*2)
             log=root/'timeline.log'
-            data='0 SHOT reveal\n5700000 END reveal\n5800000 BUILT 9735\n6000000 IGNITED 120\n6100000 ARRIVED nether\n6200000 ARRIVED overworld\n6900000 DONE\n'
+            len_scene=len(design('portal').blocks)
+            data=f'0 SHOT reveal\n5700000 END reveal\n5800000 BUILT {len_scene}\n6000000 IGNITED 110\n6100000 ARRIVED nether\n6200000 ARRIVED overworld\n6900000 DONE\n'
             with patch('editorial.Catalog'):
                 log.write_text(data)
                 plan,_,_=inspect(root)
-                for bad in (data.replace('120','119'),data.replace('overworld','nether'),data.replace('9735','0'),data[:-6]):
+                for bad in (data.replace('IGNITED 110','IGNITED 109'),data.replace('overworld','nether'),data.replace(str(len_scene),'0'),data[:-6]):
                     log.write_text(bad)
                     with self.assertRaises(ValueError):inspect(root)
                 f=edits(plan,__import__('collections').defaultdict(lambda:(1,12)),False)

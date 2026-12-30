@@ -15,26 +15,19 @@ C='concrete_red'
 S='stair_blackstone_brick_polished'
 
 def gate(seed=0):
-    s=Scene('portal','Dragon Gate','Can you walk through its jaws?','caldera',seed)
+    s=Scene('portal','Dragon Gate','Can you walk through the dragon and get back?','caldera',seed)
     s.surface=-7
     s.hero=([4,15,-59],[0,14,0],43,-10)
     put,box,tube,ball=s.put,s.box,s.tube,s.ball
     pair=(-1,1)
-    s.portal=[5,5,5,5,5,5,5,5,5,4,3,2]
-    if seed%3==1:s.portal=[4,4,5,5,5,5,5,5,5,4,4,3]
-    if seed%3==2:s.portal=[5,5,5,5,5,5,5,5,4,4,3,3]
-    s.step('Cut the arch','Leave 11 clear across the widest row. Use plain obsidian.',-16,10)
-    frame=set()
-    empty={(x,y,0) for y,r in enumerate(s.portal,1) for x in range(-r,r+1)}
-    for x,y,z in empty:
-        for i,j in ((1,0),(-1,0),(0,-1),(0,1)):
-            if (x+i,y+j,z) not in empty:frame.add((x+i,y+j,z))
-    # Fill diagonal corners, so each transfer to a narrower span is a connected step.
-    for y,(a,b) in enumerate(zip(s.portal,s.portal[1:]),1):
-        if a!=b:
-            for t in pair:frame.add(((max(a,b)+1)*t,y+int(a>b),0))
-    for y,a in [(0,s.portal[0]),(13,s.portal[-1])]:
-        for t in pair:frame.add((t*(a+1),y,0))
+    # Keep the decorative silhouette outside a rectangular, plain obsidian frame.
+    # The same opening is usable by builders following the Minecraft sizing rules.
+    w,h=11,10
+    r=w//2
+    s.portal=[r]*h
+    s.step('Frame the portal',f'Use plain obsidian. Leave the middle {w} wide and {h} high.',-16,10)
+    empty={(x,y,0) for x in range(-r,r+1) for y in range(1,h+1)}
+    frame={(x,y,0) for x in range(-r-1,r+2) for y in range(h+2)}-empty
     for xyz in sorted(frame):put(O,*xyz)
     s.step('Build the jaw','Wrap the sides in brick. Keep the centre open.',25,21)
     scales=(R,R,R,R,'nether_wart_block')

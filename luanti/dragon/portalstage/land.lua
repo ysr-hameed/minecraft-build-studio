@@ -1,8 +1,9 @@
 -- A continuous set below and behind the build. Real lava, water and emissive nodes.
 local V=vector.new
-return function(plan,off,resolve,shift)
+return function(plan,off,resolve,shift,lift)
     shift=shift or 0
     local dim=off~=0
+    off=off+(lift or 0)
     local biome=dim and "nether" or plan.biome
     local hot=dim or biome=="caldera"
     local wet=biome=="ocean"

@@ -6,6 +6,7 @@ from editorial import inspect,edits
 from graphics import card
 from sound import soundtrack
 from quality import settle,verify
+import audience
 
 def ff(*args):
     sp.run(['ffmpeg','-loglevel','error','-nostdin','-y',*map(str,args)],check=True)
@@ -54,5 +55,6 @@ def render(root,dest):
     frames=sum(r['frames'] for r in edl)
     report=verify(dest,short,frames)
     (root/'quality.json').write_text(json.dumps(report,indent=2))
+    if 'gallery' not in plan:audience.save(root,plan,db,edl)
     print(dest,report,flush=True)
 if __name__=='__main__':render(Path(sys.argv[1]).resolve(),Path(sys.argv[2]))

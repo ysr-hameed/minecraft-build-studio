@@ -56,7 +56,7 @@ for (const [step,row] of rows.entries()) {
     assert.equal(slider.value,Math.min(...row.blocks.map(b=>b[1])));
     const [x,y,z,m] = row.blocks.find(b=>b[1]===slider.value);
     grid.onclick({clientX:17+(ox+(x-xmin+.5)*cell)/3,clientY:39+(oz+(zmax-z+.5)*cell)/3});
-    assert(read.textContent.includes('X '+x+'   Y '+y+'   Z '+z+'   ·   '+legend[m][0]));
+    assert(read.textContent.includes('X '+x+'   Y '+y+'   Z '+z+'   ·   '+legend[m][1]+'   ·   '+legend[m][0]));
 }
 csv.onclick();
 download.text().then(s=>{

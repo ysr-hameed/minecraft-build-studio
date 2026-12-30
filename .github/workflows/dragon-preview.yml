@@ -18,6 +18,7 @@ jobs:
         working-directory: luanti/dragon
         env:
           RESEARCH: 'on'
+          PREVIEW_SCENE: ${{ contains(github.event.head_commit.message, '[gate]') && 'portal' || 'daily' }}
         run: |
           python3 rotation.py pair
           node test_guide.cjs pair/landscape.json

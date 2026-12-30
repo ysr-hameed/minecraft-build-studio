@@ -90,4 +90,10 @@ if __name__=='__main__':
     import os
     india=datetime.timezone(datetime.timedelta(hours=5,minutes=30))
     day=datetime.date.fromisoformat(os.getenv('PREVIEW_DAY') or datetime.datetime.now(india).date().isoformat())
-    plan_pair(daily_preview(day,os.getenv('RESEARCH')=='on'),sys.argv[1])
+    if os.getenv('PREVIEW_SCENE')=='portal':
+        # Reproduce one recorded daily seed without reserving it for publication.
+        seed=14063622
+        scene=extend(design('portal',seed),seed)
+    else:
+        scene=daily_preview(day,os.getenv('RESEARCH')=='on')
+    plan_pair(scene,sys.argv[1])

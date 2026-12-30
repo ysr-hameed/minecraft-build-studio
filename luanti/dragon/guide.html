@@ -10,13 +10,14 @@ output{min-height:48px;display:block;color:#ffdb5b;overflow-wrap:anywhere;font:1
 @media(max-width:840px){main{display:block}aside{margin-top:16px}body{padding:12px}}
 </style>
 <header><div><small>BLOCKSAAZ  /  MINECLONIA</small><h1>%%TITLE%%</h1></div><b>%%TOTAL%% placements</b></header>
+<p><b>For Minecraft builders</b> · %%ACTION%%</p>
 <p>Start at layer 0. Negative layers are supports below the path. The front is at the bottom of the grid. Each square is one block. Tap it for its exact position and orientation.</p>
 <main><article><section><button id="prev">−</button><b id="layer"></b><button id="next">+</button></section><input type="range" aria-label="Layer" id="slider" value="0">
 <nav><select aria-label="Lesson" id="lesson"><option value="-1">All steps</option></select><label><input style="width:auto" id="below" type="checkbox"> Show layer below</label></nav>
 <canvas width="1400" height="800" id="grid"></canvas><output id="read">Select a square for its coordinates.</output>
 <p id="tip"></p><button id="csv">Save exact block list · CSV</button></article>
 <aside><h2 id="head">Materials</h2><div id="key"></div></aside></main>
-<p>%%ACTION%%</p><footer>Counts include decorative blocks and effects. Orientation is the native Luanti param2 value. Use the same Mineclonia build for matching node names. Colours are diagram keys.<br>Scripted Luanti gameplay · BlockSaaz · <a href="https://github.com/mineclonia-mirror/mineclonia/tree/83ca01d3558818ee2704928ede362327c72506c0">Mineclonia source and asset credits</a></footer>
+<footer>Adaptation for Minecraft builders. Tested in Mineclonia on Luanti. Counts include decorative blocks and effects. Orientation is the native Luanti param2 value. Use the same Mineclonia build for matching node names. Colours are diagram keys.<br>Scripted Luanti gameplay · BlockSaaz · <a href="https://github.com/mineclonia-mirror/mineclonia/tree/83ca01d3558818ee2704928ede362327c72506c0">Mineclonia source and asset credits</a></footer>
 <script>
 const {rows,legend}=%%DATA%%;
 const el=id=>document.getElementById(id), g=el('grid'), ctx=g.getContext('2d'), y=el('slider'), menu=el('lesson');
@@ -55,8 +56,8 @@ function draw(){
 }
 g.onclick=e=>{const r=g.getBoundingClientRect(),x=xmin+Math.floor(((e.clientX-r.left)*g.width/r.width-ox)/cell),z=zmax-Math.floor(((e.clientY-r.top)*g.height/r.height-oz)/cell);
 let b=selection.find(b=>b[0]===x&&b[1]===+y.value&&b[2]===z);
-el('read').textContent='X '+x+'   Y '+y.value+'   Z '+z+'   ·   '+(b?legend[b[3]][0]+'   ·   param2 '+b[4]+'   ·   '+rows[b[5]].title:'empty')};
+el('read').textContent='X '+x+'   Y '+y.value+'   Z '+z+'   ·   '+(b?legend[b[3]][1]+'   ·   '+legend[b[3]][0]+'   ·   param2 '+b[4]+'   ·   '+rows[b[5]].title:'empty')};
 el('prev').onclick=()=>{y.stepDown();draw()};el('next').onclick=()=>{y.stepUp();draw()};y.oninput=el('below').onchange=draw;
 menu.onchange=()=>{if(+menu.value>=0)y.value=Math.min(...rows[+menu.value].blocks.map(b=>b[1]));draw()};
-el('csv').onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([['step,x,y,z,node,param2',...blocks.map(([x,j,z,m,p,i])=>[i+1,x,j,z,legend[m][0],p].join(','))].join('\n')],{type:'text/csv'}));a.download='Blocks.csv';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000)};draw();
+el('csv').onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([['step,x,y,z,block,optional_swap,mineclonia_node,param2',...blocks.map(([x,j,z,m,p,i])=>[i+1,x,j,z,legend[m][1],legend[m][2]||'',legend[m][0],p].join(','))].join('\n')],{type:'text/csv'}));a.download='Blocks.csv';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000)};draw();
 </script></html>

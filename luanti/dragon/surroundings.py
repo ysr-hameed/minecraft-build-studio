@@ -61,7 +61,7 @@ def additions(s,rng):
             s.put(light,x,7,z)
             s.chapters[-1]['tilt']=54
         elif k=='beacon':
-            lesson('Raise a beacon','Wrap the light in glass. Project the cap one block out.')
+            lesson('Build a signal tower','Wrap the light in glass. Project the cap one block out.')
             for j in range(1,h):
                 s.loop(Q if j%4<2 else base,(x,j,z),3 if j<4 else 2,thick=1)
             s.loop(accent,(x,h,z),3)

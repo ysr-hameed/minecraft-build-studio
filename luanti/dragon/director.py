@@ -11,6 +11,8 @@ def validate(s):
     if max(b-a for a,b in ext)<18 or min(b-a for a,b in ext)<5:raise ValueError("Flat or undersized")
     if any(abs(a)>57 or abs(b)>57 for a,b in ext):raise ValueError('Outside set')
     if s.portal:
+        if len(set(s.portal))!=1 or not 2<=2*s.portal[0]+1<=21 or not 3<=len(s.portal)<=21:
+            raise ValueError('Use a rectangular portal opening within Minecraft dimensions')
         cells={(x,y,0) for y,r in enumerate(s.portal,1) for x in range(-r,r+1)}
         if not 6<=len(cells)<=256 or cells.intersection(s.blocks):raise ValueError("Portal blocked")
         for x,y,z in cells:

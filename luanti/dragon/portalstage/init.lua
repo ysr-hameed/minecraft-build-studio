@@ -7,6 +7,11 @@ local function mark(s)
 end
 local player
 local shift=0
+-- Move flat ground away from the seam between two 16-node mesh layers.
+local lift=0
+local function set_origin(scene)
+    lift=(scene.surface==-1) and 8 or 0
+end
 local function hide()
     player:hud_set_flags({hotbar=false,healthbar=false,crosshair=false,wielditem=false,breathbar=false,minimap=false,basic_debug=false,chat=false,hud=false})
     player:set_physics_override({gravity=0,speed=0,jump=0})
@@ -14,7 +19,7 @@ end
 local function camera(eye,target)
     hide()
     local dir=vector.direction(eye,target)
-    player:set_pos(eye+V(shift,-1.625,0))
+    player:set_pos(eye+V(shift,lift-1.625,0))
     player:set_look_horizontal(core.dir_to_yaw(dir))
     player:set_look_vertical(-math.asin(dir.y))
 end
@@ -112,13 +117,14 @@ local function gallery()
         add("demo_"..entry.kind,3.4,entry.hero,nil,function()
             shift=x
             plan=entry
+            set_origin(plan)
             index()
-            landscape(plan,0,resolve,shift)
+            landscape(plan,0,resolve,shift,lift)
             for _,row in ipairs(plan.shots) do for _,b in ipairs(row.blocks) do
-                core.set_node(vec(b)+V(shift,0,0),{name=resolve(b[4]),param2=b[5]})
+                core.set_node(vec(b)+V(shift,lift,0),{name=resolve(b[4]),param2=b[5]})
             end end
             mark("SCENE "..entry.kind)
-        end,4.2)
+        end,5.4)
         -- Never reuse the client's cached map blocks from another subject.
         timeline[#timeline].offset=x
     end
@@ -134,7 +140,8 @@ local function stage()
         landscape(plan,ny,resolve)
         assert(mcl_portals.light_nether_portal(V(0,ny+1,0)))
     end
-    landscape(plan,0,resolve)
+    set_origin(plan)
+    landscape(plan,0,resolve,0,lift)
     mark("READY")
     local function shot(row,i)
         local count=0
@@ -143,7 +150,7 @@ local function stage()
             while count<nextblock do
                 count=count+1
                 local b=row.blocks[count]
-                local pos=vec(b)
+                local pos=vec(b)+V(0,lift,0)
                 core.set_node(pos,{name=resolve(b[4]),param2=b[5]})
             end
         end)
@@ -153,7 +160,7 @@ local function stage()
     local function locked()
         local total=0
         for i,row in ipairs(plan.shots) do for _,b in ipairs(row.blocks) do
-            local node=core.get_node(vec(b))
+            local node=core.get_node(vec(b)+V(0,lift,0))
             if node.name==resolve(b[4]) then total=total+1
             else mark("MISSING "..b[4].." "..node.name) end
         end end
