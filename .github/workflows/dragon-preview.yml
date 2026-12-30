@@ -1,0 +1,37 @@
+name: Mineclonia studio preview
+on:
+  push:
+    branches: [preview/dragon-gate-mineclonia]
+    paths: ['luanti/dragon/**', '.github/workflows/dragon-preview.yml']
+permissions:
+  contents: read
+jobs:
+  rehearsal:
+    if: github.ref == 'refs/heads/preview/dragon-gate-mineclonia'
+    runs-on: ubuntu-24.04
+    container: debian:trixie
+    timeout-minutes: 17
+    env:
+      LP_NUM_THREADS: 3
+      LIBGL_ALWAYS_SOFTWARE: '1'
+    steps:
+      - name: Install game engine and recorder
+        run: |
+          apt-get update -qq
+          apt-get install -y -qq --no-install-recommends ca-certificates git luanti xvfb xauth x11-xkb-utils fonts-dejavu-core libgl1-mesa-dri ffmpeg python3-numpy python3-pil
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Load pinned Mineclonia game
+        working-directory: luanti/dragon
+        run: sh install.sh
+      - name: Rehearse in an isolated local world
+        working-directory: luanti/dragon
+        run: xvfb-run -a -s "-screen 0 1920x1080x24" python3 -u capture.py
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: mineclonia-preview
+          path: luanti/dragon/out/
+          retention-days: 3
+          if-no-files-found: warn
