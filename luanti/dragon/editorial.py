@@ -56,7 +56,9 @@ def edits(plan,ranges,short):
         else:
             cut('build'+str(j),duration+.2,row['title'],row['note'],f'BUILD   /   {j:02} OF {total:02}',j)
         if not short and portal:
-            if j==1:cut('build1',2.8,'11   →   9   →   7   →   5','Count the open spaces. Narrow the top three rows.','ROW WIDTHS',late=True)
+            if j==1:
+                widths=[str(r*2+1) for i,r in enumerate(plan['portal']) if not i or plan['portal'][i-1]!=r]
+                cut('build1',2.8,'  /  '.join(widths),'Count the open spaces from bottom to top.','ROW WIDTHS',late=True)
             if j==4:cut('detail1',2.84,'Light behind the brow','Leave a dark pupil so the eyes read from far away.','DETAIL',late=True)
             if j==6:cut('detail3',2.48)
             if j==8:cut('detail4',2.36)

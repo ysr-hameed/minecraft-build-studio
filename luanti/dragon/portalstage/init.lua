@@ -44,7 +44,7 @@ local function index()
     for n,def in pairs(core.registered_nodes) do
         local k=n:match(":(.+)$")
         if k then
-            if lookup[k]==nil then lookup[k]=n else lookup[k]=false end
+            if lookup[k]==nil then lookup[k]=n elseif lookup[k]~=n then lookup[k]=false end
         end
     end
     for _,row in ipairs(plan.shots) do
@@ -96,6 +96,7 @@ local function shoot()
     take(1)
 end
 local function gallery()
+    core.set_timeofday(.37)
     inventory()
     mark("READY")
     local function showcase(entry)

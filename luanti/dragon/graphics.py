@@ -60,6 +60,11 @@ def card(shot,plan,short,target,catalog):
                 col=white if m==common else yellow
                 d.rectangle((a,b,a+scale-.48,b+scale-.48),fill=col)
             txt(1729,234,f'{nx} × {ny}   '+('TOP' if axes[1]==2 else 'FRONT'),24,white,anchor='mt')
+            mat=catalog.nodes[catalog.resolve(common)]['description']
+            amount=sum(b[3]==common for b in blocks)
+            material=f'{amount:,} × {mat}'
+            d.rounded_rectangle((70,875,108+font(29).getlength(material),929),radius=11,fill=(10,15,29,212))
+            txt(89,889,material,29,yellow)
             d.rectangle((0,1072,w,1080),fill=(6,6,18,165))
             d.rectangle((0,1072,w*n/len(plan['shots']),1080),fill=yellow)
     img.save(target,compress_level=1)

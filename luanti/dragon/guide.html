@@ -1,0 +1,62 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>%%TITLE%% · BlockSaaz</title>
+<style>
+*{box-sizing:border-box}body{color:#f7f6f2;background:#13151d;font:16px/1.4 system-ui;margin:0 auto;max-width:1180px;padding:1.5rem}header,nav,section{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+header{justify-content:space-between}h1{font-weight:850;letter-spacing:-1px;margin:4px 0;font-size:clamp(30px,6vw,52px)}b,small,a{color:#ffdb5b}small{letter-spacing:.18em;font-weight:780}p,footer{color:#bbc3d2;max-width:85ch}
+main{display:grid;grid-template-columns:minmax(0,1fr) 325px;gap:20px;align-items:start}
+article,aside{background:#1d202d;border-radius:15px;padding:16px}
+canvas{display:block;width:100%;margin:18px 0;background:#10141f;border-radius:9px;cursor:crosshair}
+button,select{border:1px solid #555d6c;border-radius:9px;background:#22293a;font:inherit;color:white;padding:9px;max-width:100%}button{cursor:pointer;font-weight:bold}input{accent-color:#ffdb5b;width:100%}section{justify-content:space-between}
+output{min-height:48px;display:block;color:#ffdb5b;overflow-wrap:anywhere;font:14px/1.5 monospace}h2{margin:0 0 10px;font-size:19px}div.row{display:flex;align-items:center;gap:9px;border-bottom:1px solid #343949;padding:7px 0;font-size:14px}i{width:14px;height:14px;border-radius:3px;flex-shrink:0}strong{margin-left:auto}
+@media(max-width:840px){main{display:block}aside{margin-top:16px}body{padding:12px}}
+</style>
+<header><div><small>BLOCKSAAZ  /  MINECLONIA</small><h1>%%TITLE%%</h1></div><b>%%TOTAL%% placements</b></header>
+<p>Start at layer 0. Negative layers are supports below the path. The front is at the bottom of the grid. Each square is one block. Tap it for its exact position and orientation.</p>
+<main><article><section><button id="prev">−</button><b id="layer"></b><button id="next">+</button></section><input type="range" aria-label="Layer" id="slider" value="0">
+<nav><select aria-label="Lesson" id="lesson"><option value="-1">All steps</option></select><label><input style="width:auto" id="below" type="checkbox"> Show layer below</label></nav>
+<canvas width="1400" height="800" id="grid"></canvas><output id="read">Select a square for its coordinates.</output>
+<p id="tip"></p><button id="csv">Save exact block list · CSV</button></article>
+<aside><h2 id="head">Materials</h2><div id="key"></div></aside></main>
+<p>%%ACTION%%</p><footer>Counts include decorative blocks and effects. Orientation is the native Luanti param2 value. Use the same Mineclonia build for matching node names. Colours are diagram keys.<br>Scripted Luanti gameplay · BlockSaaz · <a href="https://github.com/mineclonia-mirror/mineclonia/tree/83ca01d3558818ee2704928ede362327c72506c0">Mineclonia source and asset credits</a></footer>
+<script>
+const {rows,legend}=%%DATA%%;
+const el=id=>document.getElementById(id), g=el('grid'), ctx=g.getContext('2d'), y=el('slider'), menu=el('lesson');
+rows.forEach((s,i)=>menu.add(new Option((i+1)+' · '+s.title,i)));
+const blocks=rows.flatMap((s,i)=>s.blocks.map(b=>b.concat(i))), colors={};
+const ext=[0,1,2].map(i=>{const t=blocks.map(b=>b[i]);return [Math.min(...t),Math.max(...t)]});
+const [[xmin,xmax],[lo,hi],[zmin,zmax]]=ext;
+const dx=xmax-xmin+1,dz=zmax-zmin+1;
+g.height=Math.max(550,Math.floor(1240*dz/dx)+110);
+const cell=Math.min(1240/dx,(g.height-110)/dz), ox=(g.width-dx*cell)/2,oz=(g.height-dz*cell)/2;
+let selection=blocks;
+Object.keys(legend).sort().forEach((m,i)=>colors[m]='hsl('+((i*137)%360)+' 65% '+(50+i%3*11)+'%)');
+y.min=lo;y.max=hi;y.value=0;
+function draw(){
+ const level=+y.value,step=+menu.value;
+ selection=blocks.filter(b=>step<0||b[5]===step);
+ el('layer').textContent='Layer '+level+'  /  '+hi;
+ el('tip').textContent=step<0?'Use the step menu to isolate part of the build.':rows[step].note;
+ ctx.clearRect(0,0,g.width,g.height);ctx.fillStyle='#b9c1db';ctx.font='23px monospace';ctx.textAlign='center';
+ for(let x=0;x<dx;x++){
+ if((x+xmin)%5===0)ctx.fillText(x+xmin,ox+(x+.5)*cell,oz-15);
+ for(let z=0;z<dz;z++){ctx.strokeStyle=x+xmin===0||z+zmin===0?'#636f90':'#252d41';ctx.strokeRect(ox+x*cell,oz+z*cell,cell,cell);
+ if(x===0&&(z+zmin)%5===0)ctx.fillText(z+zmin,ox-34,oz+(z+.5)*cell+8)}
+ }
+ for(const layer of (el('below').checked?[level-1,level]:[level])){
+ ctx.globalAlpha=layer===level?1:.16;
+ for(const [x,j,z,m] of selection)if(j===layer){ctx.fillStyle=colors[m];ctx.fillRect(ox+(x-xmin)*cell+1,oz+(zmax-z)*cell+1,cell-2,cell-2)}
+ }
+ ctx.fillStyle='#bbc3d2';ctx.fillText('FRONT   /   −Z',700,g.height-18);
+ const counts={},here={};for(const [x,j,z,m] of selection){counts[m]=(counts[m]||0)+1;if(j===level)here[m]=(here[m]||0)+1}
+ el('head').textContent='Layer / '+(step<0?'whole build':'step');el('key').replaceChildren();
+ for(const m of Object.keys(counts).sort((a,b)=>(here[b]||0)-(here[a]||0)||counts[b]-counts[a])){
+ let row=document.createElement('div');row.className='row';let sw=document.createElement('i');sw.style.background=colors[m];
+ let q=document.createElement('strong');q.textContent=(here[m]||0)+' / '+counts[m];row.append(sw,document.createTextNode(legend[m][1]||m),q);el('key').append(row)}
+ el('read').textContent=selection.some(b=>b[1]===level)?'Select a square for its coordinates.':'No blocks in this layer for the selected step.'
+}
+g.onclick=e=>{const r=g.getBoundingClientRect(),x=xmin+Math.floor(((e.clientX-r.left)*g.width/r.width-ox)/cell),z=zmax-Math.floor(((e.clientY-r.top)*g.height/r.height-oz)/cell);
+let b=selection.find(b=>b[0]===x&&b[1]===+y.value&&b[2]===z);
+el('read').textContent='X '+x+'   Y '+y.value+'   Z '+z+'   ·   '+(b?legend[b[3]][0]+'   ·   param2 '+b[4]+'   ·   '+rows[b[5]].title:'empty')};
+el('prev').onclick=()=>{y.stepDown();draw()};el('next').onclick=()=>{y.stepUp();draw()};y.oninput=el('below').onchange=draw;
+menu.onchange=()=>{if(+menu.value>=0)y.value=Math.min(...rows[+menu.value].blocks.map(b=>b[1]));draw()};
+el('csv').onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([['step,x,y,z,node,param2',...blocks.map(([x,j,z,m,p,i])=>[i+1,x,j,z,legend[m][0],p].join(','))].join('\n')],{type:'text/csv'}));a.download='Blocks.csv';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000)};draw();
+</script></html>

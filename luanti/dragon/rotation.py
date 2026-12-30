@@ -15,6 +15,7 @@ def extend(s,seed):
     # A pair of orthogonal axis changes alter proportions while keeping each row contiguous.
     groups=s.groups()
     factors=r.sample([1.,1.15,1.28,1.37],3)
+    factors[1]=min(factors[1],1.16)
     def span(i,f):
         start=round(i*f)
         return list(range(start,round((i+1)*f)))
