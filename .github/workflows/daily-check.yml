@@ -5,6 +5,8 @@ on:
     paths:
       - .github/workflows/daily-check.yml
       - .github/workflows/juniper.yml
+      - luanti/dragon/**
+      - luanti/media.py
       - luanti/daily.py
       - luanti/districts.py
       - luanti/trends.py
@@ -44,31 +46,13 @@ jobs:
         with:
           node-version: '22'
       - name: Install thumbnail tools
-        run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg fonts-dejavu-core python3-pil
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg fonts-dejavu-core python3-pil python3-numpy
       - name: Test fallback, check today's route and plan both cameras
         working-directory: luanti
         env:
           JUNIPER_STYLE: grove
         run: |
           python3 -m unittest test_daily test_blocksaaz test_novelty test_thumbnail test_reliability test_production test_series_trigger test_cover_check
-          python3 daily.py
-          if [ -f Blueprint.json ]; then
-            python3 delivery.py stamp
-            python3 review_plan.py --blueprint Blueprint.json
-            python3 parallel.py matrix
-          fi
-      - name: Check free model availability without a key
-        working-directory: luanti
-        continue-on-error: true
-        run: |
-          python3 - <<'PY'
-          from daily import MODELS, request, zero_price
-          rows = request('models')['data']
-          free = [row['id'] for row in rows if row['id'] in MODELS and zero_price(row)]
-          print('Verified free choices', free)
-          if not free:
-              print('::warning::No zero-priced models detected. Local rules will run.')
-              for row in rows:
-                  if row['id'] in MODELS:
-                      print('Public pricing fields', list(row.get('pricing', {})))
-          PY
+          cd dragon
+          python3 -m unittest test_engine test_release
+          python3 release.py check

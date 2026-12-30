@@ -56,9 +56,10 @@ jobs:
       actions: read
     outputs:
       release: ${{ steps.release.outputs.approved }}
-      ready: ${{ steps.schedule.outputs.ready }}
-      matrix: ${{ steps.schedule.outputs.matrix }}
-      parts: ${{ steps.schedule.outputs.parts }}
+      engine: ${{ steps.daily.outputs.engine }}
+      ready: ${{ steps.daily.outputs.ready || steps.schedule.outputs.ready }}
+      matrix: ${{ steps.daily.outputs.matrix || steps.schedule.outputs.matrix }}
+      parts: ${{ steps.daily.outputs.parts || steps.schedule.outputs.parts }}
       style: ${{ steps.schedule.outputs.style }}
       skin: ${{ steps.schedule.outputs.skin }}
     if: github.ref == 'refs/heads/main' && github.repository == 'ysr-hameed/minecraft-build-studio' && !github.event.repository.private && !contains(github.event.head_commit.message, '[setup-only]') && (!(github.event_name == 'schedule' || (github.event_name == 'push' && startsWith(github.event.head_commit.message, 'Publish BlockSaaz daily ')) || (github.event_name == 'workflow_dispatch' && inputs.build == 'daily' && inputs.publish_date != '')) || vars.JUNIPER_DAILY != 'off')
@@ -78,19 +79,41 @@ jobs:
         run: |
           python3 luanti/series_trigger.py
           echo "approved=true" >> "$GITHUB_OUTPUT"
-      - name: Choose the daily build
+      - name: Choose one Mineclonia plan for both cameras
         id: daily
         if: steps.release.outputs.approved == 'true' || inputs.build == 'daily'
-        working-directory: luanti
+        working-directory: luanti/dragon
         env:
           HISTORY_TOKEN: ${{ github.token }}
           DAILY_RESEARCH: 'on'
-          COARENA_API_KEY: ${{ secrets.COARENA_API_KEY }}
-          COARENA_MODEL: ${{ vars.COARENA_MODEL }}
-        run: python3 daily.py
+        run: python3 release.py plan
+      - name: Save both daily camera programs
+        if: steps.daily.outputs.ready == 'true'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: blueprint-${{ github.run_id }}
+          path: luanti/dragon/pair/
+          retention-days: 3
+          overwrite: true
+          if-no-files-found: error
+      - name: Save daily subject
+        if: steps.release.outputs.approved == 'true' && steps.daily.outputs.ready == 'true'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: ${{ steps.daily.outputs.episode }}
+          path: luanti/dragon/pair/proposal.json
+          overwrite: true
+          retention-days: 14
+          if-no-files-found: error
+      - name: Reserve the verified program in live history
+        if: steps.release.outputs.approved == 'true' && steps.daily.outputs.ready == 'true'
+        working-directory: luanti/dragon
+        env:
+          HISTORY_TOKEN: ${{ github.token }}
+        run: python3 release.py reserve
       - name: Plan and validate one shared route
         id: schedule
-        if: steps.daily.outputs.skip != 'true'
+        if: steps.daily.outcome == 'skipped' && steps.release.outputs.approved != 'true' && inputs.build != 'daily'
         working-directory: luanti
         env:
           IDEA: ${{ inputs.build }}
@@ -101,11 +124,8 @@ jobs:
           JUNIPER_BUILDER: ${{ inputs.skin }}
           SINGLE: ${{ inputs.serial }}
         run: |
-          if [ "${{ steps.daily.outcome }}" != success ]; then python3 planner.py; fi
+          python3 planner.py
           python3 delivery.py stamp
-          if [ "${{ steps.daily.outcome }}" = success ]; then
-            python3 -c "import json; d=json.load(open('Blueprint.json'))['daily']; print('episode=episode-'+d['date']+'-'+d['kind'])" >> "$GITHUB_OUTPUT"
-          fi
           python3 review_plan.py --blueprint Blueprint.json
           python3 parallel.py matrix >> "$GITHUB_OUTPUT"
           echo "ready=true" >> "$GITHUB_OUTPUT"
@@ -117,14 +137,6 @@ jobs:
           retention-days: 3
           overwrite: true
           if-no-files-found: error
-      - name: Remember the subject for future episodes
-        if: steps.release.outputs.approved == 'true' && steps.schedule.outputs.ready == 'true'
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
-        with:
-          name: ${{ steps.schedule.outputs.episode }}
-          path: luanti/DailyPlan.json
-          overwrite: true
-          retention-days: 14
   capture:
     needs: plan
     if: needs.plan.outputs.ready == 'true'
@@ -150,10 +162,55 @@ jobs:
         with:
           persist-credentials: false
       - uses: actions/download-artifact@v4
+        if: needs.plan.outputs.engine == 'mineclonia'
+        with:
+          name: blueprint-${{ github.run_id }}
+          path: luanti/dragon/pair
+      - name: Record Mineclonia and verify this layout
+        if: needs.plan.outputs.engine == 'mineclonia'
+        working-directory: luanti/dragon
+        env:
+          LIBGL_ALWAYS_SOFTWARE: '1'
+          LAYOUT: ${{ matrix.layout }}
+          PAIR_DIR: pair
+        run: |
+          set -eu
+          sh install.sh
+          size=1920x1080
+          if [ "$LAYOUT" = portrait ]; then size=1080x1920; fi
+          xvfb-run -a -s "-screen 0 ${size}x24" python3 -u capture.py
+          if [ "$LAYOUT" = portrait ]; then
+            python3 finish.py out out/Short.mp4
+          else
+            python3 finish.py out out/Tutorial.mp4
+            python3 blueprint.py out out/Blueprint.html
+            node test_guide.cjs out/Blueprint.html
+            python3 covers.py out out
+            mkdir -p out/Licenses
+            game="$HOME/.minetest/games/mineclonia"
+            dest="$PWD/out/Licenses"
+            (cd "$game" && find . -type f \( -iname 'license*' -o -iname 'copying*' -o -iname 'credits*' -o -iname 'authors*' \) -exec cp --parents {} "$dest" \;)
+            test -n "$(find out/Licenses -type f -print -quit)"
+          fi
+          python3 release.py seal
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: needs.plan.outputs.engine == 'mineclonia'
+        with:
+          compression-level: 0
+          name: Juniper-${{ matrix.layout }}-${{ github.run_id }}
+          path: |
+            luanti/dragon/out/
+            !luanti/dragon/out/raw.mkv
+          retention-days: 3
+          overwrite: true
+          if-no-files-found: error
+      - uses: actions/download-artifact@v4
+        if: needs.plan.outputs.engine != 'mineclonia'
         with:
           name: blueprint-${{ github.run_id }}
           path: luanti
       - name: Build a fresh world and record the client
+        if: needs.plan.outputs.engine != 'mineclonia'
         working-directory: luanti
         env:
           JUNIPER_SKIN: ranger
@@ -181,7 +238,7 @@ jobs:
             luanti/result/World/take.json
             luanti/result/World/timeline.log
       - name: Finish small projects directly
-        if: needs.plan.outputs.parts == '1'
+        if: needs.plan.outputs.engine != 'mineclonia' && needs.plan.outputs.parts == '1'
         working-directory: luanti
         run: |
           test -s result/Play/map.sqlite
@@ -191,7 +248,7 @@ jobs:
           cp .runtime/games/minetest_game/LICENSE.txt result/
           cp .runtime/games/minetest_game/mods/default/license.txt result/media-license.txt
       - uses: actions/upload-artifact@v4
-        if: needs.plan.outputs.parts == '1'
+        if: needs.plan.outputs.engine != 'mineclonia' && needs.plan.outputs.parts == '1'
         with:
           compression-level: 0
           overwrite: true
@@ -281,7 +338,16 @@ jobs:
         with:
           pattern: Juniper-*-${{ github.run_id }}
           path: takes
+      - uses: actions/download-artifact@v4
+        if: needs.plan.outputs.engine == 'mineclonia'
+        with:
+          name: blueprint-${{ github.run_id }}
+          path: pair
+      - name: Match the two Mineclonia recordings and validate all three destinations
+        if: needs.plan.outputs.engine == 'mineclonia'
+        run: python3 luanti/dragon/release.py package takes Studio pair
       - name: Compare every action and assemble the final pair
+        if: needs.plan.outputs.engine != 'mineclonia'
         run: |
           python3 - <<'PY'
           from pathlib import Path
@@ -316,12 +382,6 @@ jobs:
           overwrite: true
           retention-days: 14
           if-no-files-found: error
-      - name: Prepare daily YouTube and Instagram drafts
-        if: needs.plan.outputs.release == 'true' || inputs.build == 'daily'
-        env:
-          COARENA_API_KEY: ${{ secrets.COARENA_API_KEY }}
-          COARENA_MODEL: ${{ vars.COARENA_MODEL }}
-        run: python3 luanti/social.py Studio
       - name: Commit verified exports to permanent build history
         if: needs.plan.outputs.release == 'true'
         env:

@@ -39,7 +39,7 @@ def extend(s,seed):
 def document(s):
     """Native input to the production geometry + lesson comparison."""
     return dict(shots=[dict(chapter=i,guide=r['note']) for i,r in enumerate(s.chapters)],
-        clicks=[dict(item=m,place=list(pos),chapter=i) for pos,(i,m,p) in s.blocks.items()],
+        clicks=[dict(item=m,place=list(pos),chapter=i,param2=p) for pos,(i,m,p) in s.blocks.items()],
         daily=dict(kind=s.kind,composition=s.composition,headline=s.title))
 
 def signature(s):

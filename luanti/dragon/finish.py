@@ -14,6 +14,9 @@ def ff(*args):
 def chapters(tmp,plan,edl):
     meta=[';FFMETADATA1','artist=BlockSaaz','title='+plan['title'],
         'comment=Original creative-mode build recorded in Luanti with Mineclonia. https://mineclonia.net']
+    if 'recording' in plan:
+        from delivery import marker
+        meta[-1]+=' '+marker(plan['recording'])
     at=0
     for i,cut in enumerate(edl):
         if not i or (cut['n'] and cut['key']!=edl[i-1]['key']) or cut['key'] in ('ignite','travel_nether','finish') or 'gallery' in plan:

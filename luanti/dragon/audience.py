@@ -1,7 +1,9 @@
 """Use the geometry and the verified edit to write practical, game-aware build notes."""
 from collections import Counter
 from pathlib import Path
-import json
+import json, sys
+sys.path.append(str(Path(__file__).resolve().parents[1]))
+from media import MINECLONIA_CREDIT, SCORE_CREDIT
 
 # Subject for search, cover copy, viewer question. A sculpture never promises game mechanics.
 SUBJECTS={
@@ -109,7 +111,7 @@ def drafts(plan,db,cuts):
     keyword='#NetherPortal' if plan['portal'] else '#'+''.join(subject.split())
     tip='Minecraft palette options\n'+'\n'.join(swaps) if swaps else ''
     body=outline(plan)+'\n\n'+tip+'\n\n'+NOTICE
-    credits='Mineclonia source and credits · https://github.com/mineclonia-mirror/mineclonia/tree/83ca01d3558818ee2704928ede362327c72506c0'
+    credits=MINECLONIA_CREDIT+'\n'+SCORE_CREDIT
     if plan['portrait']:
         desc=f"{question}  {sum(counts.values()):,} placements in {seconds}s.\n\n{body}\n\n#MinecraftBuildIdeas {keyword} #BlockSaaz"
         return dict(status='draft',youtube_short=dict(title=short,description=desc+' #Shorts\n\n'+credits,tags=tags),

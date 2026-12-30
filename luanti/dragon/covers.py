@@ -13,6 +13,7 @@ def export(root,folder):
         raise ValueError('Need a landscape tutorial take')
     doc=dict(title=SUBJECTS[plan['kind']][1],daily=dict(kind=plan['kind']),
              clicks=[dict(item=b[3],place=b[:3]) for row in plan['shots'] for b in row['blocks'] if not plan['portal'] or (b[1]>=3 and b[2]>=-14)])
+    if 'recording' in plan:doc['recording']=plan['recording']
     edit=[]
     for key,label in [('reveal' if plan['portal'] else 'inspect','Preview'),('finish','Lanterns')]:
         a,b=ranges[key]

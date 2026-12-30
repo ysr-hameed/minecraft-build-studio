@@ -58,9 +58,14 @@ def settings(lines,run,env,root=ROOT):
     return data
 
 
+SCORE_CREDIT = 'Original music · BlockSaaz, generated in Juniper'
+MINECLONIA_CREDIT = ('Mineclonia source and credits · https://github.com/mineclonia-mirror/mineclonia/tree/'
+                     '83ca01d3558818ee2704928ede362327c72506c0')
+
+
 def attribution(doc,tutorial=False):
     data=doc.get('media',{})
-    lines=[CREDIT]
+    lines=[MINECLONIA_CREDIT if data.get('game')=='mineclonia' else CREDIT]
     for key in ('track','custom'):
         if data.get(key):lines.append(data[key]['credit'])
     if tutorial and data.get('voice')=='slt':

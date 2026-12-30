@@ -4,6 +4,7 @@ on:
     branches: [main]
     paths:
       - .github/workflows/daily-health.yml
+      - luanti/dragon/**
       - luanti/daily.py
       - luanti/readiness.py
       - luanti/recovery.py
@@ -30,4 +31,4 @@ jobs:
       - name: Validate next episode without reserving or posting
         env:
           HISTORY_TOKEN: ${{ github.token }}
-        run: python3 luanti/readiness.py
+        run: python3 luanti/dragon/release.py check
