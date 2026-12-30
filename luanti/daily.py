@@ -3,6 +3,7 @@ import datetime as dt
 import itertools
 import json
 import os
+from series_trigger import series_event
 import random
 import subprocess
 from pathlib import Path
@@ -188,7 +189,7 @@ def plan(day):
     from novelty import history, signature, check, reserve
     archive, _ = history(os.getenv('HISTORY_TOKEN'))
     recent = [row['kind'] for row in archive['builds']]
-    if os.getenv('GITHUB_EVENT_NAME') == 'schedule' and any(row['date'] == day.isoformat() for row in archive['builds']):
+    if series_event() and any(row['date'] == day.isoformat() for row in archive['builds']):
         return skip('An episode is already reserved for today. Retry its unfinished jobs.')
     spec=brief(day,research() if live else {},recent)
     os.environ.pop('COARENA_API_KEY',None)
@@ -216,7 +217,7 @@ def plan(day):
             if attempts >= 12:
                 return skip('No fresh design passed the structure and lesson checks.')
     else:return skip('No fresh design passed the structure and lesson checks.')
-    if os.getenv('GITHUB_EVENT_NAME') == 'schedule':
+    if series_event():
         reserve(doc, os.environ['HISTORY_TOKEN'])
     Path('Blueprint.json').write_text(json.dumps(doc))
     Path('DailyPlan.json').write_text(json.dumps(raw,indent=2)+'\n')

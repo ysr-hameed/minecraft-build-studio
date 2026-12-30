@@ -2,7 +2,7 @@ name: Juniper Luanti recording
 on:
   push:
     branches: [main]
-    paths: [luanti/request.txt]
+    paths: [luanti/request.txt, luanti/publish-date.txt]
   schedule:
     - cron: '45 1 * * *'  # 07:15 India time
     - cron: '17 3 * * *'  # 08:47 India time, same daily reservation
@@ -11,6 +11,10 @@ on:
       build:
         description: Luanti build idea, daily or check
         required: true
+      publish_date:
+        description: 'Publish daily only for this exact India date (YYYY-MM-DD). Leave blank for files only.'
+        type: string
+        required: false
       retake:
         description: Authorised repeat of a previously requested design
         type: boolean
@@ -45,18 +49,19 @@ jobs:
   plan:
     # A late primary and the backup must read live history in sequence.
     concurrency:
-      group: juniper-plan-${{ github.event_name == 'schedule' && 'daily' || github.run_id }}
+      group: juniper-plan-${{ (github.event_name == 'schedule' || (github.event_name == 'push' && startsWith(github.event.head_commit.message, 'Publish BlockSaaz daily ')) || (github.event_name == 'workflow_dispatch' && inputs.build == 'daily' && inputs.publish_date != '')) && 'daily' || github.run_id }}
       cancel-in-progress: false
     permissions:
       contents: write
       actions: read
     outputs:
+      release: ${{ steps.release.outputs.approved }}
       ready: ${{ steps.schedule.outputs.ready }}
       matrix: ${{ steps.schedule.outputs.matrix }}
       parts: ${{ steps.schedule.outputs.parts }}
       style: ${{ steps.schedule.outputs.style }}
       skin: ${{ steps.schedule.outputs.skin }}
-    if: github.ref == 'refs/heads/main' && github.repository == 'ysr-hameed/minecraft-build-studio' && !github.event.repository.private && !contains(github.event.head_commit.message, '[setup-only]') && (github.event_name != 'schedule' || vars.JUNIPER_DAILY != 'off')
+    if: github.ref == 'refs/heads/main' && github.repository == 'ysr-hameed/minecraft-build-studio' && !github.event.repository.private && !contains(github.event.head_commit.message, '[setup-only]') && (!(github.event_name == 'schedule' || (github.event_name == 'push' && startsWith(github.event.head_commit.message, 'Publish BlockSaaz daily ')) || (github.event_name == 'workflow_dispatch' && inputs.build == 'daily' && inputs.publish_date != '')) || vars.JUNIPER_DAILY != 'off')
     runs-on: ubuntu-24.04
     timeout-minutes: 8
     steps:
@@ -67,9 +72,15 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
+      - name: Validate daily release request
+        if: (github.event_name == 'schedule' || (github.event_name == 'push' && startsWith(github.event.head_commit.message, 'Publish BlockSaaz daily ')) || (github.event_name == 'workflow_dispatch' && inputs.build == 'daily' && inputs.publish_date != ''))
+        id: release
+        run: |
+          python3 luanti/series_trigger.py
+          echo "approved=true" >> "$GITHUB_OUTPUT"
       - name: Choose the daily build
         id: daily
-        if: github.event_name == 'schedule' || inputs.build == 'daily'
+        if: steps.release.outputs.approved == 'true' || inputs.build == 'daily'
         working-directory: luanti
         env:
           HISTORY_TOKEN: ${{ github.token }}
@@ -86,7 +97,7 @@ jobs:
           JUNIPER_RETAKE: ${{ inputs.retake }}
           JUNIPER_MUSIC: ${{ inputs.music }}
           JUNIPER_VOICE: ${{ inputs.voice }}
-          JUNIPER_STYLE: ${{ github.event_name == 'schedule' && 'grove' || inputs.style }}
+          JUNIPER_STYLE: ${{ steps.release.outputs.approved == 'true' && 'grove' || inputs.style }}
           JUNIPER_BUILDER: ${{ inputs.skin }}
           SINGLE: ${{ inputs.serial }}
         run: |
@@ -107,7 +118,7 @@ jobs:
           overwrite: true
           if-no-files-found: error
       - name: Remember the subject for future episodes
-        if: github.event_name == 'schedule' && steps.schedule.outputs.ready == 'true'
+        if: steps.release.outputs.approved == 'true' && steps.schedule.outputs.ready == 'true'
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: ${{ steps.schedule.outputs.episode }}
@@ -298,13 +309,13 @@ jobs:
           test -s Studio/Tutorial.srt
           test -s Studio/Credits.txt
       - name: Prepare daily YouTube and Instagram drafts
-        if: github.event_name == 'schedule' || inputs.build == 'daily'
+        if: needs.plan.outputs.release == 'true' || inputs.build == 'daily'
         env:
           COARENA_API_KEY: ${{ secrets.COARENA_API_KEY }}
           COARENA_MODEL: ${{ vars.COARENA_MODEL }}
         run: python3 luanti/social.py Studio
       - name: Commit verified exports to permanent build history
-        if: github.event_name == 'schedule'
+        if: needs.plan.outputs.release == 'true'
         env:
           HISTORY_TOKEN: ${{ github.token }}
         run: python3 luanti/novelty.py ready Studio
@@ -317,10 +328,10 @@ jobs:
           compression-level: 0
           if-no-files-found: error
   tutorial:
-    needs: package
+    needs: [plan, package]
     if: >-
       !cancelled() && needs.package.result == 'success' &&
-      github.event_name == 'schedule' && github.ref == 'refs/heads/main' &&
+      needs.plan.outputs.release == 'true' && github.ref == 'refs/heads/main' &&
       github.repository == 'ysr-hameed/minecraft-build-studio' &&
       contains(fromJSON('["both","youtube","zernio"]'), vars.BLOCKSAAZ_PUBLISH || 'zernio')
     permissions:
@@ -376,10 +387,10 @@ jobs:
           BLOCKSAAZ_IG_PAGE_TOKEN: ${{ (vars.BLOCKSAAZ_PUBLISH || 'zernio') != 'zernio' && matrix.kind == 'instagram_reel' && secrets.BLOCKSAAZ_IG_PAGE_TOKEN || '' }}
         run: python3 luanti/blocksaaz.py post "${{ matrix.kind }}"
   vertical:
-    needs: [package, tutorial]
+    needs: [plan, package, tutorial]
     if: >-
       !cancelled() && needs.package.result == 'success' &&
-      github.event_name == 'schedule' && github.ref == 'refs/heads/main' &&
+      needs.plan.outputs.release == 'true' && github.ref == 'refs/heads/main' &&
       github.repository == 'ysr-hameed/minecraft-build-studio' &&
       (vars.BLOCKSAAZ_PUBLISH == 'instagram' || needs.tutorial.result == 'success')
     permissions:

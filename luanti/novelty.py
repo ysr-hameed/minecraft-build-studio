@@ -4,6 +4,7 @@ import copy
 import hashlib
 import json
 import os
+from series_trigger import series_event
 from pathlib import Path
 import re
 import sys
@@ -126,7 +127,7 @@ def history(token=None):
         data = json.loads(base64.b64decode(reply['content']))
         sha = reply['sha']
     else:
-        if os.getenv('GITHUB_EVENT_NAME') == 'schedule':
+        if series_event():
             raise ValueError('Scheduled runs require live permanent history')
         data, sha = json.loads((ROOT/'history.json').read_text()), None
     validate(data)

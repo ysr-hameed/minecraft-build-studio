@@ -2,6 +2,7 @@
 import datetime as dt
 import json
 import os
+from series_trigger import series_event
 from pathlib import Path
 import re
 import subprocess
@@ -154,7 +155,7 @@ def send_reel(file,copy,auth,synthetic):
 
 def scheduled():
     ensure(os.getenv('GITHUB_REPOSITORY')==REPO and os.getenv('GITHUB_REF')=='refs/heads/main'
-           and os.getenv('GITHUB_EVENT_NAME')=='schedule','Only the scheduled main workflow can publish')
+           and series_event(),'Only the scheduled main workflow can publish')
 
 
 def package(root,kind):
