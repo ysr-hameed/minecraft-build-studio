@@ -120,7 +120,7 @@ def design(kind,seed=0):
         step('Sculpt the snout','Push the muzzle forward and sweep the horns back.',-19,2)
         ball(T,3,19,-7,5,4,5);box(P,0,17,-15,6,20,-9)
         for t in pair:
-            x=3+t*3;ball(F,x,20,-11,1.6,1.4,1);put(K,x,20,-12)
+            x=3+t*3;ball(F,x,21,-12,1.75,1.45,1);put(K,x,21,-13);put(K,x,19,-16)
             tube(trim,(x,22,-6,1.5),(x+t*3,26,-3,1),(x+t*3,27,0,.55))
             for z in (-14,-12,-10):put(Q,x,16,z)
     elif kind=='butterfly':

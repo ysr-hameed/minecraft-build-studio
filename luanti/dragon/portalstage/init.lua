@@ -6,6 +6,7 @@ local function mark(s)
     f:close()
 end
 local player
+local shift=0
 local function hide()
     player:hud_set_flags({hotbar=false,healthbar=false,crosshair=false,wielditem=false,breathbar=false,minimap=false,basic_debug=false,chat=false,hud=false})
     player:set_physics_override({gravity=0,speed=0,jump=0})
@@ -13,7 +14,7 @@ end
 local function camera(eye,target)
     hide()
     local dir=vector.direction(eye,target)
-    player:set_pos(eye-V(0,1.625,0))
+    player:set_pos(eye+V(shift,-1.625,0))
     player:set_look_horizontal(core.dir_to_yaw(dir))
     player:set_look_vertical(-math.asin(dir.y))
 end
@@ -71,6 +72,14 @@ local function shoot()
     local function take(i)
         local s=timeline[i]
         if not s then mark("DONE");return end
+        if s.offset and not s.ready then
+            local x=s.offset
+            core.emerge_area(V(x-84,-18,-84),V(x+84,53,84),function(_,action,n)
+                assert(action~=core.EMERGE_CANCELLED and action~=core.EMERGE_ERRORED,"Showcase loading failed")
+                if n==0 then s.ready=true;core.after(.2,take,i) end
+            end)
+            return
+        end
         if s.init then s.init() end
         if s.cam then
             player:set_fov(s.cam[3],false,0)
@@ -99,18 +108,21 @@ local function gallery()
     core.set_timeofday(.37)
     inventory()
     mark("READY")
-    local function showcase(entry)
+    local function showcase(entry,x)
         add("demo_"..entry.kind,3.4,entry.hero,nil,function()
+            shift=x
             plan=entry
             index()
-            landscape(plan,0,resolve,true)
+            landscape(plan,0,resolve,shift)
             for _,row in ipairs(plan.shots) do for _,b in ipairs(row.blocks) do
-                core.set_node(vec(b),{name=resolve(b[4]),param2=b[5]})
+                core.set_node(vec(b)+V(shift,0,0),{name=resolve(b[4]),param2=b[5]})
             end end
             mark("SCENE "..entry.kind)
-        end,3.2)
+        end,4.2)
+        -- Never reuse the client's cached map blocks from another subject.
+        timeline[#timeline].offset=x
     end
-    for _,entry in ipairs(plan.gallery) do showcase(entry) end
+    for i,entry in ipairs(plan.gallery) do showcase(entry,(i-1)*288) end
     core.after(2,shoot)
 end
 local function stage()
@@ -147,7 +159,7 @@ local function stage()
         end end
         mark("BUILT "..total)
         if plan.flows and #plan.flows>0 then
-            local running=core.find_nodes_in_area(V(-30,-6,-30),V(30,23,30),{"mcl_core:lava_flowing"})
+            local running=core.find_nodes_in_area(V(-7,0,-24),V(7,22,-4),{"mcl_core:lava_flowing"})
             mark("FLOWING "..#running)
         end
     end

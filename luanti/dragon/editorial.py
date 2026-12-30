@@ -1,14 +1,14 @@
 """Turn verified live takes into an educational cut and a short cut. All clock times are seconds."""
-import json, math, re
+import json, itertools, re
 from pathlib import Path
 from collections import Counter
 from catalog import Catalog
 
 def inspect(root):
     plan=json.loads((root/'program.json').read_text())
-    steps=plan['shots']
+    steps=plan.get('shots',[])
     catalog=Catalog(root/'catalog.json')
-    catalog.materials(plan)
+    for scene in plan.get('gallery',[plan]):catalog.materials(scene)
     log=(root/'timeline.log').read_text()
     zero=float((root/'zero').read_text())
     ranges={}
@@ -24,6 +24,10 @@ def inspect(root):
             ranges[opened]=(start,int(t)/1e6-zero)
             opened=None
     if not log.strip().endswith('DONE') or opened:raise ValueError('Incomplete capture')
+    if 'gallery' in plan:
+        expected=['demo_'+scene['kind'] for scene in plan['gallery']]
+        if list(ranges)!=expected:raise ValueError('Missing showcase take')
+        return plan,ranges,catalog
     count=sum(len(s['blocks']) for s in steps)
     if 'MISSING ' in log or int(re.search(r'BUILT (\d+)',log)[1])!=count:raise ValueError('World differs from plan')
     if plan.get('portal'):
@@ -35,6 +39,15 @@ def inspect(root):
     return plan,ranges,catalog
 
 def edits(plan,ranges,short):
+    if 'gallery' in plan:
+        reel=[]
+        for j,scene in enumerate(plan['gallery'],1):
+            key='demo_'+scene['kind']
+            a,b=ranges[key]
+            if b-a<3.18:raise ValueError('Short showcase take')
+            reel.append(dict(key=key,start=round(a+.5,3),frames=65,title=scene['title'],
+                note='',badge=f"BLOCKSAAZ    /    {j:02} OF {len(plan['gallery']):02}",n=0))
+        return reel
     chapters=plan['shots']
     portal=bool(plan.get('portal'))
     shots=[]
@@ -58,7 +71,13 @@ def edits(plan,ranges,short):
         if not short and portal:
             if j==1:
                 widths=[str(r*2+1) for i,r in enumerate(plan['portal']) if not i or plan['portal'][i-1]!=r]
-                cut('build1',2.8,'  /  '.join(widths),'Count the open spaces from bottom to top.','ROW WIDTHS',late=True)
+                # Change the overlay on a continuous shot. Replaying the last seconds rolls the build back.
+                rows=[f'{w*2+1} wide × {len(list(group))}' for w,group in itertools.groupby(plan['portal'])]
+                first=shots[-1]
+                if first['frames']>=145:
+                    first['frames']-=78
+                    shots.append(dict(first,start=round(first['start']+first['frames']/25,3),frames=78,
+                        title='   /   '.join(widths),note='Bottom to top      '+'     ·     '.join(rows),badge='OPENING   /   ROW WIDTHS'))
             if j==4:cut('detail1',2.84,'Light behind the brow','Leave a dark pupil so the eyes read from far away.','DETAIL',late=True)
             if j==6:cut('detail3',2.48)
             if j==8:cut('detail4',2.36)
@@ -67,10 +86,10 @@ def edits(plan,ranges,short):
         cut('ignite',2.36 if short else 3.7,skip=.22)
         cut('mouth',1.6 if short else 3.88)
         cut('approach',1.72 if short else 4.7,late=True)
-        cut('travel_nether',1.84 if short else 4.28,skip=.44)
+        cut('travel_nether',1.84 if short else 2.2,skip=1.92)
         cut('nether',1.6 if short else 3.52,'The return gate' if not short else '','A second frame links the two sides.' if not short else '','NETHER' if not short else '')
         cut('exit',1.25 if short else 2.78,late=True)
-        cut('travel_overworld',1.3 if short else 3.0,skip=.48)
+        cut('travel_overworld',1.3 if short else 2.32,skip=1.88)
     else:
         for i,_ in enumerate(plan.get('poses',[])):
             cut(f'detail{i+1}',2 if short else 3.92)

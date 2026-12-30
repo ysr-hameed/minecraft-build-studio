@@ -1,6 +1,7 @@
 -- A continuous set below and behind the build. Real lava, water and emissive nodes.
 local V=vector.new
-return function(plan,off,resolve,reset)
+return function(plan,off,resolve,shift)
+    shift=shift or 0
     local dim=off~=0
     local biome=dim and "nether" or plan.biome
     local hot=dim or biome=="caldera"
@@ -9,21 +10,16 @@ return function(plan,off,resolve,reset)
     local vm=VoxelManip()
     local r=dim and 47 or 83
     local base=dim and -6 or plan.surface
-    local lo,hi=vm:read_from_map(V(-r,off+math.min(-17,base-3),-r),V(r,off+51,r))
+    local lo,hi=vm:read_from_map(V(shift-r,off+math.min(-17,base-3),-r),V(shift+r,off+51,r))
     local area=VoxelArea:new{MinEdge=lo,MaxEdge=hi}
     local data=vm:get_data()
-    if reset then
-        local air=core.CONTENT_AIR
-        for i=1,#data do data[i]=air end
-
-    end
     local cache={}
     local function id(m)
         if not cache[m] then cache[m]=core.get_content_id(resolve(m)) end
         return cache[m]
     end
     local function fill(x,z,y,h,m)
-        local pos=area:index(x,y+off,z)
+        local pos=area:index(x+shift,y+off,z)
         local val=id(m)
         for j=y,h do data[pos]=val;pos=pos+area.ystride end
     end
@@ -31,6 +27,7 @@ return function(plan,off,resolve,reset)
     local rand=PseudoRandom(931+plan.seed%198161)
     local colors=hot and {"basalt","blackstone","deepslate","basalt_smooth","deepslate_cobbled"} or
         {"stone","andesite","stone","stone","cobble"}
+    local heights={}
     local level=hot and -7 or base
     local deep=math.min(-14,base-3)
     for z=-r,r do for x=-r,r do
@@ -55,6 +52,7 @@ return function(plan,off,resolve,reset)
             if d<30 then h=base end
         end
         h=math.max(deep,math.min(38,h))
+        heights[x*256+z]=h
         if not sky or d>37 then
             local mat=colors[1+math.abs(floor(x*.37+z*.19+w*2))%#colors]
             fill(x,z,deep,h,mat)
@@ -65,8 +63,28 @@ return function(plan,off,resolve,reset)
             elseif h>level and rand:next(1,19)==1 then fill(x,z,h,h,"magma") end
         end
     end end
+    -- Treelines and dunes have distinct profiles. Keep the camera side clear.
+    if biome=="mountain" or biome=="garden" then
+        local blossom=biome=="garden"
+        for i=1,92 do
+            local x,z=rand:next(-66,66),rand:next(8,57)
+            if math.abs(x)>31 or z>31 then
+                local y=heights[x*256+z]
+                local h=rand:next(5,blossom and 10 or 16)
+                for j=0,math.floor(h*.65) do
+                    local width=blossom and (j==0 and 2 or 4) or (j%4==3 and 1 or math.min(4,1+math.floor(j/2)))
+                    for a=-width,width do for b=-width,width do
+                        if a*a+b*b<=width*width then
+                            fill(x+a,z+b,y+h-j,y+h-j,blossom and "leaves_cherry_blossom" or "leaves_spruce")
+                        end
+                    end end
+                end
+                fill(x,z,y,y+h-2,blossom and "tree_cherry_blossom" or "tree_spruce")
+            end
+        end
+    end
     -- Irregular basalt spires at the perimeter. Never plant between lens and subject.
-    for i=1,(dim and 55 or 83) do
+    for i=1,(dim and 55 or (hot and 83 or 0)) do
         local x=rand:next(-r+5,r-5)
         local z=rand:next(-r+5,r-5)
         if (dim and math.abs(x)>9) or (not dim and (z>32 or (math.abs(x)>42 and z>-22))) then

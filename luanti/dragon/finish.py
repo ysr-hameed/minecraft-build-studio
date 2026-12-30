@@ -5,14 +5,30 @@ from concurrent.futures import ThreadPoolExecutor
 from editorial import inspect,edits
 from graphics import card
 from sound import soundtrack
+from quality import settle,verify
 
 def ff(*args):
     sp.run(['ffmpeg','-loglevel','error','-nostdin','-y',*map(str,args)],check=True)
 
+def chapters(tmp,plan,edl):
+    meta=[';FFMETADATA1','artist=BlockSaaz','title='+plan['title'],
+        'comment=Original creative-mode build recorded in Luanti with Mineclonia. https://mineclonia.net']
+    at=0
+    for i,cut in enumerate(edl):
+        if not i or (cut['n'] and cut['key']!=edl[i-1]['key']) or cut['key'] in ('ignite','travel_nether','finish') or 'gallery' in plan:
+            if i:meta.insert(-1,'END='+str(at))
+            name=cut['title'] or dict(ignite='Ignition',travel_nether='Nether and back',finish='Final reveal')[cut['key']]
+            meta+=['[CHAPTER]','TIMEBASE=1/25','START='+str(at),'title='+name]
+        at+=cut['frames']
+    meta.insert(-1,'END='+str(at))
+    (tmp/'chapters').write_text('\n'.join(meta)+'\n')
+
 def render(root,dest):
     plan,ranges,db=inspect(root)
-    short=plan['portrait']
+    short=plan.get('portrait',False)
+    if 'gallery' in plan:plan.update(title='BlockSaaz studio tour',seed=0)
     edl=edits(plan,ranges,short)
+    settle(root,plan,edl)
     dest=dest.resolve()
     dest.parent.mkdir(exist_ok=True,parents=True)
     (root/'cuts.json').write_text(json.dumps(edl,indent=1))
@@ -32,12 +48,11 @@ def render(root,dest):
         with ThreadPoolExecutor(max_workers=2) as pool:cuts=list(pool.map(segment,enumerate(edl)))
         (tmp/'list').write_text(''.join(cuts))
         soundtrack(tmp/'track.wav',plan,edl,short)
-        ff('-f','concat','-safe',0,'-i',tmp/'list','-i',tmp/'track.wav','-map','0:v','-map','1:a','-c:v','copy','-c:a','aac','-b:a','192k','-movflags','+faststart',dest)
+        # Native chapter navigation for viewers who want to repeat a construction step.
+        chapters(tmp,plan,edl)
+        ff('-f','concat','-safe',0,'-i',tmp/'list','-i',tmp/'track.wav','-f','ffmetadata','-i',tmp/'chapters','-map_metadata','2','-map_chapters','2','-map','0:v','-map','1:a','-c:v','copy','-c:a','aac','-b:a','192k','-movflags','+faststart',dest)
     frames=sum(r['frames'] for r in edl)
-    streams=json.loads(sp.check_output(['ffprobe','-v','error','-show_streams','-of','json',dest]))['streams']
-    v,a=streams
-    assert (v['width'],v['height'])==((1080,1920) if short else (1920,1080))
-    assert abs(float(a['duration'])-float(v['duration']))<.10 and a['codec_name']=='aac'
-    assert int(v['nb_frames'])==frames
-    print(dest,frames/25,'s',flush=True)
+    report=verify(dest,short,frames)
+    (root/'quality.json').write_text(json.dumps(report,indent=2))
+    print(dest,report,flush=True)
 if __name__=='__main__':render(Path(sys.argv[1]).resolve(),Path(sys.argv[2]))
