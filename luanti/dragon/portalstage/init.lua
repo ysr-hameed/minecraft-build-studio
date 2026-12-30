@@ -44,7 +44,7 @@ local function test()
         end end
     end
     camera(V(2,6,-19),V(0,6,0))
-    core.after(4,function()
+    core.after(7,function()
         assert(mcl_portals.light_nether_portal(V(0,ny+1,0)))
         assert(mcl_portals.light_nether_portal(V(0,1,0)))
         mark("lit")
@@ -63,7 +63,7 @@ local function test()
         end
         wait(0)
     end
-    core.after(7,function()
+    core.after(12,function()
         enter(0,"nether",function()
             enter(ny,"overworld",function() mark("DONE") end)
         end)
@@ -72,5 +72,5 @@ end
 core.register_on_joinplayer(function(p)
     player=p
     core.set_timeofday(.38)
-    core.after(1,test)
+    core.after(5,test)
 end)

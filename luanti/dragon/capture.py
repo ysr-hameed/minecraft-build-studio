@@ -9,6 +9,11 @@ shutil.copytree('portalstage',world/'worldmods/portalstage')
 (world/'world.mt').write_text('gameid = mineclonia\nbackend = sqlite3\nplayer_backend = sqlite3\nauth_backend = sqlite3\nmod_storage_backend = sqlite3\ncreative_mode = true\nenable_damage = false\n')
 conf=Path('../run.conf').read_text().replace('screen_w = 1280','screen_w = 1920').replace('screen_h = 720','screen_h = 1080').replace('enable_fog = true','enable_fog = false').replace('viewing_range = 60','viewing_range = 90')
 conf+='''\nmg_name = singlenode
+mcl_singlenode_mapgen = false
+mcl_mobs_spawn = false
+mobs_spawn = false
+enable_bloom = true
+bloom_intensity = 0.14
 mcl_enable_music = false
 mcl_mobspawning = false
 enable_weather = false
