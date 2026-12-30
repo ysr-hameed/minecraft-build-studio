@@ -33,7 +33,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        layout: [landscape, portrait]
+        # Include a real 17-scene catalogue review on requested preview pushes.
+        layout: ${{ fromJSON(contains(github.event.head_commit.message, '[tour]') && '["landscape","portrait","gallery"]' || '["landscape","portrait"]') }}
     timeout-minutes: 20
     env:
       LAYOUT: ${{ matrix.layout }}
@@ -60,6 +61,7 @@ jobs:
         run: |
           size=1920x1080
           if [ "$LAYOUT" = portrait ]; then size=1080x1920; fi
+          if [ "$LAYOUT" = gallery ]; then unset PAIR_DIR; export TOPIC=gallery; fi
           xvfb-run -a -s "-screen 0 ${size}x24" python3 -u capture.py
       - name: Validate both layouts against the live catalog
         working-directory: luanti/dragon
@@ -67,7 +69,9 @@ jobs:
       - name: Edit, decode and verify native footage
         working-directory: luanti/dragon
         run: |
-          if [ "$LAYOUT" = portrait ]; then
+          if [ "$LAYOUT" = gallery ]; then
+            python3 finish.py out out/BlockSaaz-Studio-Tour.mp4
+          elif [ "$LAYOUT" = portrait ]; then
             python3 finish.py out out/Short.mp4
           else
             python3 finish.py out out/Tutorial.mp4

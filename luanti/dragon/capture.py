@@ -26,7 +26,9 @@ else:
 shutil.copy(world/"program.json",out)
 shutil.copytree('portalstage',world/'worldmods/portalstage')
 (world/'world.mt').write_text('gameid = mineclonia\nbackend = sqlite3\nplayer_backend = sqlite3\nauth_backend = sqlite3\nmod_storage_backend = sqlite3\ncreative_mode = true\nenable_damage = false\n')
-conf=Path('../run.conf').read_text().replace('screen_w = 1280','screen_w = 1920').replace('screen_h = 720','screen_h = 1080').replace('enable_fog = true','enable_fog = false').replace('viewing_range = 60','viewing_range = 90')
+# The widest lenses sit over 80 nodes from the centre. Stream the far ridge
+# as well as the subject, otherwise trees can be drawn above missing ground.
+conf=Path('../run.conf').read_text().replace('screen_w = 1280','screen_w = 1920').replace('screen_h = 720','screen_h = 1080').replace('viewing_range = 60','viewing_range = 166')
 conf+='''\nmg_name = singlenode
 mcl_singlenode_mapgen = false
 mcl_mobs_spawn = false
@@ -41,7 +43,8 @@ mcl_show_welcome_message = false
 enable_clouds = false
 mip_map = true
 trilinear_filter = true
-max_block_send_distance = 7
+fog_start = 0.70
+max_block_send_distance = 11
 max_block_generate_distance = 7
 server_side_occlusion_culling = false
 full_block_send_enable_min_time_from_building = 0
