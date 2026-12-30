@@ -1,0 +1,79 @@
+name: Check wide district camera
+on:
+  push:
+    branches: [main]
+    paths: [luanti/record.py]
+  workflow_dispatch:
+    inputs:
+      run:
+        description: Run ID for the matching blueprint
+        required: true
+permissions:
+  actions: read
+  contents: read
+jobs:
+  portrait:
+    if: >-
+      github.repository == 'ysr-hameed/minecraft-build-studio' && github.ref == 'refs/heads/main' &&
+      (github.event_name == 'workflow_dispatch' || github.event.head_commit.message == 'Keep wide district reveals clear in both video formats')
+    runs-on: ubuntu-24.04
+    container: debian:trixie
+    timeout-minutes: 12
+    env:
+      JUNIPER_LAYOUT: portrait
+      JUNIPER_STYLE: grove
+      JUNIPER_SKIN: ranger
+      JUNIPER_BUILDER: ember
+      LP_NUM_THREADS: 3
+      LIBGL_ALWAYS_SOFTWARE: '1'
+      SOURCE_RUN: ${{ inputs.run || '52673589187' }}
+    steps:
+      - run: |
+          apt-get update -qq
+          apt-get install -y --no-install-recommends ca-certificates curl git luanti xvfb xauth x11-xkb-utils fonts-dejavu-core libgl1-mesa-dri ffmpeg nodejs python3-numpy python3-pil
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          run-id: ${{ env.SOURCE_RUN }}
+          github-token: ${{ github.token }}
+          name: blueprint-${{ env.SOURCE_RUN }}
+          path: luanti
+      - name: Film final placements and all three views in the game client
+        working-directory: luanti
+        run: |
+          node art.cjs
+          python3 - <<'PY'
+          import build, parallel, json, os, sys, subprocess
+          from pathlib import Path
+          doc=json.loads(Path('Blueprint.json').read_text())
+          assert doc['recording']['run_id']==os.environ['SOURCE_RUN'] and doc['daily']['composition']
+          # Capture only the tail of this blueprint, including the entire water simulation.
+          def tail(doc,parts):
+              shots=doc['direction']['shots']
+              last=max(i for i,s in enumerate(shots) if 'first' in s)
+              start=next((i for i,s in enumerate(shots[:last+1]) if any(
+                  c['item']=='water_bucket' for c in doc['clicks'][s['first']-1:s['last']])),last)
+              return [0,max(1,start-1),len(shots)]
+          parallel.bounds=tail
+          sys.argv=['build.py','--blueprint','Blueprint.json','--out','result','--part','1','--parts','2']
+          build.run()
+          root=Path('result/World')
+          assert 'enable_fog = false' in (root/'view.conf').read_text()
+          rows=json.loads((root/'ranges.json').read_text())
+          shots=json.loads((root/'shot.json').read_text())['shots'][-len(rows):]
+          for shot,row in zip(shots,rows):
+              if 'hero' not in shot: continue
+              name=shot['label']
+              assert name in ('Preview','Courtyard','Lanterns')
+              subprocess.run(['ffmpeg','-v','error','-ss',str(row[2]),'-i',str(root/'raw.mkv'),
+                  '-t',str(row[3]-row[2]),'-an','-c:v','libx264','-crf','16','-preset','veryfast',name+'.mp4'],check=True)
+              print(name,row[3]-row[2])
+          PY
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: district-camera
+          path: luanti/*.mp4
+          retention-days: 2
+          if-no-files-found: error

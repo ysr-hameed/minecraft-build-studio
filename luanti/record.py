@@ -11,7 +11,10 @@ def capture(world,take,engine,part=0,parts=1):
     shutil.copytree(here/'film',world/'worldmods/film')
     shutil.copytree(here/"juniper",world/"worldmods/juniper")
     shutil.copyfile(here/'run.conf',world/'view.conf')
-    if json.loads(take.read_bytes()).get('direction',{}).get('alpine'):
+    doc=json.loads(take.read_bytes())
+    # A tall crop needs a much more distant camera to show a whole district.
+    # In the default 60-block view fog already starts near 41 blocks.
+    if doc.get('direction',{}).get('alpine') or doc.get('daily',{}).get('composition'):
         view=world/'view.conf'
         view.write_text(view.read_text().replace('viewing_range = 60','viewing_range = 112').replace('enable_fog = true','enable_fog = false'))
     if PORTRAIT:
@@ -21,7 +24,6 @@ def capture(world,take,engine,part=0,parts=1):
         with (world/'view.conf').open('a') as f:
             f.write('\nmip_map = true\ntrilinear_filter = true\nambient_occlusion_gamma = 1.05\ntone_mapping = true\nfog_start = 0.68\n')
     shutil.copyfile(take,world/'take.json')
-    doc=json.loads(take.read_bytes())
     shots=compose(doc)
     if parts>1:
         from parallel import window
