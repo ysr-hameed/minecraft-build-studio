@@ -38,8 +38,8 @@ function draw(){
  ctx.clearRect(0,0,g.width,g.height);ctx.fillStyle='#b9c1db';ctx.font='23px monospace';ctx.textAlign='center';
  for(let x=0;x<dx;x++){
  if((x+xmin)%5===0)ctx.fillText(x+xmin,ox+(x+.5)*cell,oz-15);
- for(let z=0;z<dz;z++){ctx.strokeStyle=x+xmin===0||z+zmin===0?'#636f90':'#252d41';ctx.strokeRect(ox+x*cell,oz+z*cell,cell,cell);
- if(x===0&&(z+zmin)%5===0)ctx.fillText(z+zmin,ox-34,oz+(z+.5)*cell+8)}
+ for(let z=0;z<dz;z++){const worldZ=zmax-z;ctx.strokeStyle=x+xmin===0||worldZ===0?'#636f90':'#252d41';ctx.strokeRect(ox+x*cell,oz+z*cell,cell,cell);
+ if(x===0&&worldZ%5===0)ctx.fillText(worldZ,ox-34,oz+(z+.5)*cell+8)}
  }
  for(const layer of (el('below').checked?[level-1,level]:[level])){
  ctx.globalAlpha=layer===level?1:.16;
