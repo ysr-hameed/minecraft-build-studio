@@ -71,6 +71,8 @@ def repair(vid, image):
             return
         if job.get('status')=='failed':
             reason=str(job.get('error','')).lower()
+            reason=re.sub(r'https?://[^\s]+|[a-zA-Z0-9_=-]{18,}|[\w.-]+@[\w.-]+','[redacted]',reason)
+            print('Edit diagnostic',re.sub('[^a-z0-9 .,:_-]',' ',reason)[:350])
             if any(k in reason for k in ('verif','eligible','permission','forbidden','authorized','custom thumbnail')):
                 raise b.Stop('YouTube declined custom thumbnail access. Check channel eligibility.')
             raise b.Stop('Zernio thumbnail edit failed. Inspect the post edit in Zernio.')
