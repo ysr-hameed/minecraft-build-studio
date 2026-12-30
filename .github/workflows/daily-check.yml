@@ -27,6 +27,8 @@ on:
       - luanti/social.py
       - luanti/blocksaaz.py
       - luanti/test_blocksaaz.py
+      - luanti/cover_check.py
+      - luanti/test_cover_check.py
       - .github/workflows/blocksaaz.yml
 permissions:
   contents: read
@@ -48,7 +50,7 @@ jobs:
         env:
           JUNIPER_STYLE: grove
         run: |
-          python3 -m unittest test_daily test_blocksaaz test_novelty test_thumbnail test_reliability test_production test_series_trigger
+          python3 -m unittest test_daily test_blocksaaz test_novelty test_thumbnail test_reliability test_production test_series_trigger test_cover_check
           python3 daily.py
           if [ -f Blueprint.json ]; then
             python3 delivery.py stamp

@@ -3,6 +3,7 @@ import hashlib
 import io
 import json
 import re
+import os
 import sys
 import time
 import uuid
@@ -30,8 +31,6 @@ def check(vid, ref):
                 if remote.width*3==remote.height*4:
                     pad=remote.height//8
                     remote=remote.crop((0,pad,remote.width,remote.height-pad))
-                if len(sys.argv)>4 and sys.argv[4]=='audit':
-                    Path('YouTube-live.jpg').write_bytes(source)
                 score=difference(ref,remote)
                 print('YouTube cover',size,'mean channel difference',round(score,2))
                 return score
@@ -56,14 +55,15 @@ def repair(vid, image):
     pid=matches[0]['id']
     b.ensure(re.fullmatch('[a-zA-Z0-9_-]+',pid),'Invalid post reference')
     post=b.api(b.ZERNIO+'posts/'+pid,key)
-    def report(label, data):
-        if not isinstance(data,dict):return
-        print(label,','.join(k for k in data if re.fullmatch('[A-Za-z_]{1,42}',k)))
-        terms='thumbnail verification permission verify denied forbidden refused unauthorized eligible invalid channel credentials authentication failed skipped quota expired scope insufficient unsupported forbidden phone disabled access allowed authorization customThumbnail upload image limit missing notAllowed'.lower().split()
-        fragments=[str(v).lower() for k,v in data.items() if re.search('error|fail|reason|warning|detail|message|issue|result|diagnostic|code',k,re.I)]
-        print(label,'diagnostic terms',sorted({w for w in terms if any(w in t for t in fragments)}))
-    report('Post',post)
-    report('Destination',post.get('platforms',[{}])[0])
+    # Recheck the specific post just before the edit. Refuse a channel,
+    # destination or video mismatch even when the list entry was valid.
+    destinations=post.get('platforms') or []
+    b.ensure(len(destinations)==1,'Ambiguous tutorial destination')
+    dest=destinations[0]
+    b.ensure(post.get('status')=='published' and dest.get('status')=='published'
+             and dest.get('platform')=='youtube' and dest.get('accountId')==account
+             and b.youtube_id(dest.get('platformPostUrl') or '')==vid,
+             'Published tutorial changed; inspect manually')
     media=post.get('mediaItems') or []
     b.ensure(len(media)==1 and media[0].get('type')=='video','Unexpected media')
     url=media[0].get('thumbnail') or ''
@@ -81,10 +81,9 @@ def repair(vid, image):
             print('YouTube cover edit accepted.')
             return
         if job.get('status')=='failed':
-            job=b.api(b.ZERNIO+'jobs/'+jid,key)
-            report('Edit',job)
-            report('Result',job.get('result'))
-            report('Failure',job.get('failure'))
+            reason=str(job.get('errors') or job.get('error') or '').lower()
+            if any(k in reason for k in ('forbidden','permission','not authorized','verif')):
+                raise b.Stop('YouTube thumbnail permission denied. Check Intermediate features and Zernio authorization.')
             raise b.Stop('Zernio thumbnail edit failed. Inspect the post edit in Zernio.')
         time.sleep(5)
         job=b.api(b.ZERNIO+'jobs/'+jid,key)
@@ -96,13 +95,14 @@ def main(vid,path,digest):
     b.ensure(hashlib.sha256(raw).hexdigest()==digest,'Incorrect tutorial artwork')
     ref=Image.open(io.BytesIO(raw))
     b.ensure(ref.size==(1280,720),'Unexpected thumbnail dimensions')
-    for wait in (0,15):
+    for wait in (0,30,60):
         time.sleep(wait)
         score=check(vid,ref)
         if score is not None and score<13:
             print('Confirmed public tutorial artwork',vid)
             return
     b.ensure(score is not None and score>23,'Public cover could not be verified; no edit attempted')
+    b.ensure(os.getenv('BLOCKSAAZ_PUBLISH')=='zernio','Direct upload cover mismatch. Check YouTube Studio.')
     repair(vid,raw)
     for wait in (10,25,45):
         time.sleep(wait)
@@ -113,7 +113,22 @@ def main(vid,path,digest):
     raise b.Stop('Cover edit accepted but public image has not refreshed.')
 
 
+def verify_current():
+    from series_trigger import series_event
+    b.ensure(series_event() and os.getenv('GITHUB_REF')=='refs/heads/main'
+             and os.getenv('GITHUB_REPOSITORY')==b.REPO,'Expected the daily workflow on main')
+    vid=b.youtube_id(os.environ['TUTORIAL_LINK'])
+    root=Path('Studio')
+    receipt=json.loads((root/'Novelty.json').read_text())
+    b.ensure(receipt['run_id']==os.environ['GITHUB_RUN_ID'] and receipt['status']=='ready',
+             'Artwork belongs to another recording')
+    main(vid,root/'Thumbnail.jpg',receipt['files']['Thumbnail.jpg'])
+
+
 if __name__=='__main__':
-    try:main(*sys.argv[1:4])
-    except b.Stop as exc:sys.exit(str(exc))
-    except Exception as exc:sys.exit('Cover check interrupted: '+type(exc).__name__)
+    try:
+        verify_current()
+    except b.Stop as exc:
+        sys.exit(str(exc))
+    except Exception as exc:
+        sys.exit('Cover check interrupted: '+type(exc).__name__)

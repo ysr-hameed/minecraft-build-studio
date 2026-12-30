@@ -162,6 +162,7 @@ class DailyDiversity(TestCase):
         archive=dict(builds=[dict(kind=k) for k in ('library','lighthouse','pagoda')])
         previous=['library','lighthouse','pagoda']
         used=set()
+        pairs=[]
         with redirect_stdout(io.StringIO()):
             for n in range(730):
                 day=DAY+dt.timedelta(days=n)
@@ -171,6 +172,11 @@ class DailyDiversity(TestCase):
                 self.assertNotIn(opt['kind'],previous[-daily.COOLDOWN:])
                 self.assertNotIn(opt['composition'],used)
                 self.assertFalse(set(opt['composition'].split('+')) & {'treehouse','lodge','archive','depot','hangar','conservatory'})
+                pair=frozenset((opt['kind'],opt['partner']))
+                self.assertNotIn(pair,pairs[-daily.PAIR_COOLDOWN:])
+                self.assertIn(opt['partner'],opt['composition'].split('+'))
+                pairs.append(pair)
+                opt['headline']=' & '.join(daily.districts.SUBJECTS[k][0] for k in (opt['kind'],opt['partner']))
                 used.add(opt['composition'])
                 previous.append(opt['kind'])
                 archive['builds'].append(opt)

@@ -464,7 +464,10 @@ def build(spec):
     rooms['Main walk'] = [0,0,end-1]
     kind = spec['kind']
     label, feature, _ = SUBJECTS[kind]
-    companion = SUBJECTS[next((k for k,*_ in lots[1:] if k in SUBJECTS[kind][2].split()),lots[1][0])][0]
+    partner = spec.get('partner') or next((k for k,*_ in lots[1:] if k in SUBJECTS[kind][2].split()),lots[1][0])
+    if partner not in {k for k,*_ in lots[1:]}:
+        raise ValueError('The visible companion must be in the build')
+    companion = SUBJECTS[partner][0]
     title = f'{label} & {companion} with {feature.title()}'
     brief = dict(concept=f'{label} with {feature} and {len(lots)-1} connected builds.',
                  approach='Follow the central walk and turn at the paved branches.',

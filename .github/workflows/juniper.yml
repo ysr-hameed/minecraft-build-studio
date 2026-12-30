@@ -308,6 +308,14 @@ jobs:
           test -s Studio/Review.txt
           test -s Studio/Tutorial.srt
           test -s Studio/Credits.txt
+      - name: Save the exact tutorial cover separately
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: Tutorial-cover-${{ github.run_id }}
+          path: Studio/Thumbnail.jpg
+          overwrite: true
+          retention-days: 14
+          if-no-files-found: error
       - name: Prepare daily YouTube and Instagram drafts
         if: needs.plan.outputs.release == 'true' || inputs.build == 'daily'
         env:
@@ -429,3 +437,38 @@ jobs:
         env:
           HISTORY_TOKEN: ${{ github.token }}
         run: python3 luanti/novelty.py published
+
+  cover:
+    needs: [published, tutorial]
+    if: >-
+      !cancelled() && needs.published.result == 'success' &&
+      needs.tutorial.result == 'success' && needs.tutorial.outputs.link != '' &&
+      (vars.BLOCKSAAZ_YT_VISIBILITY || 'public') == 'public'
+    permissions:
+      contents: read
+      actions: read
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    # Cover problems must not trigger a video retry or block tomorrow's recording.
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: Studio-${{ github.run_id }}
+          path: Studio
+      - name: Install image comparison support
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq python3-pil
+      - name: Verify the public cover and attempt one thumbnail-only correction
+        env:
+          BLOCKSAAZ_PUBLISH: ${{ vars.BLOCKSAAZ_PUBLISH || 'zernio' }}
+          ZERNIO_API_KEY: ${{ (vars.BLOCKSAAZ_PUBLISH || 'zernio') == 'zernio' && secrets.ZERNIO_API_KEY || '' }}
+          TUTORIAL_LINK: ${{ needs.tutorial.outputs.link }}
+        run: python3 luanti/cover_check.py
+      - name: Flag thumbnail issues separately
+        if: failure()
+        run: |
+          echo '::warning::The videos were published. Review the public thumbnail and YouTube permissions. Do not resend the videos.'
+          echo 'Cover not confirmed. The original JPEG is in Tutorial-cover. Check Intermediate features in YouTube Studio and the connected Zernio account.' >> "$GITHUB_STEP_SUMMARY"

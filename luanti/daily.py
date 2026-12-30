@@ -19,6 +19,7 @@ ROOT = Path(__file__).resolve().parent
 FEATURES = {**{k:v[3] for k,v in DESIGNS.items()}, **{k:v[1] for k,v in districts.SUBJECTS.items()}}
 KINDS = tuple(FEATURES)
 COOLDOWN = 12
+PAIR_COOLDOWN = 90
 # Templates for homes and conventional buildings remain available for custom requests.
 FAMILIES = {
     'creatures': ('dragon','kraken','butterfly'),
@@ -164,6 +165,14 @@ def candidates(day, spec, archive):
     scores = spec.get('research',{}).get('scores',{})
     others.sort(key=lambda k:(recent.count(k),-scores.get(k,0)))
     used = {r.get('composition') for r in rows}
+    # Prefer a new pair of visible subjects. Reversing their order is still
+    # the same headline. A secondary can only come from the actual plan.
+    pairs = {frozenset(r['headline'].split(' & ')) for r in rows[-PAIR_COOLDOWN:] if r.get('headline')}
+    frequencies = {}
+    for row in rows:
+        if row.get('headline'):
+            pair = frozenset(row['headline'].split(' & '))
+            frequencies[pair] = frequencies.get(pair,0)+1
     previous_sets = [set(r['composition'].split('+')) for r in rows[-3:] if 'composition' in r]
     # Multiple passes over the subjects allow a fresh site after an occlusion.
     for attempt in range(12):
@@ -182,8 +191,16 @@ def candidates(day, spec, archive):
                         or (attempt<5 and any(len(members & old)>1 for old in previous_sets))
                         or (attempt<9 and any(len(members & old)>2 for old in previous_sets))):
                     continue
+                label,_,related = districts.SUBJECTS[kind]
+                partners = []
+                for name,_,_,radius,height in lots[1:]:
+                    pair = frozenset((label,districts.SUBJECTS[name][0]))
+                    if pair not in pairs:
+                        partners.append((frequencies.get(pair,0),name not in related.split(),-radius,-height,name))
+                if not partners:
+                    continue
                 used.add(key)
-                option.update(seed=seed,composition=key,shape=[list(p) for p in lots])
+                option.update(seed=seed,composition=key,shape=[list(p) for p in lots],partner=min(partners)[-1])
                 option.pop('mirror',None)
             elif attempt:
                 continue
@@ -215,7 +232,7 @@ def plan(day):
             raw=build(option)
             if option.get('composition'):
                 option['headline'] = raw['title'].split(' with ')[0]
-                if any(r.get('headline') == option['headline'] for r in archive['builds'][-28:]):
+                if any(r.get('headline') == option['headline'] for r in archive['builds'][-PAIR_COOLDOWN:]):
                     continue
             if 'steps' in raw and not 30 <= len(raw['steps']) <= 64:
                 continue
