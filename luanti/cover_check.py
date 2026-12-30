@@ -24,11 +24,14 @@ def check(vid, ref):
     for size in ['maxresdefault','hqdefault']:
         try:
             with urlopen('https://i.ytimg.com/vi/'+vid+'/'+size+'.jpg',timeout=12) as f:
-                remote=Image.open(io.BytesIO(f.read(5_000_000)))
+                source=f.read(5_000_000)
+                remote=Image.open(io.BytesIO(source))
                 if remote.width < 320: continue
                 if remote.width*3==remote.height*4:
                     pad=remote.height//8
                     remote=remote.crop((0,pad,remote.width,remote.height-pad))
+                if len(sys.argv)>4 and sys.argv[4]=='audit':
+                    Path('YouTube-live.jpg').write_bytes(source)
                 score=difference(ref,remote)
                 print('YouTube cover',size,'mean channel difference',round(score,2))
                 return score
@@ -53,6 +56,14 @@ def repair(vid, image):
     pid=matches[0]['id']
     b.ensure(re.fullmatch('[a-zA-Z0-9_-]+',pid),'Invalid post reference')
     post=b.api(b.ZERNIO+'posts/'+pid,key)
+    def report(label, data):
+        if not isinstance(data,dict):return
+        print(label,','.join(k for k in data if re.fullmatch('[A-Za-z_]{1,42}',k)))
+        terms='thumbnail verification permission verify denied forbidden refused unauthorized eligible invalid channel credentials authentication failed skipped quota expired scope insufficient unsupported forbidden phone disabled access allowed authorization customThumbnail upload image limit missing notAllowed'.lower().split()
+        fragments=[str(v).lower() for k,v in data.items() if re.search('error|fail|reason|warning|detail|message|issue|result|diagnostic|code',k,re.I)]
+        print(label,'diagnostic terms',sorted({w for w in terms if any(w in t for t in fragments)}))
+    report('Post',post)
+    report('Destination',post.get('platforms',[{}])[0])
     media=post.get('mediaItems') or []
     b.ensure(len(media)==1 and media[0].get('type')=='video','Unexpected media')
     url=media[0].get('thumbnail') or ''
@@ -70,11 +81,10 @@ def repair(vid, image):
             print('YouTube cover edit accepted.')
             return
         if job.get('status')=='failed':
-            reason=str(job.get('error','')).lower()
-            reason=re.sub(r'https?://[^\s]+|[a-zA-Z0-9_=-]{18,}|[\w.-]+@[\w.-]+','[redacted]',reason)
-            print('Edit diagnostic',re.sub('[^a-z0-9 .,:_-]',' ',reason)[:350])
-            if any(k in reason for k in ('verif','eligible','permission','forbidden','authorized','custom thumbnail')):
-                raise b.Stop('YouTube declined custom thumbnail access. Check channel eligibility.')
+            job=b.api(b.ZERNIO+'jobs/'+jid,key)
+            report('Edit',job)
+            report('Result',job.get('result'))
+            report('Failure',job.get('failure'))
             raise b.Stop('Zernio thumbnail edit failed. Inspect the post edit in Zernio.')
         time.sleep(5)
         job=b.api(b.ZERNIO+'jobs/'+jid,key)
@@ -104,6 +114,6 @@ def main(vid,path,digest):
 
 
 if __name__=='__main__':
-    try:main(*sys.argv[1:])
+    try:main(*sys.argv[1:4])
     except b.Stop as exc:sys.exit(str(exc))
     except Exception as exc:sys.exit('Cover check interrupted: '+type(exc).__name__)

@@ -8,7 +8,7 @@ permissions:
   actions: read
 jobs:
   verify:
-    if: github.repository == 'ysr-hameed/minecraft-build-studio' && github.event.head_commit.message == 'Diagnose Red Pagoda cover refusal'
+    if: github.repository == 'ysr-hameed/minecraft-build-studio' && github.event.head_commit.message == 'Inspect thumbnail status and retain the live comparison'
     runs-on: ubuntu-24.04
     timeout-minutes: 7
     steps:
@@ -25,4 +25,11 @@ jobs:
       - name: Verify existing video and repair only the missing cover
         env:
           ZERNIO_API_KEY: ${{ secrets.ZERNIO_API_KEY }}
-        run: python3 luanti/cover_check.py V25EjW1LiRI Studio/Thumbnail.jpg 864c869b355508ba3f00c6bd01e52c79b85e6e27276d94960fba31f901d06522
+        run: python3 luanti/cover_check.py V25EjW1LiRI Studio/Thumbnail.jpg 864c869b355508ba3f00c6bd01e52c79b85e6e27276d94960fba31f901d06522 audit
+      - name: Retain public comparison
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: public-cover
+          path: YouTube-live.jpg
+          retention-days: 1
