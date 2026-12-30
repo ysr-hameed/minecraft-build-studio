@@ -1,0 +1,28 @@
+name: Check Red Pagoda tutorial artwork
+on:
+  push:
+    paths: [.github/workflows/cover-audit.yml]
+    branches: [main]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  verify:
+    if: github.repository == 'ysr-hameed/minecraft-build-studio' && github.event.head_commit.message == 'Verify the December 30 Red Pagoda tutorial cover'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 7
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: Studio-52670733501
+          run-id: 52670733501
+          github-token: ${{ github.token }}
+          path: Studio
+      - run: python3 -c 'import PIL' || (sudo apt-get update -qq && sudo apt-get install -y python3-pil)
+      - name: Verify existing video and repair only the missing cover
+        env:
+          ZERNIO_API_KEY: ${{ secrets.ZERNIO_API_KEY }}
+        run: python3 luanti/cover_check.py V25EjW1LiRI Studio/Thumbnail.jpg 864c869b355508ba3f00c6bd01e52c79b85e6e27276d94960fba31f901d06522
