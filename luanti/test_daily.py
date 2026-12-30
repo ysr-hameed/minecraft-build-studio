@@ -62,8 +62,9 @@ class DailyTests(TestCase):
                         ('Windmill','2026-12-05T00:00:00Z',30)]],now)
         self.assertEqual(r['matched'],2)
         self.assertNotIn('library',r['scores'])
-        self.assertEqual(daily.brief(DAY,r)['kind'],'castle')
-        self.assertEqual(daily.brief(DAY,r,['castle'])['kind'],'windmill')
+        self.assertNotIn(daily.brief(DAY,r)['kind'],daily.DESIGNS)
+        self.assertNotIn(daily.brief(DAY,r,['castle'])['kind'],daily.DESIGNS)
+        self.assertEqual(daily.brief(DAY,{'scores':{'dragon':2,'villa':500}})['kind'],'dragon')
         self.assertIn(daily.brief(DAY)['kind'],daily.KINDS)
 
     @mock.patch.dict(os.environ,COARENA_API_KEY='test-only',COARENA_MODEL='')
@@ -77,7 +78,7 @@ class DailyTests(TestCase):
         self.assertEqual(daily.brief(DAY)['source'],'local')
         self.assertEqual(request.call_args.args[2]['model'],b)
         models['data'][0]['pricing']['completion']='0'
-        request.side_effect=[models,TimeoutError(),answer(dict(kind='villa',roof='red',wall='oak',yard='pond'))]
+        request.side_effect=[models,TimeoutError(),answer(dict(kind='dragon',roof='red',wall='oak',yard='pond'))]
         self.assertEqual(daily.brief(DAY)['source'],b)
         request.side_effect=TimeoutError()
         self.assertEqual(daily.brief(DAY)['source'],'local')
@@ -151,3 +152,35 @@ class DailyTests(TestCase):
         self.assertEqual(sheet.count(NOTICE),3)
         doc['clicks'].pop()
         self.assertNotIn('Minecraft',json.dumps(drafts(doc,edit,edit)))
+
+
+class DailyDiversity(TestCase):
+    @mock.patch.dict(os.environ,COARENA_API_KEY='')
+    def test_house_only_feeds_and_model_cannot_override_rotation(self):
+        from contextlib import redirect_stdout
+        import io
+        archive=dict(builds=[dict(kind=k) for k in ('library','lighthouse','pagoda')])
+        previous=['library','lighthouse','pagoda']
+        used=set()
+        with redirect_stdout(io.StringIO()):
+            for n in range(730):
+                day=DAY+dt.timedelta(days=n)
+                spec=daily.brief(day,{'scores':{'villa':5000,'cottage':1000,'dragon':99}},previous)
+                opt=next(daily.candidates(day,spec,archive))
+                self.assertIn(opt['kind'],daily.CATEGORY)
+                self.assertNotIn(opt['kind'],previous[-daily.COOLDOWN:])
+                self.assertNotIn(opt['composition'],used)
+                self.assertFalse(set(opt['composition'].split('+')) & {'treehouse','lodge','archive','depot','hangar','conservatory'})
+                used.add(opt['composition'])
+                previous.append(opt['kind'])
+                archive['builds'].append(opt)
+        self.assertEqual(set(previous[3:]),set(daily.CATEGORY))
+
+    def test_community_titles_supply_only_aggregate_signals(self):
+        from io import BytesIO
+        rss=b'<rss><channel><item><title>Giant submarine</title><pubDate>Wed, 30 Dec 2026 02:00:00 GMT</pubDate></item></channel></rss>'
+        with mock.patch('trends.urlopen',return_value=BytesIO(rss)):
+            rows=trends.community('https://example.org/feed')
+        result=trends.rank([rows],dt.datetime(2026,12,30,3,tzinfo=dt.timezone.utc))
+        self.assertGreater(result['scores']['submarine'],0)
+        self.assertNotIn('Giant submarine',json.dumps(result))

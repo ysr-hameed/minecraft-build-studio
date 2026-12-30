@@ -6,6 +6,8 @@ on:
       - .github/workflows/daily-check.yml
       - .github/workflows/juniper.yml
       - luanti/daily.py
+      - luanti/districts.py
+      - luanti/trends.py
       - luanti/test_daily.py
       - luanti/novelty.py
       - luanti/test_novelty.py

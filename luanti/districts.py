@@ -12,6 +12,14 @@ from planner import WOOD, ROOF
 # A subject can lead a project or play a supporting role at another scale.
 # The last column biases companions without imposing a fixed site template.
 SUBJECTS = {
+    'dragon': ('Dragon', 'swept wings', 'volcano portal sword obelisk'),
+    'kraken': ('Kraken', 'curling arms', 'submarine volcano pyramid obelisk'),
+    'balloon': ('Balloon', 'striped canopy', 'butterfly mushroom radar rocket'),
+    'submarine': ('Submarine', 'twin ballast tanks', 'kraken radar gantry rocket'),
+    'portal': ('Portal', 'glowing keystone', 'sword dragon obelisk pyramid'),
+    'sword': ('Sword', 'winged crossguard', 'portal dragon volcano obelisk'),
+    'volcano': ('Volcano', 'glowing crater', 'dragon kraken sword pyramid'),
+    'butterfly': ('Butterfly', 'mosaic wings', 'mushroom balloon arbor portal'),
     'rocket': ('Rocket', 'booster fins', 'radar hangar robot gantry'),
     'robot': ('Robot', 'visor and claws', 'rocket hangar gantry radar'),
     'radar': ('Radar', 'stepped dish', 'rocket robot hangar observatory'),
@@ -31,11 +39,17 @@ SUBJECTS = {
 }
 
 
+EXTRA = {'dragon','kraken','balloon','submarine','portal','sword','volcano','butterfly'}
+
 def layout(kind, seed):
     rng = random.Random(seed)
-    related = SUBJECTS[kind][2].split()
+    # Daily scenes keep the first two related features and avoid house lots.
+    allowed = set(SUBJECTS) - {'lodge','treehouse','archive','depot','hangar','conservatory'}
+    related = [k for k in SUBJECTS[kind][2].split() if k in allowed]
+    if len(related)<2:
+        related += [k for k in ('portal','radar','balloon','butterfly') if k!=kind and k not in related][:2-len(related)]
     wings = rng.sample(related, 2)
-    wings.append(rng.choice(sorted(set(SUBJECTS) - {kind, *wings})))
+    wings.append(rng.choice(sorted(allowed - {kind, *wings})))
     rng.shuffle(wings)
     # Paired lots on one side, one offset lot on the other. Leave the
     # cross street and all thresholds clear, even at maximum radius.
@@ -62,7 +76,7 @@ def layout(kind, seed):
             lots[1],lots[3] = lots[3],lots[1]
         lots.pop()
     if count >= 5:
-        extra = rng.sample(sorted(set(SUBJECTS)-{k for k,*_ in lots}), count-4)
+        extra = rng.sample(sorted(allowed-{k for k,*_ in lots}), count-4)
         extras = [(k,0,0,4 if k=='treehouse' else 3,rng.randint(3,5)) for k in extra]
         lots = [(k, col*11, depth, r, h) for (k,x,z,r,h),col,depth in
                 zip(lots+extras,(0,-side,side,side,-side,0),(-6,-6,-6,6,6,6))]
@@ -100,7 +114,89 @@ def workshop(name, r, h, wall, roof, add):
         return [b(m,x,y,z,1,rise) for x in (-a,a) for z in (-a,a)]
     def pair(m, a, y, z, rise=1):
         return [b(m,x,y,z,1,rise) for x in (-a,a)]
-    if name == 'rocket':
+    if name == 'dragon':
+        add('Talons','Plant the two rear legs. Turn the tips of the claws out toward the viewer.',
+            *pair('green_wool',1,1,0,3),*pair(A,1,1,1))
+        add('Spine','Join the legs with a thick body. Extend the tail behind the hips.',
+            b('green_wool',-1,4,-1,3,2,3),b('green_wool',0,4,-r,1,1,r-1))
+        add('Wing bones','Sweep both wings up from the shoulders. Overlap the joints by one block.',
+            *[b(D,x,4+abs(x)-2,0,1,2) for x in range(-r,r+1) if abs(x)>1])
+        add('Wing skin','Fan out the red membranes behind the wing bones. Shorten them at the tips.',
+            *[b('red_wool',x,3+abs(x),-min(3,r+1-abs(x)),1,1,min(3,r+1-abs(x))) for x in range(-r,r+1) if abs(x)>1])
+        add('Dragon head','Lift the neck. Build a wide jaw, two bright eyes and a pair of horns.',
+            b('green_wool',0,6,1,1,h-2),b('green_wool',-1,h+4,1,3,2,2),
+            *pair(L,1,h+5,2),b('green_wool',-1,h+4,3,3),*pair(A,1,h+6,1,2))
+    elif name == 'kraken':
+        add('Sea floor','Set a low blue reef around the centre.',square('prismarine_bricks',1,2))
+        add('Tentacles','Stretch four arms from the reef past its edges.',
+            b('red_concrete',-r,2,0,n),b('red_concrete',0,2,-r,1,1,n))
+        add('Curled tips','Curl the arms upward. Hook each tip back toward the body.',
+            *[op for i,j in ((1,0),(-1,0),(0,1),(0,-1)) for op in
+              (b('red_concrete',r*i,3,r*j,1,h),b('orange_wool',(r-1)*i,h+2,(r-1)*j))])
+        add('Mantle','Raise the red mantle above the crossed tentacles.',
+            b('red_concrete',-1,3,-1,3,h+1,3))
+        add('Sea eyes','Set bright eyes over the beak and finish the crown.',
+            *pair(L,1,h+3,2),b(A,0,h+1,2),b('orange_wool',0,h+4,0))
+    elif name == 'balloon':
+        add('Basket','Build the wicker basket with a hollow centre.',square(F,1,1),*border(wall,2,1))
+        add('Suspension','Run four ropes to the burner frame.',*posts(D,1,3,h-1))
+        add('Burner','Join the ropes with an iron plate around a lamp.',square('iron_block',h+2,1),b(L,0,h+2,0))
+        for a in range(2,r+1):
+            add('Balloon band '+str(a),f'Expand to {2*a+1} across. Carry the alternating stripes up the sides.',
+                *border('yellow_concrete' if a%2 else 'red_concrete',h+1+a,a-1),
+                *border('red_concrete' if a%2 else 'white_wool',h+1+a,a))
+        add('Balloon crown','Step the striped canopy inward, then seal the top.',
+            *[op for a in range(r,0,-1) for op in
+              (*border(roof,h+2+2*r-a,a),*border('white_wool',h+2+2*r-a,a-1)) if a>1],
+            square('red_concrete',h+2+2*r-1,1))
+    elif name == 'submarine':
+        add('Keel','Set a long iron keel between two short cradles.',b('iron_block',0,1,-r,1,1,n))
+        add('Pressure hull','Wrap the keel in a yellow hull. Leave the ends narrow.',
+            b('yellow_concrete',-1,2,1-r,3,3,n-2),b('yellow_concrete',0,2,-r,1,2,n))
+        add('Ballast tanks','Run two blue tanks along the hull and put a lamp on each nose.',
+            *[b('cyan_concrete',x,2,1-r,1,2,n-2) for x in (-2,2)],*pair(L,2,2,r))
+        add('Portholes','Line the upper hull with glass portholes and add the bow window.',
+            *[op for z in range(2-r,r-1,2) for op in pair(G,2,4,z)],b(G,0,4,r))
+        add('Periscope','Build a conning tower. Turn the periscope toward the bow.',
+            b('yellow_concrete',-1,5,-1,3,2,3),b(D,0,7,0,1,h-1),b(G,0,h+5,1))
+    elif name == 'portal':
+        add('Gate sill','Inset a row of lamps in a wide black sill.',b('black_concrete',-r,1,-1,n,1,3),b(L,1-r,1,0,n-2))
+        add('Gate legs','Raise matching dark pillars at the two ends.',*pair('black_concrete',r,2,0,h))
+        add('Rune strips','Line the inside edge of each pillar with blue crystal.',*pair('cyan_concrete',r-1,2,0,h))
+        for a in range(r,0,-1):
+            add('Stone curve '+str(a),'Bring the two sides inward one block. Keep the centre open.',
+                *pair('black_concrete',a,h+2+r-a,0),
+                *([] if a==1 else pair('prismarine_bricks',a-1,h+2+r-a,0)))
+        add('Keystone','Lock the arch with a lamp and a golden crest.',b(L,0,h+1+r,0),b(A,0,h+2+r,0))
+    elif name == 'sword':
+        add('Anvil','Step the stone plinth back from a heavy square base.',square(B,1,r-1),square(D,2,r-2))
+        add('Blade point','Set a glowing diamond into the centre of the plinth.',b('cyan_concrete',0,3,0))
+        add('Blade edges','Run bright edges up either side of a blue central groove.',
+            b('iron_block',-1,4,0,3,h+1),b('cyan_concrete',0,4,0,1,h+1))
+        add('Wing guard','Span the blade with gold. Sweep the tips down one block.',
+            b(A,-r,h+5,0,n),*pair(A,r,h+4,0),b(L,0,h+5,1))
+        add('Sword grip','Build a dark grip and cap it with a jewel.',b(D,0,h+6,0,1,3),b(A,-1,h+9,0,3),b(L,0,h+10,0))
+    elif name == 'volcano':
+        for a in range(r,0,-1):
+            y=1+2*(r-a)
+            add('Rock shelf '+str(a),f'Raise a two-block cliff and step inward to {2*a+1} wide. Continue the orange stream.',
+                *border('cobblestone',y,a),*border('polished_blackstone',y+1,a),
+                *([] if a==1 else border('stone',y+1,a-1)),b('orange_wool',0,y,a,1,2),
+                *([] if a==1 else [b('red_concrete',0,y+1,a-1)]))
+        add('Crater','Light the vent inside the last stone ring.',b('glowstone',0,2*r,0))
+        add('Eruption','Lift a twisting plume of glowing blocks above the crater.',
+            b('orange_wool',0,2*r+1,0,1,2),b('red_concrete',-1,2*r+2,0),
+            b('glowstone',-1,2*r+3,0),b('orange_wool',-2,2*r+3,0))
+    elif name == 'butterfly':
+        add('Flower stem','Grow a green stem from a four-leaf rosette.',b(H,-2,1,0,5),b(H,0,1,-2,1,1,5),b('green_wool',0,2,0,1,h-1))
+        add('Body','Set the dark body upright with a gold head.',b('black_concrete',0,h+1,0,1,5),b(A,0,h+6,0))
+        add('Lower wings','Mirror the lower pair of blue wings across the body.',
+            *[op for a in range(1,r) for op in pair('cyan_concrete',a,h+1,0,2)])
+        add('Upper wings','Spread the upper wings. Finish their outside edges in black.',
+            *[op for a in range(1,r+1) for op in pair('orange_wool' if a<r else 'black_concrete',a,h+3,0,2+a)])
+        add('Wing spots','Add two pairs of eye spots on the front of the wings.',
+            *pair(L,r-1,h+4,1),*pair('blue_wool',r-1,h+1,1))
+    elif name == 'rocket':
         add('Nozzles','Space four iron engines around a glowing exhaust.',*posts('iron_block',1,1,2),b(L,0,1,0,1,2))
         add('Fuel tank','Join the engines with a square tank. Wrap the base in a colour band.',
             b('white_concrete',-1,3,-1,3,h,3),square(roof,3,1))
@@ -242,7 +338,10 @@ def workshop(name, r, h, wall, roof, add):
 def silhouette(name, r, h, wall, roof, add):
     """Optional structural extensions, constrained to the same occupied lot."""
     b = box
-    if name == 'rocket':
+    if name in EXTRA:
+        add('Marker lights','Mark the four outer corners with low approach lights.',
+            *[b(L,x,1,z) for x in (-r,r) for z in (-r,r)])
+    elif name == 'rocket':
         add('Booster pods','Attach a pair of tall side boosters beside the lower fins. Cap both tubes.',
             *[op for x in (-r+1,r-1) for op in
               (b('iron_block',x,1,1,1,h+1,2),b(roof,x,h+2,1,1,1,2),b(L,x,h+3,1))])
@@ -334,7 +433,7 @@ def build(spec):
             h = max(5,h)
         start = len(steps)
         workshop(name,r,h,wall,roof,add)
-        if profiles.getrandbits(1):
+        if profiles.getrandbits(1) and name != 'volcano':
             silhouette(name,r,h,wall,roof,add)
             # Film the gable infill while the roof is still open.
             if name in ('hangar','lodge','conservatory'):
@@ -365,7 +464,7 @@ def build(spec):
     rooms['Main walk'] = [0,0,end-1]
     kind = spec['kind']
     label, feature, _ = SUBJECTS[kind]
-    companion = SUBJECTS[next(k for k,*_ in lots[1:] if k in SUBJECTS[kind][2].split())][0]
+    companion = SUBJECTS[next((k for k,*_ in lots[1:] if k in SUBJECTS[kind][2].split()),lots[1][0])][0]
     title = f'{label} & {companion} with {feature.title()}'
     brief = dict(concept=f'{label} with {feature} and {len(lots)-1} connected builds.',
                  approach='Follow the central walk and turn at the paved branches.',

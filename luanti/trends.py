@@ -12,6 +12,14 @@ CHANNELS = (
     'UC1ANc72wQdusmOHwOL1-93g',
 )
 THEMES = {
+    'dragon':'dragon|wyvern|dragon statue',
+    'kraken':'kraken|octopus|squid|sea monster',
+    'balloon':'balloon|airship|airships|blimp',
+    'submarine':'submarine|submersible|underwater|deep sea',
+    'portal':'portal|portals|dimension gate',
+    'sword':'sword|swords|giant weapon|excalibur',
+    'volcano':'volcano|volcanic|eruption|lava',
+    'butterfly':'butterfly|butterflies|insect|moth',
     'rocket':'rocket|launch pad|spaceship',
     'robot':'robot|mech|mecha',
     'radar':'radar|satellite|space station',
@@ -77,6 +85,32 @@ def rank(feeds,now):
     return dict(feeds=sum(bool(rows) for rows in feeds),recent=recent,matched=hits,
                 scores={k:round(v,4) for k,v in sorted(points.items(),key=lambda p:-p[1]) if v>0})
 
+COMMUNITY = (
+    'https://www.reddit.com/r/Minecraftbuilds/top/.rss?t=week&limit=75',
+    'https://news.google.com/rss/search?q=Minecraft+build+when:14d&hl=en-US&gl=US&ceid=US:en',
+)
+
+
+def community(url):
+    # Title/date only. Do not treat community mentions as YouTube views.
+    from email.utils import parsedate_to_datetime
+    try:
+        with urlopen(Request(url,headers={'User-Agent':'BlockSaaz/1.0 (public build trends)'}),timeout=8) as reply:
+            raw=reply.read(1500000)
+        if b'<!DOCTYPE' in raw: return []
+        doc=ET.fromstring(raw)
+        rows=[]
+        for item in doc.findall('.//{*}item')+doc.findall('{*}entry'):
+            title=item.findtext('{*}title','')
+            date=item.findtext('{*}published') or item.findtext('{*}updated')
+            if not date and item.findtext('pubDate'):
+                date=parsedate_to_datetime(item.findtext('pubDate')).isoformat()
+            if title and date:rows.append((title,date,0))
+        return rows
+    except Exception:
+        return []
+
+
 def research():
     with ThreadPoolExecutor(3) as pool:
         feeds=list(pool.map(feed,CHANNELS))
@@ -86,7 +120,10 @@ def research():
             time.sleep(3)
             for i,rows in zip(missing,pool.map(feed,[CHANNELS[i] for i in missing])):
                 feeds[i]=rows
-        data=rank(feeds,datetime.now(timezone.utc))
+        extra=list(pool.map(community,COMMUNITY))
+        data=rank(feeds+extra,datetime.now(timezone.utc))
+        data['youtube_feeds']=sum(bool(f) for f in feeds)
+        data['community_feeds']=sum(bool(f) for f in extra)
     print('Public feed signals',json.dumps(data))
     return data
 

@@ -145,7 +145,7 @@ class NoveltyTests(TestCase):
         spec = dict(kind='castle',wall='oak',roof='blue',yard='garden',shape=[5,4,0,2,4])
         with tempfile.TemporaryDirectory() as folder, mock.patch.dict(os.environ,GITHUB_EVENT_NAME='push',DAILY_RESEARCH='off'), \
              mock.patch.object(n,'history',return_value=(dict(version=1,builds=[]),None)), \
-             mock.patch.object(daily,'brief',return_value=spec), mock.patch.object(daily,'build',return_value={}), \
+             mock.patch.object(daily,'brief',return_value=spec), mock.patch.object(daily,'build',return_value={'title':'Synthetic camera test'}), \
              mock.patch.object(daily,'compile_plan',return_value=design), mock.patch.object(daily,'compare'), mock.patch.object(daily,'camera_check'), \
              mock.patch.object(n,'check',side_effect=[n.Repeated('similar'),dict(compared=0)]) as check:
             cwd=os.getcwd()

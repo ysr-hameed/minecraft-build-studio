@@ -1,0 +1,31 @@
+name: Timed daily generation test
+on:
+  push:
+    branches: [main]
+    paths: [.github/workflows/timed-preview.yml]
+permissions:
+  actions: write
+  contents: read
+jobs:
+  timer:
+    if: github.repository == 'ysr-hameed/minecraft-build-studio' && github.event.head_commit.message == 'Rotate original non-house themes and time a private generation test'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - name: Dispatch the files-only daily workflow at 09:16 IST
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python3 - <<'PY'
+          import datetime as dt, json, time, os, urllib.request
+          target=dt.datetime.fromisoformat('2026-12-30T09:16:00+05:30')
+          delay=target.timestamp()-time.time()
+          assert -120 < delay < 400 and os.environ['GITHUB_RUN_ATTEMPT']=='1'
+          time.sleep(max(0,delay))
+          print('Dispatch time',dt.datetime.now(target.tzinfo).isoformat())
+          request=urllib.request.Request('https://api.github.com/repos/ysr-hameed/minecraft-build-studio/actions/workflows/juniper.yml/dispatches',
+              data=json.dumps({'ref':'main','inputs':{'build':'daily','style':'grove','publish_date':''}}).encode(),
+              headers={'Authorization':'Bearer '+os.environ['GH_TOKEN'],'Content-Type':'application/json','Accept':'application/vnd.github+json'})
+          with urllib.request.urlopen(request,timeout=30) as reply:
+              print('Files-only request accepted',reply.status)
+          PY

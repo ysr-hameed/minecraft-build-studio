@@ -18,7 +18,18 @@ from originality import compare
 ROOT = Path(__file__).resolve().parent
 FEATURES = {**{k:v[3] for k,v in DESIGNS.items()}, **{k:v[1] for k,v in districts.SUBJECTS.items()}}
 KINDS = tuple(FEATURES)
-COOLDOWN = 7
+COOLDOWN = 12
+# Templates for homes and conventional buildings remain available for custom requests.
+FAMILIES = {
+    'creatures': ('dragon','kraken','butterfly'),
+    'engineering': ('robot','gantry','radar'),
+    'flight': ('rocket','balloon','submarine'),
+    'wild': ('volcano','mushroom','arbor'),
+    'relics': ('sword','obelisk','pyramid'),
+    'fantasy': ('portal','observatory','shrine'),
+}
+CATEGORY = {k:family for family,keys in FAMILIES.items() for k in keys}
+
 
 
 def build(spec):
@@ -28,10 +39,16 @@ def build(spec):
 
 
 def eligible(recent):
-    # Preserve the one-use rule for the original shared estate template.
-    # New subjects can lead again only after a break, with a new design.
-    return [k for k in KINDS if k not in recent[-COOLDOWN:] and
-            (k in districts.SUBJECTS or k not in recent)]
+    # Enforce variety before scoring, so even a very popular house cannot
+    # take a slot from a different build. Relax category spacing only when
+    # there are no choices left. Never relax the lead cooldown.
+    for gap in (2,1,0):
+        blocked = {CATEGORY.get(k) for k in recent[-gap:]} if gap else set()
+        choices = [k for k,group in CATEGORY.items()
+                   if k not in recent[-COOLDOWN:] and group not in blocked]
+        if choices:
+            return choices
+    raise ValueError('No distinct daily subject')
 
 
 YARDS = ('garden','pond','arch')
@@ -109,16 +126,13 @@ def shape(day):
 
 def brief(day,signals=None,recent=()):
     scores=(signals or {}).get('scores',{})
-    offset=day.toordinal()%len(KINDS)
-    rotation=KINDS[offset:]+KINDS[:offset]
-    pool = eligible(recent)
-    choices = [k for k in rotation if k in pool]
-    # Rotate away from the shared estate layout between topical signals.
-    if any(k in DESIGNS for k in recent[-3:]):
-        choices.sort(key=lambda k:k in DESIGNS)
-    choices.sort(key=lambda k:-scores.get(k,0))
+    choices = eligible(recent)
+    random.Random(day.toordinal()).shuffle(choices)
+    # Give unseen concepts a turn before reusing a familiar silhouette.
+    choices.sort(key=lambda k:(recent.count(k),-scores.get(k,0)))
+    least = recent.count(choices[0])
+    choices = [k for k in choices if recent.count(k)==least]
     hot=[k for k in choices if scores.get(k,0)>0]
-    # Keep all eligible designs on the table, even with sparse feeds.
     roof=list(ROOF)[day.toordinal()%len(ROOF)]
     default=dict(kind=choices[0],wall=list(WOOD)[(day.toordinal()//3)%len(WOOD)],
                  roof=roof,yard=YARDS[day.toordinal()%3])
@@ -146,13 +160,13 @@ def candidates(day, spec, archive):
     lead = spec['kind']
     others = [k for k in pool if k != lead]
     rng = random.Random(day.toordinal())
-    if lead in districts.SUBJECTS:
-        rng.shuffle(others)
-        others.sort(key=lambda k:k in DESIGNS)
+    rng.shuffle(others)
+    scores = spec.get('research',{}).get('scores',{})
+    others.sort(key=lambda k:(recent.count(k),-scores.get(k,0)))
     used = {r.get('composition') for r in rows}
     previous_sets = [set(r['composition'].split('+')) for r in rows[-3:] if 'composition' in r]
     # Multiple passes over the subjects allow a fresh site after an occlusion.
-    for attempt in range(8):
+    for attempt in range(12):
         for kind in [lead, *others]:
             option = dict(spec,kind=kind,feature=FEATURES[kind])
             if kind != lead:
@@ -164,7 +178,9 @@ def candidates(day, spec, archive):
                 # orientation, colour, size or plot arrangement.
                 key = '+'.join(sorted(k for k,*_ in lots))
                 members = set(key.split('+'))
-                if key in used or (attempt < 3 and any(len(members & old) > 2 for old in previous_sets)):
+                if (key in used or len(lots)<4
+                        or (attempt<5 and any(len(members & old)>1 for old in previous_sets))
+                        or (attempt<9 and any(len(members & old)>2 for old in previous_sets))):
                     continue
                 used.add(key)
                 option.update(seed=seed,composition=key,shape=[list(p) for p in lots])
