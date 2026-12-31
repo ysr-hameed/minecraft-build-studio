@@ -83,80 +83,6 @@ def prepare(scene, day, folder, run, sha, slot="daily"):
     return doc
 
 
-# Explicitly approved revision of the unpublished workshop. One dated main
-# push only. Regular timers and fallback triggers never select a preview.
-PREVIEW='52906226308'
-APPROVED_FILES={
-    'Short.mp4':'4732120bdf7ad1cf61f428cbe8beb50be9bed5ed2533a36bcc290f2ee2738c54',
-    'Tutorial.mp4':'b0d14adefaeb330764bd0c12ec52de0f15efe7f70772920f0fec576a51fe7bb6',
-    'Thumbnail.jpg':'69ce2f51e5a04c943b0dc9fcadf989c6e967183a56c2f9072c7c2f6c7a8d04ab',
-}
-
-
-def workshop():
-    return today().isoformat()=='2026-12-31' and release_slot()=='extra'
-
-
-def previous(data):
-    novelty.require_published_daily(data,'2026-12-31')
-    rows=[r for r in data['builds'] if r['date']=='2026-12-31' and r.get('slot')=='extra']
-    if (not workshop() or len(rows)!=1 or rows[0]['run_id']!='52903803267'
-            or rows[0]['status']!='ready' or rows[0]['fingerprint']!='aa4f8177de71a8c4a32c5049cc9d20dc5b0ce0c329a0b97068efc88fc079bf2b'):
-        raise ValueError('Expected the unposted December workshop')
-    return rows[0]
-
-
-def reserve_revision(doc,token):
-    for kind in blocksaaz.FILES:
-        url=f'https://api.github.com/repos/{REPO}/actions/artifacts?name=blocksaaz-2026-12-31-extra-{kind}'
-        if blocksaaz.api(url,token)['total_count']!=0:
-            raise ValueError('Publication already attempted')
-    def change(data):
-        old=previous(data)
-        i=data['builds'].index(old)
-        candidate=novelty.signature(doc)
-        if candidate['fingerprint']!='8ab4d7a995a6c4a258e046de1dbda541f419b4a2529b72394931e9819abbdf41':
-            raise ValueError('Unexpected build')
-        novelty.check(candidate,dict(version=1,builds=[r for r in data['builds'] if r is not old]))
-        data['builds'][i]=dict(candidate,run_id=os.environ['GITHUB_RUN_ID'],slot='extra',
-            date=old['date'],status='planned',supersedes=old,approved_preview=PREVIEW,
-            preview_files=APPROVED_FILES)
-        return data
-    novelty.save(token,change)
-
-
-def approved_media():
-    """Keep the reviewed video and audio streams intact and attach provenance."""
-    import quality
-    layout=os.environ['LAYOUT']
-    root=Path('out')
-    doc=validated(PAIR)
-    if not workshop() or doc['daily'].get('slot')!='extra':
-        raise ValueError('Not the workshop request')
-    source,_,_=inspect(root)
-    expected=read(PAIR/(layout+'.json'))
-    if source!={k:v for k,v in expected.items() if k!='recording'}:
-        raise ValueError('Preview and production plans differ')
-    movie=root/LAYOUTS[layout][1]
-    if delivery.digest(movie.read_bytes())!=APPROVED_FILES[movie.name]:
-        raise ValueError('Unreviewed movie')
-    if layout=='landscape':
-        cover=read(root/'Thumbnail.json')
-        if delivery.digest((root/'Thumbnail.jpg').read_bytes())!=APPROVED_FILES['Thumbnail.jpg']:
-            raise ValueError('Unreviewed cover')
-        cover.update(run_id=os.environ['GITHUB_RUN_ID'],source_preview=PREVIEW)
-        write(root/'Thumbnail.json',cover)
-    write(root/'program.json',expected)
-    comment=f'Mineclonia on Luanti. BlockSaaz preview {PREVIEW}. '+delivery.marker(doc['recording'])
-    tmp=movie.with_suffix('.release.mp4')
-    subprocess.run(['ffmpeg','-v','error','-xerror','-i',movie,'-map','0:v:0','-map','0:a:0',
-                    '-map_chapters','0','-c','copy','-metadata','comment='+comment,'-movflags','+faststart',tmp],check=True)
-    tmp.replace(movie)
-    frames=sum(c['frames'] for c in read(root/'cuts.json'))
-    write(root/'quality.json',quality.verify(movie,layout=='portrait',frames))
-    print('Verified reviewed streams from preview',PREVIEW,layout,frames)
-
-
 def plan():
     day = today()
     archive, _ = novelty.history(os.getenv('HISTORY_TOKEN'))
@@ -166,17 +92,10 @@ def plan():
         raise ValueError('Inconsistent daily reservation dates')
     if slot == 'extra':
         novelty.require_published_daily(archive, day.isoformat())
-    if workshop():
-        from hollow import lodge
-        previous(archive)
-        scene=lodge(712)
-        with open(os.environ['GITHUB_OUTPUT'], 'a') as out:
-            print('approved_preview='+PREVIEW,file=out)
-    elif (day.isoformat(),slot) in dates:
+    if (day.isoformat(),slot) in dates:
         daily.skip('Today already has a recording. Keep its original run.')
         return
-    else:
-        scene = select(day, archive, os.getenv('DAILY_RESEARCH') == 'on')
+    scene = select(day, archive, os.getenv('DAILY_RESEARCH') == 'on')
     os.environ.pop('COARENA_API_KEY',None)
     prepare(scene, day, PAIR, os.environ['GITHUB_RUN_ID'], os.environ['GITHUB_SHA'], slot)
     with open(os.environ['GITHUB_OUTPUT'], 'a') as out:
@@ -215,8 +134,6 @@ def reserve():
     doc = validated(PAIR)
     if doc['daily'].get('slot','daily') != release_slot():
         raise ValueError('Plan belongs to a different release slot')
-    if workshop():
-        return reserve_revision(doc,os.environ['HISTORY_TOKEN'])
     novelty.reserve(doc, os.environ['HISTORY_TOKEN'])
 
 
@@ -313,4 +230,4 @@ if __name__ == '__main__':
     if sys.argv[1] == 'package':
         package(*map(Path,sys.argv[2:]))
     else:
-        {'approved':approved_media,'plan':plan,'check':check,'reserve':reserve,'seal':seal}[sys.argv[1]]()
+        {'plan':plan,'check':check,'reserve':reserve,'seal':seal}[sys.argv[1]]()
