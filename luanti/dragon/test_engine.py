@@ -109,6 +109,9 @@ class Tests(unittest.TestCase):
             self.assertTrue(set(first['ids']).isdisjoint(first['next']['ids']))
             self.assertGreater(first['min_z'],first['next']['min_z'])
             self.assertEqual(len(first['ids']),20)
+            self.assertNotIn('dirt',[b[3] for row in plan['shots'] for b in row['blocks']])
+            for row,items in zip(plan['shots'][2:4],[['furnace']*3+['crafting_table']*2,['slab_spruce']*3]):
+                self.assertEqual([row['blocks'][i-1][3] for i in row['work']['ids']],items)
             for z in range(-10,6):
                 for y in (2,3):self.assertNotIn((0,y,z),scene.blocks)
             if tall:

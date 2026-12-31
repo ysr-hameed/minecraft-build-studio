@@ -130,6 +130,11 @@ def foundation(blocks,portrait):
     full=[z for z,row in rows.items() if 14<=len(row)<=22 and max(row)-min(row)+1==len(row)]
     if len(full)<2:return
     cam=route.camera([b[:3] for b in blocks],180,76,portrait,wide=portrait)
+    if portrait:
+        # Use more of the phone's width, leaving space on both ends of each run.
+        for fov in (63,68,72,76,80):
+            cam['fov']=fov
+            if route.fits(cam,[b[:3] for b in blocks],True):break
     cam.setdefault('fov',54)
     def lay(z):
         columns=sorted(rows[z])[1:]
@@ -138,3 +143,20 @@ def foundation(blocks,portrait):
     work=lay(max(full))
     work['next']=lay(min(full))
     return work
+
+
+def furnish(blocks,ends,portrait):
+    # Film along an aisle, with the actor walking on the floor beside a worktop.
+    (left,y,z),(right,top,end)=ends
+    if (y,z)!=(top,end) or right<left:raise ValueError('Invalid worktop')
+    indices={tuple(b[:3]):i for i,b in enumerate(blocks,1)}
+    row=list(range(left,right+1))
+    centre=(left+right)/2
+    side=1 if centre<0 else -1
+    cam=dict(eye=[centre+side*1.25,4.3,z-(7.8 if portrait else 6.4)],
+             target=[centre,1.8,z-.3],fov=73 if portrait else 48)
+    steps=[feet((x,0,z-1)) for x in row]
+    ids=[indices[x,y,z] for x in row]
+    actions=[dict(place=blocks[i-1][:3],stride=p) for i,p in zip(ids,steps)]
+    if not route.fits(cam,route.action_points(actions),portrait):raise ValueError('Clipped worktop')
+    return dict(ids=ids,level=y,cam=cam,steps=steps,heading=[0,0,1],upright=True,beat=.46)

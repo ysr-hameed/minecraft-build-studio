@@ -89,7 +89,7 @@ def lodge(seed):
             if h<0:continue
             if d>0:
                 if z<-5:continue
-                if h>0:B('dirt',x,0,z,x,h-1,z)
+                if h>0:B('stone',x,0,z,x,h-1,z)
             if z==-6 and abs(x)>5:
                 B(beam,x,5,z,x,5,z)
                 P('slab_spruce',x,6,z)
@@ -114,8 +114,10 @@ def lodge(seed):
         P(bulb,d*3,4,-13)
         for x in (d*12,d*13): B('hay_block',x,0,-7,x,0,-6)
     B(('cobble','stonebrick','mossycobble'),-1,0,-18,1,0,-11)
+    # Mark the furnishing rows while the front is still open.
+    s.furnishings={2: [(-9,2,1),(-5,2,1)],3: [(6,1,0),(8,1,0)]}
     s.hero=([9,9,-34],[0,4,-2],42,-7)
-    s.phone_hero=([3,9,-36],[0,4,-4],64,-4)
+    s.phone_hero=([3,9,-38],[0,4,-4],66,-4)
     s.poses=[([0,3,-15],[0,4,-5],58,1),([0,3,-3],[0,2.7,6],68,1.2),([-9,12,-25],[0,4,-5],59,6)]
     s.main_steps=len(s.chapters)
     (x,X),(y,Y),_=bounds(s.blocks)

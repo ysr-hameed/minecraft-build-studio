@@ -166,7 +166,14 @@ local function stage()
             local ids=work.ids
             local pose,remove=worker(vec(work.heading),work.upright)
             local k,contact,clock,last=1,false,nil,0
+            local eye,aim=vec(work.cam.eye),vec(work.cam.target)
             local function frame(q)
+                -- Ease into long rows from slightly farther back. Keep the
+                -- original sightline, with no pan or tracking of the worker.
+                if #ids>=6 and not portal then
+                    local pull=(work.min_z and .14 or .065)*(1-(k-1+q)/#ids)
+                    camera(eye+(eye-aim)*pull,aim)
+                end
                 -- The tripod stays put. Move across the previous block and
                 -- settle before the arm connects with the next one.
                 local current=vec(work.steps[k])

@@ -1,6 +1,6 @@
 """Shared compiler. Each cut is sized from the blocks in the lesson."""
 from sculpture import *
-from workshop import action, foundation
+from workshop import action, foundation, furnish
 import json
 from pathlib import Path
 from collections import defaultdict
@@ -74,6 +74,8 @@ def program(s,vertical=False,fast=False):
         work=action(g,occupied,s.surface,vertical,i,i<min(10,max(0,20-len(groups))))
         if not i and s.surface==-1 and all(y==0 for x,y,z in cells):
             work=foundation(g,vertical) or work
+        if i in getattr(s,"furnishings",{}):
+            work=furnish(g,s.furnishings[i],vertical)
         occupied.update(tuple(c) for c in cells)
         shots.append(dict(row,cam=cam,blocks=g,work=work,seconds=1.25 if fast else 3.6 if vertical else round(min(9,max(5,3.3+math.log2(len(g))/2)),1)))
     hero=s.hero if not vertical else None
