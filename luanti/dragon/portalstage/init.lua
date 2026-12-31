@@ -35,6 +35,7 @@ local function inventory()
     local f=assert(io.open(dir.."catalog.json","w"))
     f:write(core.write_json(catalog)); f:close()
 end
+local worker=dofile(core.get_modpath("portalstage").."/worker.lua")
 local landscape=dofile(core.get_modpath("portalstage").."/land.lua")
 local file=assert(io.open(dir.."program.json"))
 local plan=core.parse_json(file:read("*a"));file:close()
@@ -96,8 +97,8 @@ local function shoot()
             local function tick()
                 local t=math.min(1,(core.get_us_time()-start)/1e6/s.len)
                 if s.cam then point(s.cam,t) end
-                if s.run then s.run(t) end
-                if t==1 then
+                local pending=s.run and s.run(t)==false
+                if t==1 and not pending then
                     core.after(.55,function()
                         mark("END "..s.name)
                         core.after(.32,take,i+1)
@@ -144,16 +145,50 @@ local function stage()
     landscape(plan,0,resolve,0,lift)
     mark("READY")
     local function shot(row,i)
-        local count=0
-        add("build"..i,row.seconds,row.cam,function(t)
-            local nextblock=math.floor(#row.blocks*math.min(1,t*1.12))
-            while count<nextblock do
-                count=count+1
-                local b=row.blocks[count]
-                local pos=vec(b)+V(0,lift,0)
-                core.set_node(pos,{name=resolve(b[4]),param2=b[5]})
+        local work=assert(row.work)
+        local ids=work.ids
+        local pose,lens,clear=worker(vec(work.normal),plan.portrait)
+        local function position(id) return vec(row.blocks[id])+V(0,lift,0) end
+        local function put(id)
+            local b=row.blocks[id]
+            core.set_node(position(id),{name=resolve(b[4]),param2=b[5]})
+        end
+        local k,contact,clock=1,false,nil
+        local function frame(q)
+            local p=position(ids[k])
+            local prev=position(ids[math.max(1,k-1)])
+            local dest=position(ids[math.min(#ids,k+1)])
+            local travel=q<.5 and (prev-p)*(.5-q) or (dest-p)*(q-.5)
+            local target=p+travel
+            pose(target,q,k,resolve(row.blocks[ids[k]][4]))
+            camera(lens(target-V(0,lift,0)))
+        end
+        local function prepare()
+            -- The rest of this lesson is staged only in the discarded interval.
+            local reserved={}
+            for _,id in ipairs(ids) do reserved[id]=true end
+            for id in ipairs(row.blocks) do if not reserved[id] then put(id) end end
+            player:set_fov(plan.portrait and 62 or 46,false,0)
+            frame(0)
+        end
+        add("work"..i,#ids*work.beat+.2,nil,function()
+            if k>#ids then return true end
+            local now=core.get_us_time()
+            clock=clock or now
+            local q=math.min(1,(now-clock)/1e6/work.beat)
+            frame(q)
+            if not contact and q>=.48 then
+                put(ids[k])
+                mark("CONTACT "..i.." "..ids[k])
+                contact=true
+            elseif q==1 then
+                k=k+1
+                contact=false
+                clock=now
             end
-        end)
+            return k>#ids
+        end,prepare,1.65)
+        add("build"..i,plan.portrait and 1.35 or math.max(2.8,row.seconds-#ids*work.beat),row.cam,nil,clear)
     end
     for i,row in ipairs(plan.shots) do shot(row,i) end
     local fast=plan.fast

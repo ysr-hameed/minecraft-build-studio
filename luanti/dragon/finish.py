@@ -19,7 +19,7 @@ def chapters(tmp,plan,edl):
         meta[-1]+=' '+marker(plan['recording'])
     at=0
     for i,cut in enumerate(edl):
-        if not i or (cut['n'] and cut['key']!=edl[i-1]['key']) or cut['key'] in ('ignite','travel_nether','finish') or 'gallery' in plan:
+        if not i or (cut['n'] and cut['n']!=edl[i-1]['n']) or cut['key'] in ('ignite','travel_nether','finish') or 'gallery' in plan:
             if i:meta.insert(-1,'END='+str(at))
             name=cut['title'] or dict(ignite='Ignition',travel_nether='Nether and back',finish='Final reveal')[cut['key']]
             meta+=['[CHAPTER]','TIMEBASE=1/25','START='+str(at),'title='+name]

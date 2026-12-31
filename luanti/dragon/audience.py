@@ -26,7 +26,7 @@ SUBJECTS={
     'pyramid':('Desert Temple Pyramid','Sun Temple','What would you put at the top?'),
     'obelisk':('Floating Crystal Rings','Crystal Rings','How many rings would you add?'),
 }
-NOTICE='Recorded in Mineclonia on Luanti using scripted creative mode. Unofficial fan guide. Not approved by or associated with Mojang or Microsoft.'
+NOTICE='Recorded in Mineclonia on Luanti using scripted creative mode. Repetitive construction is skipped between shots. Unofficial fan guide. Not approved by or associated with Mojang or Microsoft.'
 LABELS={'eternal_fire':'Fire on netherrack','lava_source':'Lava source','red_nether_brick':'Red Nether Bricks',
     'nether_brick':'Nether Bricks','lantern_floor':'Lantern (standing)','lantern_ceiling':'Lantern (hanging)',
     'chain':'Chain','blackstone_gilded':'Gilded Blackstone','glass_cyan':'Cyan Stained Glass'}

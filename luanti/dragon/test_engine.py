@@ -96,7 +96,9 @@ class Tests(unittest.TestCase):
     def test_editorial_and_proof(self):
         with TemporaryDirectory() as folder:
             root=Path(folder)
-            (root/'program.json').write_text(json.dumps(program(design('portal'))))
+            plan=program(design('portal'))
+            for row in plan['shots']:row.pop('work')
+            (root/'program.json').write_text(json.dumps(plan))
             (root/'zero').write_text('0')
             (root/'engine.log').write_text('singleplayer teleported to\n'*2)
             log=root/'timeline.log'

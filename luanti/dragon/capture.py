@@ -1,5 +1,5 @@
 """Preview runner. No publishing modules, keys or production storage."""
-import os, shutil, subprocess as sp, time, json
+import base64, os, shutil, subprocess as sp, time, json
 from pathlib import Path
 out=Path('out').resolve()
 out.mkdir(exist_ok=True)
@@ -25,6 +25,10 @@ else:
 (world/"program.json").write_text(json.dumps(plan))
 shutil.copy(world/"program.json",out)
 shutil.copytree('portalstage',world/'worldmods/portalstage')
+# Reuse the original BlockSaaz worker atlas from the Red Pagoda shoot.
+textures=world/'worldmods/portalstage/textures'
+textures.mkdir(exist_ok=True)
+(textures/'bs_worker.png').write_bytes(base64.b64decode("iVBORw0KGgoAAAANSUhEUgAAAEAAAAAgCAYAAACinX6EAAABlklEQVR4nO2XTUrDQBTHcwgXgi4UWowuShRU/ECkgVbsqivFjYh6hx5AcaXb7gQP4A3cewIXHsIu9ABPXmDC8zH6Ok7iS8wUfmS+2s7/l5kMidrzK6BJpP0JApou4GBpFRCcDC1Tpm23jZPatPMHAUFAENBwAbe9NvwEPPXg+n0CC+lxVuZ16fsS2vnFYxBDYtj+zUMugNZrfwxKExwm21/Kz1cnGb7BayUAJi8wk6R5eCxjW2MEmOCPF/28XNRK0M4vCqBhR3ubGf9KwMdlFzTRzh+9DmLQRDt/FK8dgg+t5KjSBAFBQBDgJmCre+YkoOyH5Mbd2IsgoGwBfMnhn76d7lrBPj5+tjXIMaFpW+W3gE0AXuld5H02ATjOvG1SCbUVgGCY7/qoABqeS1DZAvQHfARM02futAlO62oCiloBLgJMWHpF+NunK6KANF4HH4oSYLt7fyJgPOwAB5efrd0Ghrg/38n4rQAamMuo/AoY7S/nArBMMfuat1N4eC6BPxxdqbwACd/5iQIW5zrgg+85LVG2gE+XZvn295o9NQAAAABJRU5ErkJggg=="))
 (world/'world.mt').write_text('gameid = mineclonia\nbackend = sqlite3\nplayer_backend = sqlite3\nauth_backend = sqlite3\nmod_storage_backend = sqlite3\ncreative_mode = true\nenable_damage = false\n')
 # The widest lenses sit over 80 nodes from the centre. Stream the far ridge
 # as well as the subject, otherwise trees can be drawn above missing ground.
@@ -44,6 +48,7 @@ enable_clouds = false
 mip_map = true
 trilinear_filter = true
 fog_start = 0.70
+active_object_send_range_blocks = 12
 max_block_send_distance = 11
 max_block_generate_distance = 7
 server_side_occlusion_culling = false

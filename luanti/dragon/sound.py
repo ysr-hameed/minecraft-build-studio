@@ -27,7 +27,11 @@ def soundtrack(path,plan,edl,short):
         for i,p in enumerate((1-pan,pan)):track[idx:idx+n,i]+=strength*np.sqrt(p)*signal
     for cut in edl:
         d=cut['frames']/25;key=cut['key']
-        if cut['n']:
+        if 'hits' in cut:
+            for t in cut['hits']:
+                events.append((now+t,None,None))
+                fx(now+t,.19,rng.uniform(110,185),.22,.78,rng.uniform(.4,.6))
+        elif cut['n']:
             row=plan['shots'][cut['n']-1]
             count=len(row['blocks'])
             for t in np.arange(.06,d-.35,max(.14,min(.28,d/count))):
