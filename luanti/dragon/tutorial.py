@@ -115,3 +115,36 @@ def cues(plan, n, hits):
     if used != totals:
         raise ValueError('Tutorial quantities disagree with plan')
     return result
+
+
+def checklist(path, plan, cuts):
+    """Write totals and a pick list indexed to the final movie. Fail on missing pages."""
+    import csv
+    expected = {0: inventory(plan, [b for r in plan['shots'] for b in r['blocks']])}
+    expected.update({i: inventory(plan,r['blocks']) for i,r in enumerate(plan['shots'],1)})
+    shown = defaultdict(Counter)
+    live = defaultdict(Counter)
+    layers_shown = defaultdict(Counter)
+    elapsed = 0
+    with path.open('w', encoding='utf-8', newline='') as out:
+        table = csv.writer(out)
+        table.writerow(['Time','Step','Section','Item','Minecraft ID','Quantity','Unit'])
+        for cut in cuts:
+            n = cut['n']
+            if cut['key'] in ('materials','prepare'):
+                m,s = divmod(elapsed//FPS,60)
+                for item,qty in cut['items']:
+                    shown[n][item] += qty
+                    table.writerow([f'{m:02}:{s:02}',n,cut['title'],name(item),'minecraft:'+item,
+                                    qty,'uses' if item in EFFECTS else 'blocks or items'])
+            elif cut['key']=='layer':
+                for item,qty in cut['items']:
+                    layers_shown[n][item] += qty*(cut['hi']-cut['lo']+1)
+            for cue in cut.get('cues',[]):
+                live[n][cue['item']] += cue['quantity']
+            elapsed += cut['frames']
+    if shown != expected:
+        raise ValueError('Material pages do not match the build')
+    del expected[0]
+    if layers_shown != expected or live != expected:
+        raise ValueError('Layer maps or placement prompts do not match the build')

@@ -72,8 +72,13 @@ def markers(cuts):
     # YouTube timestamps need enough room between chapters, unlike native MP4 chapters.
     end=sum(c['frames'] for c in cuts)//25
     elapsed=0
-    marks=[(0,'Finished build')]
+    guided=any(c['key']=='plot' for c in cuts)
+    marks=[(0,'Finished build and plot size' if guided else 'Finished build')]
     seen=set()
+    map_frames=Counter()
+    for c in cuts:
+        if c['key']=='layer':
+            map_frames[c['n']]+=c['frames']
     for c in cuts:
         t=elapsed//25
         elapsed+=c['frames']
@@ -84,6 +89,11 @@ def markers(cuts):
             if c['n'] in seen:continue
             seen.add(c['n'])
             title=(f"{c['n']}. " if c['key']=='prepare' else '')+c['title']
+        elif c['key']=='layer' and map_frames[c['n']]>=20*tutorial.FPS:
+            map_frames[c['n']]=0
+            if t-marks[-1][0]<10:
+                continue
+            title=f"Step {c['n']} layer maps"
         elif c['key'] in ('ignite','travel_nether'):
             title=c['title'] or ('Ignition' if c['key']=='ignite' else 'Portal trip')
         else:
@@ -136,16 +146,15 @@ def design_titles(name):
     return pair
 
 
-def tutorial_copy(plan, cuts, credits, keyword, tip):
+def tutorial_copy(plan, cuts, credits, keyword, tip, original_title):
     blocks = [b for r in plan['shots'] for b in r['blocks']]
     amounts = tutorial.inventory(plan, blocks)
     subject = describe(plan)[0]
     project = plan['title'] if 'identity' in plan else subject
     title = project+' | Step-by-Step Tutorial for Minecraft Builders'
-    if len(title)>100:
-        title = project+' | Tutorial for Minecraft Builders'
-    if len(title)>100:
-        title = subject+' | Tutorial for Minecraft Builders'
+    if len(title)>100 or ('identity' not in plan and plan.get('composition')):
+        # Preserve the recorded extras and exact portal measurements.
+        title = original_title
     tags = list(dict.fromkeys([subject, subject+' tutorial', 'how to build '+subject.lower(),
                 'Minecraft building tutorial', 'block by block guide' if plan['compact'] else 'layer by layer build',
                 'Mineclonia', 'Luanti', 'BlockSaaz']))
@@ -153,10 +162,10 @@ def tutorial_copy(plan, cuts, credits, keyword, tip):
     if plan.get('portal'):
         supplies.append('Flint and steel to activate the portal')
     if tutorial.EFFECTS.keys() & amounts.keys():
-        supplies.append('Pours and fires count tool uses, not separate tools.')
+        supplies.append('Pours and fires count uses of the tool.')
     method = ('Follow each individual placement.' if plan['compact'] else
               'Repeated blocks go down in groups. Pause on the layer maps to copy each row.')
-    intro = (f'Build {project} step by step with a materials list and measured layer maps.\n'
+    intro = (f'{project} build tutorial with a full materials list and layer maps.\n'
              f'{tutorial.dimensions(blocks)}. {len(blocks):,} placements in {len(plan["shots"])} steps.')
     times = markers(cuts)
     sections = [intro,outline(plan),method,'Chapters\n'+times if times else '',
@@ -180,6 +189,9 @@ def drafts(plan,db,cuts):
     tags=['Minecraft build ideas',subject,subject+' build','Minecraft building tutorial','Mineclonia','BlockSaaz']
     keyword='#NetherPortal' if plan['portal'] else '#'+''.join(subject.split())
     tip='Minecraft palette options\n'+'\n'.join(swaps) if swaps else ''
+    credits=MINECLONIA_CREDIT+'\n'+SCORE_CREDIT
+    if not plan['portrait'] and plan.get('continuous'):
+        return dict(status='draft',youtube_tutorial=tutorial_copy(plan,cuts,credits,keyword,tip,title))
     body=outline(plan)+'\n\n'+tip+'\n\n'+NOTICE
     if plan.get('continuous'):
         message=('Every block is placed separately on camera.' if plan.get('compact')
@@ -192,9 +204,6 @@ def drafts(plan,db,cuts):
         info=plan['identity']
         body=(f"{plan['title']} for Minecraft builders. {info['width']} wide × {info['height']} high. "
               f"{sum(counts.values()):,} placements in {len(plan['shots'])} steps.\n\n"+body)
-    credits=MINECLONIA_CREDIT+'\n'+SCORE_CREDIT
-    if not plan['portrait'] and plan.get('continuous'):
-        return dict(status='draft',youtube_tutorial=tutorial_copy(plan,cuts,credits,keyword,tip))
     if plan['portrait']:
         timing=(f'{seconds}s build' if 'identity' in plan else f'{seconds}s highlights from a {sum(counts.values()):,}-block build')
         desc=f"{question}  {timing}.\n\n{body}\n\n#MinecraftBuildIdeas {keyword} #BlockSaaz"

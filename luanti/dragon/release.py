@@ -178,12 +178,16 @@ def subtitles(cuts):
             i = 0
             while i<len(cues):
                 j = i+1
-                while j<len(cues) and cues[j]['item']==cues[i]['item']:
+                while (j<len(cues) and cues[j]['item']==cues[i]['item']
+                       and cues[j]['frame']-cues[i]['frame']<7*tutorial.FPS):
                     j += 1
                 stop = at+cues[j]['frame'] if j<len(cues) else end
                 amount = sum(c['quantity'] for c in cues[i:j])
-                text = f"Place {amount:,} × {tutorial.name(cues[i]['item'])}"
-                lines.append(f"{len(lines)+1}\n{stamp(at+cues[i]['frame'])} --> {stamp(stop)}\n{text}\nStart at {cues[i]['at']}")
+                start = at+cues[i]['frame']
+                text = f"{amount:,} × {tutorial.name(cues[i]['item'])}"
+                if stop-start >= 3*tutorial.FPS:
+                    text += f"\nStart at {cues[i]['at']}"
+                lines.append(f"{len(lines)+1}\n{stamp(start)} --> {stamp(stop)}\n{text}")
                 i = j
         elif cut['title']:
             lines.append(f"{len(lines)+1}\n{stamp(at)} --> {stamp(end)}\n{cut['title']}\n{cut['note']}\n".rstrip())
@@ -222,6 +226,7 @@ def package(takes, dest, pair):
             shutil.copyfile(src/'Blueprint.html', dest/'Blueprint.html')
             shutil.copytree(src/'Licenses',dest/'Licenses')
             (dest/'Tutorial.srt').write_text(subtitles(cuts))
+            tutorial.checklist(dest/'Materials.csv', p, cuts)
     write(dest/'Social.json',drafts)
     _, receipt = delivery.validate_files(lambda name:(dest/name).read_bytes(), run, os.environ['GITHUB_SHA'])
     for kind in blocksaaz.FILES:
@@ -234,7 +239,7 @@ def package(takes, dest, pair):
         for k in blocksaaz.FILES)+'\n')
     (dest/'Review.txt').write_text(f"{doc['title']}\n{len(doc['clicks'])} placements in both layouts.\n"
         "Scripted creative build in Mineclonia on Luanti. Check the linked tutorial and public cover after posting.\n")
-    for name in (*delivery.SUPPLEMENTS, 'Social.json','Blueprint.html','Thumbnail.jpg'):
+    for name in (*delivery.SUPPLEMENTS, 'Materials.csv', 'Social.json','Blueprint.html','Thumbnail.jpg'):
         receipt['files'][name] = delivery.digest((dest/name).read_bytes())
     write(dest/'Recording.json',receipt)
     print(doc['title'],len(doc['clicks']),'identical placements. Both verified movies, cover and channel drafts match.')
