@@ -171,7 +171,7 @@ local function stage()
         local function observer(work,label)
             local ids=work.ids
             local pose,remove=worker(vec(work.heading),work.upright)
-            local k,contact,clock,last=1,false,nil,0
+            local k,contact,clock,last,written=1,false,nil,0,0
             local eye,aim=vec(work.cam.eye),vec(work.cam.target)
             local function frame(q)
                 -- Ease into long rows from slightly farther back. Keep the
@@ -202,19 +202,26 @@ local function stage()
                 clock=clock or now
                 local q=math.min(1,(now-clock)/1e6/work.beat)
                 frame(q)
-                if not contact and q>=.48 and now-last>=210000 then
+                local group=work.groups and work.groups[k] or {ids[k]}
+                -- Sweep the strip in smaller writes as the builder moves.
+                -- The last block always lands on the hand contact.
+                local hit=not contact and q>=.48 and now-last>=210000
+                local count=hit and #group or math.min(#group-1,math.floor(#group*q/.48))
+                while written<count do
+                    written=written+1
+                    local id=group[written]
+                    assert(not placed[id],"Repeated block")
+                    put(id)
+                    placed[id]=true
+                end
+                if hit then
                     last=now
-                    local group=work.groups and work.groups[k] or {ids[k]}
-                    for _,id in ipairs(group) do
-                        assert(not placed[id],"Repeated block")
-                        put(id)
-                        placed[id]=true
-                    end
                     if plan.continuous then mark("COURSE "..label.." "..table.concat(group,",")) end
                     mark("CONTACT "..label.." "..ids[k])
                     contact=true
                 elseif contact and q==1 then
                     k=k+1
+                    written=0
                     contact=false
                     clock=now
                 end

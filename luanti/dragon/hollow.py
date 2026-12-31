@@ -46,7 +46,7 @@ def lodge(seed):
     for x in (-3,3):
         B('barrel_closed',x,1,4,x,1,5)
         P(bulb,x,2,4)
-    S('Set the lantern windows','Sandwich three panes between a stone sill and an oak lintel.',0,12)
+    S('Set the lantern windows','Sandwich three glass blocks between a stone sill and an oak lintel.',0,12)
     for d in (-1,1):
         a,b=sorted([d*5,d*9])
         B(stone,a,1,-5,b,1,-5)
@@ -55,7 +55,7 @@ def lodge(seed):
         for x in (d*5,d*9):B('stripped_oak',x,2,-5,x,3,-5)
         B('slab_spruce',a,1,-6,b,1,-6)
         B(hedge,a+1,1,-7,b-1,1,-7,1)
-        B('shroomlight',d*7,2,-3,d*7,3,-3)
+        B('shroomlight',d*7,2,-4,d*7,3,-4)
         for x in (d*3,d*5):B(beam,x,1,-7,x,5,-7)
         B('stripped_oak',d*2,1,-7,d*2,4,-7)
         B(beam,d*4,1,-6,d*4,5,-6)
@@ -86,6 +86,8 @@ def lodge(seed):
             if abs(x)<=2 and -4<=z<=5:continue
             d=hypot(max(abs(x)-10,0),max(z-7,0))
             h=round(7.3-d*1.15+s.rng.uniform(-.45,.45))
+            # The roof ends at y=6. Keep every turf block resting on it.
+            if d==0:h=7
             if h<0:continue
             if d>0:
                 if z<-5:continue

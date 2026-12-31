@@ -24,6 +24,38 @@ def course(row,compact):
     return [k for j,key in enumerate(sorted(rows,key=lambda a:(a[0],-a[1])))
             for _,k in sorted(rows[key],reverse=bool(j%2))]
 
+def attach_order(row,order,done,ground):
+    # Defer unsupported ends of beams until we reach their posts. Keep a
+    # stable scan order for the rest, including creative sky builds.
+    placed=done.copy()
+    result=[]
+    while order:
+        later=[]
+        for i in order:
+            x,y,z=row['blocks'][i-1][:3]
+            if y<=ground+1 or any(a in placed for a in (
+                    (x,y-1,z),(x-1,y,z),(x+1,y,z),(x,y,z-1),(x,y,z+1),(x,y+1,z))):
+                result.append(i)
+                placed.add((x,y,z))
+            else:later.append(i)
+        if len(later)==len(order):return result+later
+        order=later
+    return result
+
+
+def group_course(order,ticks):
+    # Let the viewer read the first few blocks and the last detail in every
+    # pass. Accelerate through the repeated middle, keeping every index.
+    n=len(order)
+    if n==ticks:return [[k] for k in order]
+    edge=min(3,ticks//5)
+    body=ticks-2*edge
+    cuts=[edge+(n-2*edge)*j//body for j in range(body+1)]
+    return ([[k] for k in order[:edge]]+
+            [order[a:b] for a,b in zip(cuts,cuts[1:])]+
+            [[k] for k in order[n-edge:]])
+
+
 def stride(block,solid,prev):
     x,y,z=block[:3]
     best=None
@@ -51,12 +83,13 @@ def continuous(plan):
     for i,row in enumerate(shots):
         grid=row['work'].get('min_z')
         order=course(row,compact)
+        if not compact:order=attach_order(row,order,done,plan['surface'])
         n=len(order)
         # One contact per block for compact projects. On large builds spread
         # every block across the whole interval, even at high timelapse speeds.
         seconds=max(1.35,1.35+max(0,budget)*weights[i]/sum(weights))
         ticks=n if compact else min(n,max(5,round(seconds*6)))
-        groups=[order[j*n//ticks:(j+1)*n//ticks] for j in range(ticks)]
+        groups=group_course(order,ticks)
         ids=[];steps=[];directions=[]
         for group in groups:
             k=group[-1]

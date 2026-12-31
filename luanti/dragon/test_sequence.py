@@ -12,6 +12,26 @@ from hollow import lodge
 from smithy import forge
 
 class Courses(unittest.TestCase):
+    def test_anchored_courses(self):
+        for s in (lodge(712),forge(872)):
+            p=rotation.program(s,True)
+            continuous(p)
+            placed=set()
+            for row in p['shots']:
+                groups=row['work']['groups']
+                self.assertEqual(len(groups[0]),1)
+                self.assertEqual(len(groups[-1]),1)
+                for group in groups:
+                    for i in group:
+                        x,y,z,m,_=row['blocks'][i-1]
+                        if y>0:
+                            self.assertTrue(placed.intersection(((x,y-1,z),(x,y+1,z),
+                                (x-1,y,z),(x+1,y,z),(x,y,z-1),(x,y,z+1))), (x,y,z,m))
+                        if m in ('lantern_floor','dirt_with_grass','anvil','red_carpet') and y>0:
+                            self.assertIn((x,y-1,z),placed)
+                        if m=='lantern_ceiling':self.assertIn((x,y+1,z),placed)
+                        placed.add((x,y,z))
+            self.assertEqual(placed,set(s.blocks))
     def test_unlit_world(self):
         from quality import unlit
         dark=bytes([200])*64*22+bytes(64*42)
