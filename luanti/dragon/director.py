@@ -72,7 +72,7 @@ def program(s,vertical=False,fast=False):
             elif abs(cam[0][2])>76:cam[0][2]=-76
         if max(abs(v) for v in cam[0])>96:raise ValueError('Shot out of bounds')
         occupied.update(tuple(c) for c in cells)
-        work=action(g,occupied,s.surface,vertical)
+        work=action(g,occupied,s.surface,vertical,bool(s.portal))
         shots.append(dict(row,cam=cam,blocks=g,work=work,seconds=1.25 if fast else 3.6 if vertical else round(min(9,max(5,3.3+math.log2(len(g))/2)),1)))
     hero=s.hero if not vertical else None
     hero=hero or lens(list(getattr(s,'original',s.blocks)),6,10,vertical,fill)
@@ -83,4 +83,4 @@ def program(s,vertical=False,fast=False):
     if vertical:hero[0][2]=max(hero[0][2],-78)
     if s.portal and vertical:hero=[[0,13,-55],[0,14,0],61,-4]
     return dict(**({"identity":s.identity} if hasattr(s,"identity") else {}),kind=s.kind,title=s.title,hook=s.hook,biome=s.biome,seed=s.seed,shots=shots,hero=hero,
-                poses=s.poses,portal=s.portal or [],flows=s.flows,surface=s.surface,fast=fast,portrait=vertical)
+                main_steps=getattr(s,'main_steps',len(shots)),poses=s.poses,portal=s.portal or [],flows=s.flows,surface=s.surface,fast=fast,portrait=vertical)

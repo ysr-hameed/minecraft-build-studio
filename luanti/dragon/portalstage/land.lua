@@ -19,7 +19,27 @@ return function(plan,off,resolve,shift,lift)
         if not cache[m] then cache[m]=core.get_content_id(resolve(m)) end
         return cache[m]
     end
+    -- Leave the foreground clear of scenery. Only terrain is clipped here,
+    -- before the planned blocks, paths and portal are placed.
+    local ceiling={}
+    if not dim then
+        for _,row in ipairs(plan.shots) do
+            local w=row.work
+            if w then
+                local nx,nz=w.normal[1],w.normal[3]
+                for _,k in ipairs(w.ids) do
+                    local b=row.blocks[k]
+                    for u=-2,2 do for d=0,7 do
+                        local key=(b[1]+nx*d-nz*u)*256+b[3]+nz*d+nx*u
+                        ceiling[key]=math.min(ceiling[key] or 64,b[2]-1)
+                    end end
+                end
+            end
+        end
+    end
     local function fill(x,z,y,h,m)
+        local cap=ceiling[x*256+z]
+        if cap then h=math.min(h,cap) end
         local pos=area:index(x+shift,y+off,z)
         local val=id(m)
         for j=y,h do data[pos]=val;pos=pos+area.ystride end
@@ -103,6 +123,7 @@ return function(plan,off,resolve,shift,lift)
             end end
         end
     end
+    ceiling={}
     if dim then
         for x=-r,r do for z=-r,r do
             local h=math.floor(24+3*math.sin(x*.5)+2*math.cos(z*.7))

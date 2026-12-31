@@ -1,10 +1,10 @@
 """Select working edges on the real lesson, keeping the camera outside the build."""
 from collections import defaultdict
 
-def action(blocks, occupied, surface, portrait):
+def action(blocks, occupied, surface, portrait, portal=False):
     limit = 5 if portrait else 9
     # Depth from each of the four sides, first visible voxel in each column.
-    best = None
+    candidates = []
     for side, (nx,nz) in enumerate(((0,-1),(1,0),(-1,0),(0,1))):
         front = {}
         for x,y,z in occupied:
@@ -31,10 +31,28 @@ def action(blocks, occupied, surface, portrait):
                     clearance=max(v for _,v in run)
                     score=(len(run)*10-15*max(0,min(6,clearance))-upright*3
                            -(side!=0)*3-.08*abs(center)+.12*height+.05*depth)
-                    if best is None or score>best[0]:
-                        best=(score,[k for k,_ in run],nx,nz)
-    if best is None:
+                    # Work above the surface, away from the arrival platform.
+                    if height<=surface+1:score-=27
+                    if portal and nx==0 and any(blocks[k-1][2]<=-28 for k,_ in run):score-=12
+                    candidates.append((score,[k for k,_ in run],nx,nz))
+    if not candidates:
         k=max(range(len(blocks)),key=lambda i:blocks[i][1])
-        best=(0,[k+1],0,-1)
+        candidates.append((0,[k+1],0,-1))
+    # Trace to the block, face, torso and boots. Coordinates relative to a
+    # selected block use (right, up, outward) as in portalstage/worker.lua.
+    eye=(2.29,1.88,4.96 if portrait else 5.59)
+    offsets=set()
+    for target in [(0,0,0),(-.98,1.07,.99),(-.98,.44,.99),(-.98,-.46,.99)]:
+        for tick in range(25):
+            offsets.add(tuple(round(a+(b-a)*tick/24) for a,b in zip(eye,target)))
+    offsets.discard((0,0,0))
+    best=None
+    for score,ids,nx,nz in sorted(candidates,key=lambda item:-item[0]):
+        if best and score<=best[0]:break
+        for k in ids:
+            x,y,z=blocks[k-1][:3]
+            if any((x-u*nz+d*nx,y+v,z+u*nx+d*nz) in occupied for u,v,d in offsets):
+                score-=32
+        if not best or score>best[0]:best=(score,ids,nx,nz)
     _,ids,nx,nz=best
     return dict(ids=ids,normal=[nx,0,nz],beat=.36 if portrait else .53)

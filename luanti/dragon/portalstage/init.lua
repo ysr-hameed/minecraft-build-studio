@@ -161,7 +161,7 @@ local function stage()
             local travel=q<.5 and (prev-p)*(.5-q) or (dest-p)*(q-.5)
             local target=p+travel
             pose(target,q,k,resolve(row.blocks[ids[k]][4]))
-            camera(lens(target-V(0,lift,0)))
+            camera(lens(target-V(0,lift,0),(k-1+q)/#ids))
         end
         local function prepare()
             -- The rest of this lesson is staged only in the discarded interval.

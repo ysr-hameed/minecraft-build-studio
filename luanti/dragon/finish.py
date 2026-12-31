@@ -54,7 +54,7 @@ def render(root,dest):
         soundtrack(tmp/'track.wav',plan,edl,short)
         # Native chapter navigation for viewers who want to repeat a construction step.
         chapters(tmp,plan,edl)
-        ff('-f','concat','-safe',0,'-i',tmp/'list','-i',tmp/'track.wav','-f','ffmetadata','-i',tmp/'chapters','-map_metadata','2','-map_chapters','2','-map','0:v','-map','1:a','-c:v','copy','-c:a','aac','-b:a','192k','-movflags','+faststart',dest)
+        ff('-f','concat','-safe',0,'-i',tmp/'list','-i',tmp/'track.wav','-f','ffmetadata','-i',tmp/'chapters','-map_metadata','2','-map_chapters','-1' if short else '2','-map','0:v','-map','1:a','-c:v','copy','-c:a','aac','-b:a','192k','-movflags','+faststart',dest)
     frames=sum(r['frames'] for r in edl)
     report=verify(dest,short,frames)
     (root/'quality.json').write_text(json.dumps(report,indent=2))

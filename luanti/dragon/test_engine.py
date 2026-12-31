@@ -43,6 +43,43 @@ class Tests(unittest.TestCase):
                             self.assertIn('Minecraft palette options',desc)
                             self.assertLess(len(desc),2200)
 
+    def test_worker_and_clean_short(self):
+        from collections import defaultdict
+        from graphics import card
+        from PIL import Image
+        plan=program(rotation.extend(design('portal',14063622),14063622),True)
+        takes=defaultdict(lambda:(1,8))
+        for i,row in enumerate(plan['shots'],1):
+            ids=row['work']['ids']
+            cells=[row['blocks'][k-1][:3] for k in ids]
+            self.assertGreaterEqual(len(ids),3)
+            for a,b in zip(cells,cells[1:]):
+                self.assertEqual(sum(abs(u-v) for u,v in zip(a,b)),1)
+            takes['hits'+str(i)]=[1.2+.36*n for n in range(len(ids))]
+        cuts=edits(plan,takes,True)
+        self.assertLess(sum(c['frames'] for c in cuts),60*25)
+        self.assertGreaterEqual(sum(len(c.get('hits',[])) for c in cuts),40)
+        self.assertFalse(any(c['badge'] for c in cuts))
+        with TemporaryDirectory() as folder:
+            path=Path(folder)/'card.png'
+            for cut in [cuts[0],cuts[1],cuts[2],dict(cuts[1],badge='01 / 12')]:
+                card(cut,plan,True,path,None)
+                with Image.open(path) as overlay:self.assertIsNone(overlay.getbbox())
+
+    def test_builder_log(self):
+        with TemporaryDirectory() as folder,patch('editorial.Catalog'):
+            root=Path(folder)
+            (root/'zero').write_text('0')
+            row=dict(work=dict(ids=[2,1]),blocks=[[],[]])
+            (root/'program.json').write_text(json.dumps(dict(shots=[row])))
+            log=root/'timeline.log'
+            data='0 SHOT work1\n200000 CONTACT 1 2\n600000 CONTACT 1 1\n900000 END work1\n920000 BUILT 2\n940000 DONE\n'
+            log.write_text(data)
+            self.assertEqual(inspect(root)[1]['hits1'],[.2,.6])
+            for line in ('','240000 CONTACT 1 1','600000 CONTACT 1 2','600000 CONTACT 2 1'):
+                log.write_text(data.replace('600000 CONTACT 1 1\n',line+'\n' if line else ''))
+                with self.assertRaises(ValueError):inspect(root)
+
     def test_frame_and_walkway(self):
         s=design('portal')
         self.assertEqual(110,sum(2*r+1 for r in s.portal))
@@ -97,13 +134,16 @@ class Tests(unittest.TestCase):
         with TemporaryDirectory() as folder:
             root=Path(folder)
             plan=program(design('portal'))
-            for row in plan['shots']:row.pop('work')
+            for row in plan['shots']:row['work']['ids']=[1]
             (root/'program.json').write_text(json.dumps(plan))
             (root/'zero').write_text('0')
             (root/'engine.log').write_text('singleplayer teleported to\n'*2)
             log=root/'timeline.log'
             len_scene=len(design('portal').blocks)
             data=f'0 SHOT reveal\n5700000 END reveal\n5800000 BUILT {len_scene}\n6000000 IGNITED 110\n6100000 ARRIVED nether\n6200000 ARRIVED overworld\n6900000 DONE\n'
+            data=data.replace('5800000 BUILT',''.join(
+                f'{5700000+i*3000} SHOT work{i}\n{5701000+i*3000} CONTACT {i} 1\n{5702000+i*3000} END work{i}\n'
+                for i in range(1,len(plan['shots'])+1))+'5800000 BUILT')
             with patch('editorial.Catalog'):
                 log.write_text(data)
                 plan,_,_=inspect(root)

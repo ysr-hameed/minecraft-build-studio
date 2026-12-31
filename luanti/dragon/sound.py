@@ -31,13 +31,6 @@ def soundtrack(path,plan,edl,short):
             for t in cut['hits']:
                 events.append((now+t,None,None))
                 fx(now+t,.19,rng.uniform(110,185),.22,.78,rng.uniform(.4,.6))
-        elif cut['n']:
-            row=plan['shots'][cut['n']-1]
-            count=len(row['blocks'])
-            for t in np.arange(.06,d-.35,max(.14,min(.28,d/count))):
-                if rng.random()<.16:continue
-                events.append((now+t,None,None))
-                fx(now+t,.18,rng.uniform(100,210),rng.uniform(.09,.18),.85,rng.uniform(.24,.76))
         if key in ('ignite','reveal','finish','nether','mouth') or key.startswith('travel'):
             at=now+(1.15 if key=='ignite' else 0)
             fx(at,.86,64,.33,.8)

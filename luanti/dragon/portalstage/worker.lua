@@ -13,8 +13,12 @@ local function skin(x,y,w,h,d)
     end
     return {visual_size=V(w/16,h/16,d/16),textures={
         crop(d,0,w,d),crop(d+w,0,w,d),crop(0,d,d,h),crop(d+w,d,d,h),
-        crop(d,d,w,h),crop(2*d+w,d,w,h)}}
+        crop(2*d+w,d,w,h),crop(d,d,w,h)}}
 end
+-- Luanti inherits the parent's visual scale on attachment. A unit pivot
+-- preserves the atlas proportions in all three axes, including the hand.
+local blank="bs_worker.png^[opacity:0"
+local pivot={visual_size=V(1,1,1),textures={blank,blank,blank,blank,blank,blank},use_texture_alpha=true}
 local shirt=skin(16,16,8,12,4)
 local head=skin(0,0,8,8,8)
 local arm=skin(40,16,4,12,4)
@@ -37,13 +41,14 @@ return function(normal,portrait)
     local function pose(p,phase,step,material)
         local pos=p-right*.98+normal*.99+up*(.44+.06*math.sin(phase*math.pi))
         if not body then
-            body=spawn(pos,shirt)
-            body:set_yaw(core.dir_to_yaw(right-normal*.31))
-            attach(spawn(pos,head),0,.63,0,21)
+            body=spawn(pos,pivot)
+            body:set_yaw(core.dir_to_yaw(right-normal*.22))
+            attach(spawn(pos,head),0,.63,0,-12)
             spawn(pos,arm);spawn(pos,arm)
             spawn(pos,leg);spawn(pos,leg)
             hand=spawn(pos,{visual="wielditem",visual_size=V(.31,.31,.31),
                 textures={material},wield_item=material})
+            attach(spawn(pos,shirt),0,0,0,0)
             item=material
         end
         if item~=material then
@@ -65,9 +70,10 @@ return function(normal,portrait)
         local a=math.rad(swing)
         attach(hand,-.38,.36-.9*math.cos(a),.9*math.sin(a),swing-70)
     end
-    local function lens(p)
+    local function lens(p,progress)
         local center=p-right*.36+normal*.54+up*.36
-        return center+normal*(portrait and 4.85 or 5.6)+right*1.75+up*1.68,center
+        local sweep=progress-.5
+        return center+normal*(portrait and 4.42 or 5.05)+right*(2.65+sweep*.9)+up*(1.52-sweep*.68),center
     end
     local function clear()
         for i=#parts,1,-1 do parts[i]:remove() end

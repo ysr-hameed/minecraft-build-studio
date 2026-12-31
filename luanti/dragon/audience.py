@@ -137,7 +137,7 @@ def drafts(plan,db,cuts):
               f"{sum(counts.values()):,} placements in {len(plan['shots'])} steps.\n\n"+body)
     credits=MINECLONIA_CREDIT+'\n'+SCORE_CREDIT
     if plan['portrait']:
-        timing=(f'{seconds}s build' if 'identity' in plan else f'{sum(counts.values()):,} placements in {seconds}s')
+        timing=(f'{seconds}s build' if 'identity' in plan else f'{seconds}s highlights from a {sum(counts.values()):,}-block build')
         desc=f"{question}  {timing}.\n\n{body}\n\n#MinecraftBuildIdeas {keyword} #BlockSaaz"
         return dict(status='draft',youtube_short=dict(title=short,description=desc+' #Shorts\n\n'+credits,tags=tags),
                     instagram_reel=dict(caption=desc+'\n\n'+credits))

@@ -35,10 +35,10 @@ def inspect(root):
         if list(ranges)!=expected:raise ValueError('Missing showcase take')
         return plan,ranges,catalog
     for j,row in enumerate(steps,1):
-        if 'work' not in row:continue
+        if 'work' not in row:raise ValueError('Missing builder plan')
         key='work'+str(j)
         events=contacts.get(key,[])
-        if [i for i,_ in events]!=row['work']['ids']:
+        if not events or [i for i,_ in events]!=row['work']['ids']:
             raise ValueError('Missing or repeated placement in '+key)
         hits=[t for _,t in events]
         if any(y-x<.2 for x,y in zip(hits,hits[1:])):
@@ -77,27 +77,22 @@ def edits(plan,ranges,short):
     cut('reveal' if portal else 'inspect',1.04 if short else 2.68,cover if short else subject,'' if short else plan['hook'],'BLOCKSAAZ   /   FOR MINECRAFT BUILDERS')
     if portal and not short:
         cut('detail1',1.84)
-        if not short:cut('approach',1.72,'Will it open?','','THE TEST',late=True)
+        cut('approach',1.72,'Will it open?','','THE TEST',late=True)
     for j,row in enumerate(chapters,1):
         duration=row['seconds']
         total=len(chapters)
-        if short and portal and j>10:continue
-        if 'work' in row:
-            key='work'+str(j)
-            cut(key,9.8,row['title'],'','IN ACTION',j,skip=.02)
-            shot=shots[-1]
-            shot['hits']=[round(t-shot['start']+.065,3) for t in ranges.get('hits'+str(j),[])]
-            if shot['hits']:
-                if shot['hits'][-1]>=shot['frames']/25:raise ValueError('Clipped placement')
-                shot['frames']=min(shot['frames'],round(25*(shot['hits'][-1]+(.23 if short else .39))))
-                shot['frames']=max(14,shot['frames'])
-            if not short or j in (1,3,5,7,10,total):
-                cut('build'+str(j),.84 if short else duration,row['title'],row['note'],f'BUILD   /   {j:02} OF {total:02}',j)
-                shots[-1]['hits']=[]
-        elif short:
-            cut('build'+str(j),min(3.18, duration),row['title'],n=j,late=True)
-        else:
-            cut('build'+str(j),duration+.2,row['title'],row['note'],f'BUILD   /   {j:02} OF {total:02}',j)
+        if short and portal and j>plan.get('main_steps',total):continue
+        key='work'+str(j)
+        cut(key,9.8,row['title'],n=j,skip=.02)
+        shot=shots[-1]
+        shot['hits']=[round(t-shot['start']+.065,3) for t in ranges.get('hits'+str(j),[])]
+        if shot['hits']:
+            if shot['hits'][-1]>=shot['frames']/25:raise ValueError('Clipped placement')
+            shot['frames']=min(shot['frames'],round(25*(shot['hits'][-1]+(.23 if short else .39))))
+            shot['frames']=max(14,shot['frames'])
+        if not short or j in (1,3,5,7,plan.get('main_steps',total)):
+            cut('build'+str(j),.84 if short else duration,row['title'],row['note'],f'BUILD   /   {j:02} OF {total:02}',j)
+            shots[-1]['hits']=[]
         if not short and not portal and plan.get('poses') and j==len(chapters)-2:
             cut('detail1',2.72,'Check the silhouette',plan['hook'],'DETAIL')
         if not short and portal:
@@ -112,7 +107,7 @@ def edits(plan,ranges,short):
             if j==6:cut('detail3',2.48)
             if j==8:cut('detail4',2.36)
     if portal:
-        if not short:cut('detail2',3.6,'One last step' if not short else '','Use flint and steel on the inside edge.' if not short else '','IGNITION' if not short else '')
+        if not short:cut('detail2',3.6,'One last step','Use flint and steel on the inside edge.','IGNITION')
         cut('ignite',2.36 if short else 3.7,skip=.22)
         cut('mouth',1.6 if short else 3.88)
         cut('approach',1.72 if short else 4.7,late=True)
