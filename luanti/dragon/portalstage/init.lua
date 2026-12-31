@@ -177,7 +177,7 @@ local function stage()
             local function frame(q)
                 -- Ease into long rows from slightly farther back. Keep the
                 -- original sightline, with no pan or tracking of the worker.
-                if #ids>=6 and not portal then
+                if #ids>=6 and not portal and not plan.continuous then
                     local pull=(work.min_z and .14 or .065)*(1-(k-1+q)/#ids)
                     camera(eye+(eye-aim)*pull,aim)
                 end

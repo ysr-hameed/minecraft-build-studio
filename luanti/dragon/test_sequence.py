@@ -49,6 +49,12 @@ class Courses(unittest.TestCase):
                 order=[windows['blocks'][i-1][3] for g in windows['work']['groups'] for i in g]
                 self.assertEqual(order[:18],['glass']*18)
                 self.assertNotIn('glass',order[18:])
+    def test_chimney_sits_on_masonry(self):
+        for seed in (712,98217199):
+            s=lodge(seed)
+            for x in (-9,-8,-7):
+                self.assertEqual(s.blocks[x,7,2][1],'stonebrick')
+                self.assertEqual(s.blocks[x,8,2][1],'stonebrick')
     def test_unlit_world(self):
         from quality import unlit
         dark=bytes([200])*64*22+bytes(64*42)

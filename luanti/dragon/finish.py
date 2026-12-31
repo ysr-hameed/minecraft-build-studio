@@ -59,7 +59,7 @@ def render(root,dest):
             filters=("[0:v]"+framing(shot,short)+"setpts=PTS-STARTPTS,setsar=1,eq=contrast=1.045:saturation=1.035:gamma=1.045,unsharp=3:3:.18:3:3:0,pad=ceil(iw/2)*2:ceil(ih/2)*2[v];"
                 "[1:v]format=rgba[g];[v][g]overlay=x='-22*pow(max(0,1-t/0.28),3)':y=0:format=auto,format=yuv420p")
             ff('-threads',2,'-ss',shot['start'],'-i',root/'raw.mkv','-i',png,'-filter_complex_threads',1,'-filter_complex',filters,
-               '-frames:v',shot['frames'],'-c:v','libx264','-preset','veryfast','-threads',2,'-crf',16,'-r',25,'-an',tmp/f'{idx}.mp4')
+               '-frames:v',shot['frames'],'-c:v','libx264','-preset','veryfast','-threads',2,'-crf',18,'-r',25,'-an',tmp/f'{idx}.mp4')
             return f"file '{idx}.mp4'\n"
         with ThreadPoolExecutor(max_workers=2) as pool:cuts=list(pool.map(segment,enumerate(edl)))
         (tmp/'list').write_text(''.join(cuts))

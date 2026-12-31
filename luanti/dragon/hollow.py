@@ -104,7 +104,8 @@ def lodge(seed):
             P('dirt_with_grass',x,h,z)
             if s.rng.random()<.13:P(s.rng.choice(['dandelion','poppy','tulip_red','tulip_orange']),x,h+1,z)
     S('Raise a twin chimney','Use stone around the flue. Leave the glass ridge unobstructed.',-18,20)
-    B('stonebrick',-9,8,2,-7,8,2)
+    # The solid chimney cap kills a grass block beneath it during long takes.
+    B('stonebrick',-9,7,2,-7,8,2)
     for x in (-9,-7):
         B('stonebrick',x,6,2,x,10,2)
         P('slab_cobble',x,11,2)
