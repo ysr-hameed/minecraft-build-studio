@@ -91,6 +91,41 @@ return function(plan,off,resolve,shift,lift)
             elseif h>level and rand:next(1,19)==1 then fill(x,z,h,h,"magma") end
         end
     end end
+    -- Mark the flat worksite before the first plank. The pale stakes are
+    -- five blocks apart. The building covers the whole layout grid.
+    if not dim and plan.surface==-1 and plan.shots[1].work and plan.shots[1].work.min_z then
+        local first=plan.shots[1]
+        local x0,x1,z0,z1=r,-r,r,-r
+        for _,b in ipairs(first.blocks) do
+            x0,x1=math.min(x0,b[1]),math.max(x1,b[1])
+            z0,z1=math.min(z0,b[3]),math.max(z1,b[3])
+        end
+        for _,b in ipairs(first.blocks) do
+            local x,z=b[1],b[3]
+            local col=(x-x0)%5==0 or x==x1
+            local row=(z1-z)%5==0 or z==z0
+            if col or row then fill(x,z,-1,-1,col and row and "stripped_oak" or "blackstone") end
+        end
+        if plan.kind=="hollow" then
+            -- Two lines of cherry trees flank the meadow. Keep the roofs,
+            -- camera aisle, flower beds and approach clear on both sides.
+            for _,side in ipairs({-1,1}) do
+                for _,z in ipairs({-10,0,11}) do
+                    local x=side*(z==0 and 22 or 21)
+                    local top=(z==0 and 9 or 7)
+                    for j=0,4 do
+                        local width=({2,4,4,3,2})[j+1]
+                        for u=-width,width do for v=-width,width do
+                            if u*u+v*v<=width*width and math.abs(x+u)>17 then
+                                fill(x+u,z+v,top-j,top-j,"leaves_cherry_blossom")
+                            end
+                        end end
+                    end
+                    fill(x,z,0,top-1,"tree_cherry_blossom")
+                end
+            end
+        end
+    end
     -- Treelines and dunes have distinct profiles. Keep the camera side clear.
     if biome=="mountain" or biome=="garden" then
         local blossom=biome=="garden"
