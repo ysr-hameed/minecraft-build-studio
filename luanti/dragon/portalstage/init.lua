@@ -1,3 +1,4 @@
+dofile(core.get_modpath("portalstage").."/materials.lua")
 local V=vector.new
 local dir=core.get_worldpath().."/"
 local function mark(s)
@@ -176,11 +177,11 @@ local function stage()
             local function frame(q)
                 -- Ease into long rows from slightly farther back. Keep the
                 -- original sightline, with no pan or tracking of the worker.
-                if #ids>=6 and not portal then
+                if #ids>=6 and (not portal or plan.continuous) then
                     local pull=(work.min_z and .14 or .065)*(1-(k-1+q)/#ids)
                     camera(eye+(eye-aim)*pull,aim)
                 end
-                -- The tripod stays put. Move across the previous block and
+                -- Move across the previous block and
                 -- settle before the arm connects with the next one.
                 local current=vec(work.steps[k])
                 local prev=vec(work.steps[math.max(1,k-1)])

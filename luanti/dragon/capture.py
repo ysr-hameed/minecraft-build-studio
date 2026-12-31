@@ -29,6 +29,8 @@ shutil.copytree('portalstage',world/'worldmods/portalstage')
 # Reuse the original BlockSaaz worker atlas from the Red Pagoda shoot.
 textures=world/'worldmods/portalstage/textures'
 textures.mkdir(exist_ok=True)
+from timber import write
+write(textures)
 (textures/'bs_worker.png').write_bytes(base64.b64decode("iVBORw0KGgoAAAANSUhEUgAAAEAAAAAgCAYAAACinX6EAAABlklEQVR4nO2XTUrDQBTHcwgXgi4UWowuShRU/ECkgVbsqivFjYh6hx5AcaXb7gQP4A3cewIXHsIu9ABPXmDC8zH6Ok7iS8wUfmS+2s7/l5kMidrzK6BJpP0JApou4GBpFRCcDC1Tpm23jZPatPMHAUFAENBwAbe9NvwEPPXg+n0CC+lxVuZ16fsS2vnFYxBDYtj+zUMugNZrfwxKExwm21/Kz1cnGb7BayUAJi8wk6R5eCxjW2MEmOCPF/28XNRK0M4vCqBhR3ubGf9KwMdlFzTRzh+9DmLQRDt/FK8dgg+t5KjSBAFBQBDgJmCre+YkoOyH5Mbd2IsgoGwBfMnhn76d7lrBPj5+tjXIMaFpW+W3gE0AXuld5H02ATjOvG1SCbUVgGCY7/qoABqeS1DZAvQHfARM02futAlO62oCiloBLgJMWHpF+NunK6KANF4HH4oSYLt7fyJgPOwAB5efrd0Ghrg/38n4rQAamMuo/AoY7S/nArBMMfuat1N4eC6BPxxdqbwACd/5iQIW5zrgg+85LVG2gE+XZvn295o9NQAAAABJRU5ErkJggg=="))
 (world/'world.mt').write_text('gameid = mineclonia\nbackend = sqlite3\nplayer_backend = sqlite3\nauth_backend = sqlite3\nmod_storage_backend = sqlite3\ncreative_mode = true\nenable_damage = false\n')
 # The widest lenses sit over 80 nodes from the centre. Stream the far ridge
@@ -42,7 +44,7 @@ mcl_singlenode_mapgen = false
 mcl_mobs_spawn = false
 mobs_spawn = false
 enable_post_processing = true
-enable_bloom = true
+enable_bloom = false
 bloom_intensity = 0.16
 mcl_enable_music = false
 mcl_mobspawning = false
@@ -53,8 +55,8 @@ enable_clouds = false
 mip_map = true
 trilinear_filter = false
 bilinear_filter = false
-texture_min_size = 64
-anisotropic_filter = true
+texture_min_size = 32
+anisotropic_filter = false
 fog_start = 0.70
 active_object_send_range_blocks = 12
 max_block_send_distance = 11
@@ -63,8 +65,6 @@ server_side_occlusion_culling = false
 full_block_send_enable_min_time_from_building = 0
 max_simultaneous_block_sends_per_client = 96
 '''
-if safe or not portrait:
-    conf=conf.replace('enable_bloom = true','enable_bloom = false')
 if safe:
     conf=conf.replace('enable_shaders = true','enable_shaders = false')
 if portrait:conf=conf.replace('screen_w = 1920','screen_w = 1080').replace('screen_h = 1080','screen_h = 1920')
@@ -79,7 +79,7 @@ try:
     while not tl.exists():
         if game.poll()!=None or time.monotonic()-start>150: raise RuntimeError('Client startup')
         time.sleep(.05)
-    ff=sp.Popen(['ffmpeg','-nostdin','-v','error','-f','x11grab','-framerate','25','-draw_mouse','0','-video_size',dims,'-i',os.environ['DISPLAY'],'-c:v','libx264','-preset','veryfast','-threads','3','-pix_fmt','yuv420p','-crf','18','-fps_mode','cfr',out/'raw.mkv'])
+    ff=sp.Popen(['ffmpeg','-nostdin','-v','error','-f','x11grab','-framerate','25','-draw_mouse','0','-video_size',dims,'-i',os.environ['DISPLAY'],'-c:v','libx264','-preset','veryfast','-threads','3','-pix_fmt','yuv420p','-crf','16','-fps_mode','cfr',out/'raw.mkv'])
     (out/'zero').write_text(str(time.monotonic()))
     seen=0
     probed=False

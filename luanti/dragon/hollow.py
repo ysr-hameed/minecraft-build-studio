@@ -46,7 +46,7 @@ def lodge(seed):
     for x in (-3,3):
         B('barrel_closed',x,1,4,x,1,5)
         P(bulb,x,2,4)
-    S('Set the lantern windows','Sandwich three glass blocks between a stone sill and an oak lintel.',0,12)
+    S('Frame the windows','Build both sills and lintels. Leave each opening three blocks wide.',0,18)
     for d in (-1,1):
         a,b=sorted([d*5,d*9])
         B(stone,a,1,-5,b,1,-5)
@@ -74,12 +74,17 @@ def lodge(seed):
         B('stonebrick',d*3,1,-8,d*3,2,-8)
         P(bulb,d*3,3,-8)
         P('stair_spruce',d*2,4,-8,20)
+    # Finish both wall frames and the entrance before collecting glass.
+    S('Fit the windows','Fill the two open windows and the gable. Set the lights behind the glass.',7,15)
+    for pos,(chapter,mat,face) in list(s.blocks.items()):
+        if chapter in (4,5) and mat in ('glass','shroomlight','lantern_floor','leaves_azalea_flowering'):
+            s.blocks[pos]=(len(s.chapters)-1,mat,face)
     S('Glaze the ridge','Cap the wings with spruce. Run a glass skylight down the centre.',28,43)
     B(plank,-10,6,-5,10,6,7)
     B('glass',-2,6,-4,2,6,5)
     for z in (-4,0,5):B(beam,-2,6,z,2,6,z)
     for x in (-3,3):B(beam,x,6,-5,x,6,6)
-    S('Wrap it in a meadow','Keep the glass clear and lower the grass one layer at a time towards the edges.',-27,25)
+    S('Wrap it in a meadow','Keep the glass clear and lower the grass one layer at a time towards the edges.',166,58)
     for x in range(-17,18):
         for z in range(-6,15):
             if abs(x)<=5 and z<=-6:continue
@@ -99,7 +104,8 @@ def lodge(seed):
             P('dirt_with_grass',x,h,z)
             if s.rng.random()<.13:P(s.rng.choice(['dandelion','poppy','tulip_red','tulip_orange']),x,h+1,z)
     S('Raise a twin chimney','Use stone around the flue. Leave the glass ridge unobstructed.',-18,20)
-    B('stonebrick',-9,8,2,-7,8,2)
+    # The solid chimney cap kills a grass block beneath it during long takes.
+    B('stonebrick',-9,7,2,-7,8,2)
     for x in (-9,-7):
         B('stonebrick',x,6,2,x,10,2)
         P('slab_cobble',x,11,2)

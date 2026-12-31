@@ -32,6 +32,29 @@ class Courses(unittest.TestCase):
                         if m=='lantern_ceiling':self.assertIn((x,y+1,z),placed)
                         placed.add((x,y,z))
             self.assertEqual(placed,set(s.blocks))
+    def test_job_order_across_both_formats(self):
+        for scene in (lodge(98217199),forge(872)):
+            a,b=[rotation.program(scene,tall) for tall in (False,True)]
+            for plan in (a,b):
+                continuous(plan)
+                for row in plan['shots']:
+                    for group in row['work']['groups']:
+                        self.assertEqual(len({row['blocks'][i-1][3] for i in group}),1)
+                self.assertTrue(all(x[1]==0 for x in plan['shots'][0]['blocks']))
+            self.assertEqual([s['work']['groups'] for s in a['shots']],
+                             [s['work']['groups'] for s in b['shots']])
+            if scene.kind=='hollow':
+                self.assertTrue(all(block[3]!='glass' for row in a['shots'][:6] for block in row['blocks']))
+                windows=a['shots'][6]
+                order=[windows['blocks'][i-1][3] for g in windows['work']['groups'] for i in g]
+                self.assertEqual(order[:18],['glass']*18)
+                self.assertNotIn('glass',order[18:])
+    def test_chimney_sits_on_masonry(self):
+        for seed in (712,98217199):
+            s=lodge(seed)
+            for x in (-9,-8,-7):
+                self.assertEqual(s.blocks[x,7,2][1],'stonebrick')
+                self.assertEqual(s.blocks[x,8,2][1],'stonebrick')
     def test_unlit_world(self):
         from quality import unlit
         dark=bytes([200])*64*22+bytes(64*42)
