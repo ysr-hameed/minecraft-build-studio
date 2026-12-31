@@ -25,15 +25,22 @@ return function(plan,off,resolve,shift,lift)
     if not dim then
         for _,row in ipairs(plan.shots) do
             local w=row.work
-            if w then
-                local nx,nz=w.normal[1],w.normal[3]
-                for _,k in ipairs(w.ids) do
-                    local b=row.blocks[k]
-                    for u=-2,2 do for d=0,7 do
-                        local key=(b[1]+nx*d-nz*u)*256+b[3]+nz*d+nx*u
-                        ceiling[key]=math.min(ceiling[key] or 64,b[2]-1)
-                    end end
+            while w do
+                local eye=w.cam.eye
+                for j,k in ipairs(w.ids) do
+                    for _,target in ipairs({row.blocks[k],w.steps[j]}) do
+                        for n=0,48 do
+                            local t=n/48
+                            local function at(i) return math.floor(eye[i]+(target[i]-eye[i])*t+.5) end
+                            local x,y,z=at(1),at(2),at(3)
+                            for u=-1,1 do for v=-1,1 do
+                                local key=(x+u)*256+z+v
+                                ceiling[key]=math.min(ceiling[key] or 64,y-1)
+                            end end
+                        end
+                    end
                 end
+                w=w.next
             end
         end
     end

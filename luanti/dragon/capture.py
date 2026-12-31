@@ -33,12 +33,13 @@ textures.mkdir(exist_ok=True)
 # The widest lenses sit over 80 nodes from the centre. Stream the far ridge
 # as well as the subject, otherwise trees can be drawn above missing ground.
 conf=Path('../run.conf').read_text().replace('screen_w = 1280','screen_w = 1920').replace('screen_h = 720','screen_h = 1080').replace('viewing_range = 60','viewing_range = 166')
+conf=conf.replace('enable_dynamic_shadows = false','enable_dynamic_shadows = true').replace('shadow_update_frames = 5','shadow_update_frames = 2')
 conf+='''\nmg_name = singlenode
 mcl_singlenode_mapgen = false
 mcl_mobs_spawn = false
 mobs_spawn = false
 enable_bloom = true
-bloom_intensity = 0.14
+bloom_intensity = 0.09
 mcl_enable_music = false
 mcl_mobspawning = false
 enable_weather = false
@@ -46,7 +47,8 @@ mcl_enable_weather = false
 mcl_show_welcome_message = false
 enable_clouds = false
 mip_map = true
-trilinear_filter = true
+trilinear_filter = false
+anisotropic_filter = true
 fog_start = 0.70
 active_object_send_range_blocks = 12
 max_block_send_distance = 11

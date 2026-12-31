@@ -1,58 +1,123 @@
-"""Select working edges on the real lesson, keeping the camera outside the build."""
+"""Film a growing edge from the Red Pagoda observer camera."""
 from collections import defaultdict
+import math
+from pathlib import Path
+import sys
+sys.path.append(str(Path(__file__).resolve().parents[1]))
+# The unmodified camera/placement modules used by the Red Pagoda shoot (06f4855).
+import route
+from placement import feet
 
-def action(blocks, occupied, surface, portrait, portal=False):
-    limit = 5 if portrait else 9
-    # Depth from each of the four sides, first visible voxel in each column.
-    candidates = []
-    for side, (nx,nz) in enumerate(((0,-1),(1,0),(-1,0),(0,1))):
-        front = {}
-        for x,y,z in occupied:
-            u,depth = -nz*x+nx*z, nx*x+nz*z
-            front[u,y] = max(front.get((u,y),-999),depth)
-        lines = defaultdict(dict)
-        for index,(x,y,z,*_) in enumerate(blocks,1):
-            u,depth = -nz*x+nx*z, nx*x+nz*z
-            if depth!=front[u,y] or y<surface:continue
-            # Prefer clear space for the worker's head and the rising camera.
-            obstruction=max(front.get((u,y+h),-999)-depth for h in (1,2,3))
-            for upright in (False,True):
-                line,step=(u,y) if upright else (y,u)
-                lines[upright,depth,line][step]=(index,obstruction)
-        for (upright,depth,line),cells in lines.items():
-            for first in cells:
-                if first-1 in cells:continue
-                last=first
-                while last+1 in cells:last+=1
-                for start in range(first,max(first,last-limit+1)+1):
-                    run=[cells[k] for k in range(start,min(start+limit,last+1))]
-                    center=(line if upright else start+(len(run)-1)/2)
-                    height=start if upright else line
-                    clearance=max(v for _,v in run)
-                    score=(len(run)*10-15*max(0,min(6,clearance))-upright*3
-                           -(side!=0)*3-.08*abs(center)+.12*height+.05*depth)
-                    # Work above the surface, away from the arrival platform.
-                    if height<=surface+1:score-=27
-                    if portal and nx==0 and any(blocks[k-1][2]<=-28 for k,_ in run):score-=12
-                    candidates.append((score,[k for k,_ in run],nx,nz))
-    if not candidates:
-        k=max(range(len(blocks)),key=lambda i:blocks[i][1])
-        candidates.append((0,[k+1],0,-1))
-    # Trace to the block, face, torso and boots. Coordinates relative to a
-    # selected block use (right, up, outward) as in portalstage/worker.lua.
-    eye=(2.29,1.88,4.96 if portrait else 5.59)
-    offsets=set()
-    for target in [(0,0,0),(-.98,1.07,.99),(-.98,.44,.99),(-.98,-.46,.99)]:
-        for tick in range(25):
-            offsets.add(tuple(round(a+(b-a)*tick/24) for a,b in zip(eye,target)))
-    offsets.discard((0,0,0))
+
+def runs(blocks,prior,surface):
+    lines=defaultdict(dict)
+    for idx,(x,y,z,*_) in enumerate(blocks,1):
+        if y<surface+1:continue
+        for axis in (0,2,1):
+            key=(y,z) if axis==0 else (y,x) if axis==2 else (x,z)
+            lines[axis,key][(x,y,z)[axis]]=idx
+    for (axis,_),line in lines.items():
+        for first in line:
+            if first-1 in line:continue
+            last=first
+            while last+1 in line:last+=1
+            n=last-first+1
+            # Keep a starter block behind the shoulder for a walking take.
+            begin=first+int(n>=7 and axis!=1)
+            count=min(last-begin+1,10 if axis!=1 else 7)
+            for start in sorted({begin,(begin+last-count+1)//2,last-count+1}):
+                ids=[line[x] for x in range(start,start+count)]
+                p=blocks[ids[0]-1][:3]
+                if axis!=1 and any((p[0]+(i if axis==0 else 0),p[1]+h,p[2]+(i if axis==2 else 0)) in prior
+                                   for i in range(-1,count) for h in (1,2)):continue
+                yield ids,axis,start>first
+
+
+def observe(actions,solid,portrait,take):
+    """Hold a single tripod position for every stride of a run."""
+    points=route.action_points(actions)
+    mid=[(min(q)+max(q))/2 for q in zip(*points)]
+    # Include the surrounding masonry even on a short trim or a vertical run.
+    margin=(3.45,2.55,3.1,4.05)[take%4] if portrait else 3.8
+    framing=points+[(mid[0]+dx,mid[1],mid[2]+dz) for dx in (-margin,margin) for dz in (-margin,margin)]
+    angle=(148,209,137,198,157,220)[take%6]
+    # Establish the footprint overhead, hold diagonal views for walkable
+    # rows, then drop towards the facade for contrasting trim and details.
+    pitches=(72,34,47,58,16,34,47,23,58,34,47,16)
+    pitch=pitches[take%len(pitches)]
+    if pitch<25:angle=170 if take%2 else 194
+    if pitch>65:angle=180
     best=None
-    for score,ids,nx,nz in sorted(candidates,key=lambda item:-item[0]):
-        if best and score<=best[0]:break
-        for k in ids:
-            x,y,z=blocks[k-1][:3]
-            if any((x-u*nz+d*nx,y+v,z+u*nx+d*nz) in occupied for u,v,d in offsets):
-                score-=32
-        if not best or score>best[0]:best=(score,ids,nx,nz)
-    _,ids,nx,nz=best
-    return dict(ids=ids,normal=[nx,0,nz],beat=.36 if portrait else .53)
+    for el in dict.fromkeys((pitch,47,58,34)):
+        for az in (angle,360-angle,180,110,250,65,295,25,335):
+            cam=route.camera(framing,az,el,portrait)
+            if math.dist(cam['eye'],cam['target'])>12:
+                cam=route.camera(framing,az,el,portrait,wide=True)
+            if not route.fits(cam,points,portrait):continue
+            if cam["eye"][1]<=min(a["place"][1] for a in actions)+1:continue
+            misses=route.visibility(cam,actions,solid,set(),set())
+            if best is None or misses<best[0]:best=misses,cam
+            if not misses:break
+        if best and not best[0]:break
+    if best is None:raise ValueError('No observer framing')
+    misses,cam=best
+    cam.setdefault('fov',65 if portrait else 54)
+    return misses,cam
+
+
+def action(blocks,prior,surface,portrait,number,paired):
+    candidates=list(runs(blocks,prior,surface))
+    if not candidates:
+        highest=max(range(len(blocks)),key=lambda i:blocks[i][1])
+        candidates=[([highest+1],1,False)]
+    low=min(blocks[ids[0]-1][1] for ids,_,_ in candidates)
+    high=max(blocks[ids[-1]-1][1] for ids,_,_ in candidates)
+    split=paired and high-low>=4 and len(blocks)>=42
+    levels=(.17,.82) if split else (.55,)
+    results=[]
+    for part,frac in enumerate(levels):
+        def score(entry):
+            ids,axis,starter=entry
+            x,y,z=blocks[ids[len(ids)//2]-1][:3]
+            height=abs(y-(low+(high-low)*frac))
+            return (min(len(ids),9)*4+len(ids)+starter*3-(axis==1)*2
+                    -height*24/max(4,high-low)-.12*abs(x)-.18*z)
+        selected=None
+        for ids,axis,starter in sorted(candidates,key=score,reverse=True):
+            end=blocks[ids[-1]-1][1]
+            if split and part==0 and end>low+(high-low)*.55:continue
+            if split and part==0 and len(ids)<3:continue
+            if results and blocks[ids[0]-1][1]<=results[-1]['level']:continue
+            if results and len(ids)<3:continue
+            active=set(ids)
+            staged={tuple(b[:3]) for i,b in enumerate(blocks,1) if b[1]<=end and i not in active}
+            solid=prior|staged
+            options=((1,0),(0,1),(-1,0),(0,-1)) if axis==1 else ([(1,0)] if axis==0 else [(0,1)])
+            for dx,dz in options:
+                acts=[]
+                for k in ids:
+                    x,y,z,item,_=blocks[k-1]
+                    base=(x-dx,y,z-dz)
+                    if axis==1:
+                        if any((x-dx,y+h,z-dz) in solid for h in (0,1)):break
+                        base=(x-dx,y-1,z-dz)
+                    acts.append(dict(place=(x,y,z),stride=feet(base),item=item))
+                if len(acts)!=len(ids):continue
+                misses,cam=observe(acts,solid,portrait,2*number+part)
+                value=score((ids,axis,starter))-misses*8
+                if selected is None or value>selected[0]:
+                    selected=value,dict(ids=ids,level=end,cam=cam,steps=[a['stride'] for a in acts],
+                                        heading=[dx,0,dz],upright=axis==1,beat=.30 if portrait else .39)
+                if misses==0:break
+            if selected and (selected[0]>=score((ids,axis,starter)) or len(ids)<3):break
+        if selected:results.append(selected[1])
+    if not results:
+        # Enclosed details are completed from above, without putting the
+        # observer inside the surrounding wall.
+        k=max(range(len(blocks)),key=lambda i:blocks[i][1])
+        x,y,z,item,_=blocks[k]
+        stride=feet((x-1,y,z))
+        _,cam=observe([dict(place=(x,y,z),stride=stride,item=item)],prior,portrait,number)
+        return dict(ids=[k+1],level=y,cam=cam,steps=[stride],heading=[1,0,0],upright=False,beat=.4)
+    if len(results)>1:results[0]['next']=results[1]
+    return results[0]

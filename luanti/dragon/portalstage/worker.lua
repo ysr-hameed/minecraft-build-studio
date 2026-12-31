@@ -13,7 +13,7 @@ local function skin(x,y,w,h,d)
     end
     return {visual_size=V(w/16,h/16,d/16),textures={
         crop(d,0,w,d),crop(d+w,0,w,d),crop(0,d,d,h),crop(d+w,d,d,h),
-        crop(2*d+w,d,w,h),crop(d,d,w,h)}}
+        crop(d,d,w,h),crop(2*d+w,d,w,h)}}
 end
 -- Luanti inherits the parent's visual scale on attachment. A unit pivot
 -- preserves the atlas proportions in all three axes, including the hand.
@@ -24,8 +24,7 @@ local head=skin(0,0,8,8,8)
 local arm=skin(40,16,4,12,4)
 local leg=skin(0,16,4,12,4)
 
-return function(normal,portrait)
-    local right=V(-normal.z,0,normal.x)
+return function(heading,upright)
     local parts={}
     local body,hand
     local item
@@ -39,11 +38,11 @@ return function(normal,portrait)
         return obj
     end
     local function pose(p,phase,step,material)
-        local pos=p-right*.98+normal*.99+up*(.44+.06*math.sin(phase*math.pi))
+        local pos=p+up*(1.125+.04*math.sin(phase*math.pi))
         if not body then
             body=spawn(pos,pivot)
-            body:set_yaw(core.dir_to_yaw(right-normal*.22))
-            attach(spawn(pos,head),0,.63,0,-12)
+            body:set_yaw(core.dir_to_yaw(heading))
+            attach(spawn(pos,head),0,.63,0,upright and -14 or -32)
             spawn(pos,arm);spawn(pos,arm)
             spawn(pos,leg);spawn(pos,leg)
             hand=spawn(pos,{visual="wielditem",visual_size=V(.31,.31,.31),
@@ -62,7 +61,7 @@ return function(normal,portrait)
         end
         local stride=math.sin(math.pi*(step+phase))
         local reach=math.sin(math.pi*math.min(1,phase/.94))
-        local swing=21+52*reach
+        local swing=9+(upright and 57 or 37)*reach
         limb(3,-.38,.36,swing)
         limb(4,.38,.36,7+19*stride)
         limb(5,-.13,-.375,-25*stride)
@@ -70,13 +69,8 @@ return function(normal,portrait)
         local a=math.rad(swing)
         attach(hand,-.38,.36-.9*math.cos(a),.9*math.sin(a),swing-70)
     end
-    local function lens(p,progress)
-        local center=p-right*.36+normal*.54+up*.36
-        local sweep=progress-.5
-        return center+normal*(portrait and 4.42 or 5.05)+right*(2.65+sweep*.9)+up*(1.52-sweep*.68),center
-    end
     local function clear()
         for i=#parts,1,-1 do parts[i]:remove() end
     end
-    return pose,lens,clear
+    return pose,clear
 end

@@ -30,6 +30,8 @@ def chapters(tmp,plan,edl):
 def framing(shot,short):
     # Mineclonia awards use a separate notification layer even with HUD off.
     # Keep ignition and arrival below the banner, preserving the aspect ratio.
+    if shot.get('speed',1)>1:
+        return f"setpts=(PTS-STARTPTS)/{shot['speed']:.8f},fps=25,"
     if shot['key'] in ('ignite','travel_nether'):
         return ('crop=900:1600:90:320,scale=1080:1920:flags=lanczos,' if short else
                 'crop=1408:792:256:288,scale=1920:1080:flags=lanczos,')

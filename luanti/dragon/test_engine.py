@@ -10,7 +10,7 @@ from catalog import Catalog
 from director import program,validate
 import rotation
 from rotation import daily,novelty
-from editorial import inspect,edits
+from editorial import inspect,edits,takes
 from quality import longest
 import audience
 
@@ -56,6 +56,8 @@ class Tests(unittest.TestCase):
             for a,b in zip(cells,cells[1:]):
                 self.assertEqual(sum(abs(u-v) for u,v in zip(a,b)),1)
             takes['hits'+str(i)]=[1.2+.36*n for n in range(len(ids))]
+            if 'next' in row['work']:
+                takes['hits'+str(i)+'b']=[1.2+.36*n for n in range(len(row['work']['next']['ids']))]
         cuts=edits(plan,takes,True)
         self.assertLess(sum(c['frames'] for c in cuts),60*25)
         self.assertGreaterEqual(sum(len(c.get('hits',[])) for c in cuts),40)
@@ -73,6 +75,26 @@ class Tests(unittest.TestCase):
             for cut in [cuts[0],cuts[1],cuts[2],dict(cuts[1],badge='01 / 12')]:
                 card(cut,plan,True,path,None)
                 with Image.open(path) as overlay:self.assertIsNone(overlay.getbbox())
+
+    def test_pagoda_observer(self):
+        import route, math
+        for portrait in (False,True):
+            plan=program(rotation.extend(design('portal',14063622),14063622),portrait)
+            seen=set()
+            for j,row in enumerate(plan['shots'],1):
+                level=-100
+                for key,w in takes(j,row):
+                    cam=w['cam']
+                    angle=round(math.degrees(math.asin((cam['eye'][1]-cam['target'][1])/math.dist(cam['eye'],cam['target']))))
+                    seen.add(angle)
+                    self.assertGreaterEqual(math.dist(cam['eye'],cam['target']),9)
+                    actions=[dict(place=row['blocks'][k-1][:3],stride=p) for k,p in zip(w['ids'],w['steps'])]
+                    self.assertEqual(len(actions),len(w['ids']))
+                    self.assertTrue(route.fits(cam,route.action_points(actions),portrait))
+                    self.assertTrue(all(a['place'][1]>level for a in actions))
+                    level=w['level']
+            self.assertTrue({34,47,58,72}.issubset(seen))
+            self.assertLess(min(seen),25)
 
     def test_builder_log(self):
         with TemporaryDirectory() as folder,patch('editorial.Catalog'):
@@ -142,7 +164,7 @@ class Tests(unittest.TestCase):
         with TemporaryDirectory() as folder:
             root=Path(folder)
             plan=program(design('portal'))
-            for row in plan['shots']:row['work']['ids']=[1]
+            for row in plan['shots']:row['work']=dict(ids=[1],beat=.4)
             (root/'program.json').write_text(json.dumps(plan))
             (root/'zero').write_text('0')
             (root/'engine.log').write_text('singleplayer teleported to\n'*2)

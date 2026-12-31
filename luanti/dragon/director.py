@@ -71,8 +71,8 @@ def program(s,vertical=False,fast=False):
             elif generated:cam=phone(cam)
             elif abs(cam[0][2])>76:cam[0][2]=-76
         if max(abs(v) for v in cam[0])>96:raise ValueError('Shot out of bounds')
+        work=action(g,occupied,s.surface,vertical,i,i<min(10,max(0,20-len(groups))))
         occupied.update(tuple(c) for c in cells)
-        work=action(g,occupied,s.surface,vertical,bool(s.portal))
         shots.append(dict(row,cam=cam,blocks=g,work=work,seconds=1.25 if fast else 3.6 if vertical else round(min(9,max(5,3.3+math.log2(len(g))/2)),1)))
     hero=s.hero if not vertical else None
     hero=hero or lens(list(getattr(s,'original',s.blocks)),6,10,vertical,fill)

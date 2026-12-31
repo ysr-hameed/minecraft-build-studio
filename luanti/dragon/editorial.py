@@ -5,6 +5,11 @@ from collections import Counter
 from catalog import Catalog
 from audience import describe
 
+def takes(j,row):
+    yield str(j),row['work']
+    if 'next' in row['work']:
+        yield str(j)+'b',row['work']['next']
+
 def inspect(root):
     plan=json.loads((root/'program.json').read_text())
     steps=plan.get('shots',[])
@@ -36,14 +41,15 @@ def inspect(root):
         return plan,ranges,catalog
     for j,row in enumerate(steps,1):
         if 'work' not in row:raise ValueError('Missing builder plan')
-        key='work'+str(j)
-        events=contacts.get(key,[])
-        if not events or [i for i,_ in events]!=row['work']['ids']:
-            raise ValueError('Missing or repeated placement in '+key)
-        hits=[t for _,t in events]
-        if any(y-x<.2 for x,y in zip(hits,hits[1:])):
-            raise ValueError('Placement burst')
-        ranges['hits'+str(j)]=hits
+        for label,work in takes(j,row):
+            key='work'+label
+            events=contacts.get(key,[])
+            if not events or [i for i,_ in events]!=work['ids']:
+                raise ValueError('Missing or repeated placement in '+key)
+            hits=[t for _,t in events]
+            if any(y-x<.2 for x,y in zip(hits,hits[1:])):
+                raise ValueError('Placement burst')
+            ranges['hits'+label]=hits
     count=sum(len(s['blocks']) for s in steps)
     if 'MISSING ' in log or int(re.search(r'BUILT (\d+)',log)[1])!=count:raise ValueError('World differs from plan')
     if plan.get('portal'):
@@ -82,14 +88,19 @@ def edits(plan,ranges,short):
         duration=row['seconds']
         total=len(chapters)
         if short and portal and j>plan.get('main_steps',total):continue
-        key='work'+str(j)
-        cut(key,9.8,row['title'],n=j,skip=.02)
-        shot=shots[-1]
-        shot['hits']=[round(t-shot['start']+.065,3) for t in ranges.get('hits'+str(j),[])]
-        if shot['hits']:
-            if shot['hits'][-1]>=shot['frames']/25:raise ValueError('Clipped placement')
-            shot['frames']=min(shot['frames'],round(25*(shot['hits'][-1]+(.23 if short else .39))))
-            shot['frames']=max(14,shot['frames'])
+        for label,work in takes(j,row):
+            key='work'+label
+            cut(key,9.8,row['title'],n=j,skip=.02)
+            shot=shots[-1]
+            hits=[t-shot['start']+.065 for t in ranges.get('hits'+label,[])]
+            span=(hits[-1]+(.20 if short else .32)) if hits else len(work['ids'])*work['beat']+.15
+            if hits and hits[-1]>=shot['frames']/25:raise ValueError('Clipped placement')
+            source=max(14,min(shot['frames'],round(25*span)))
+            # Match the Pagoda highlights cadence, keeping every contact in order.
+            target=max(23,min(46,round(5*len(work['ids'])+5)))
+            shot['frames']=min(target,source) if short else source
+            shot['speed']=source/shot['frames']
+            shot['hits']=[round(t/shot['speed'],3) for t in hits]
         if not short or j in (1,3,5,7,plan.get('main_steps',total)):
             cut('build'+str(j),.84 if short else duration,row['title'],row['note'],f'BUILD   /   {j:02} OF {total:02}',j)
             shots[-1]['hits']=[]
