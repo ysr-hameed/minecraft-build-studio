@@ -399,8 +399,11 @@ jobs:
           if-no-files-found: error
   tutorial:
     needs: [plan, package]
-    # Public publishing is intentionally disabled here; per-post approval is handled separately.
-    if: false
+    if: >-
+      !cancelled() && needs.package.result == 'success' &&
+      needs.plan.outputs.release == 'true' && github.ref == 'refs/heads/main' &&
+      github.repository == 'ysr-hameed/minecraft-build-studio' &&
+      contains(fromJSON('["both","youtube","zernio"]'), vars.BLOCKSAAZ_PUBLISH || 'zernio')
     permissions:
       contents: read
       actions: read
@@ -455,8 +458,11 @@ jobs:
         run: python3 luanti/blocksaaz.py post "${{ matrix.kind }}"
   vertical:
     needs: [plan, package, tutorial]
-    # Public publishing is intentionally disabled here; per-post approval is handled separately.
-    if: false
+    if: >-
+      !cancelled() && needs.package.result == 'success' &&
+      needs.plan.outputs.release == 'true' && github.ref == 'refs/heads/main' &&
+      github.repository == 'ysr-hameed/minecraft-build-studio' &&
+      (vars.BLOCKSAAZ_PUBLISH == 'instagram' || needs.tutorial.result == 'success')
     permissions:
       contents: read
       actions: read
@@ -477,7 +483,10 @@ jobs:
 
   published:
     needs: [plan, tutorial, vertical]
-    if: false
+    if: >-
+      !cancelled() && needs.plan.outputs.release == 'true' &&
+      needs.vertical.result == 'success' &&
+      (needs.tutorial.result == 'success' || vars.BLOCKSAAZ_PUBLISH == 'instagram')
     permissions:
       contents: write
     runs-on: ubuntu-24.04
@@ -493,7 +502,10 @@ jobs:
 
   cover:
     needs: [published, tutorial]
-    if: false
+    if: >-
+      !cancelled() && needs.published.result == 'success' &&
+      needs.tutorial.result == 'success' && needs.tutorial.outputs.link != '' &&
+      (vars.BLOCKSAAZ_YT_VISIBILITY || 'public') == 'public'
     permissions:
       contents: read
       actions: read
