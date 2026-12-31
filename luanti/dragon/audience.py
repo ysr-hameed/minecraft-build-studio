@@ -72,11 +72,25 @@ def markers(cuts):
     end=sum(c['frames'] for c in cuts)//25
     elapsed=0
     marks=[(0,'Finished build')]
+    seen=set()
     for c in cuts:
         t=elapsed//25
-        if (c['n'] or c['key'] in ('ignite','travel_nether')) and t-marks[-1][0]>=10 and end-t>=10:
-            marks.append((t,c['title'] or ('Ignition' if c['key']=='ignite' else 'Portal trip')))
         elapsed+=c['frames']
+        # Mark the first placement, never the materials recap after the work.
+        if c['n'] and c['key'].startswith('work'):
+            if c['n'] in seen:continue
+            seen.add(c['n'])
+            title=c['title']
+        elif c['key'] in ('ignite','travel_nether'):
+            title=c['title'] or ('Ignition' if c['key']=='ignite' else 'Portal trip')
+        else:
+            continue
+        if t-marks[-1][0]>=10 and end-t>=10:
+            marks.append((t,title))
+        else:
+            start,heading=marks[-1]
+            if len(heading)+len(title)+3<=90:
+                marks[-1]=(start,heading+' / '+title)
     return '\n'.join(f'{t//60:02}:{t%60:02}  {s}' for t,s in marks) if len(marks)>=3 else ''
 
 EXTRAS={'beacon':'Signal Tower','bonsai':'Bonsai','buoy':'Buoy','compass':'Compass',

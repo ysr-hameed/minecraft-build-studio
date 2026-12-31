@@ -21,6 +21,16 @@ class DailyRelease(unittest.TestCase):
         self.enterContext(patch.object(novelty,'history',return_value=(self.archive,None)))
         self.day = release.today()
 
+    def test_chapters_start_on_work_instead_of_recap(self):
+        def cut(key,n,title,duration):
+            return dict(key=key,n=n,title=title,frames=duration*25)
+        cuts=[cut('inspect',0,'Preview',3),cut('work1',1,'Floor',11),
+              cut('build1',1,'Floor',4),cut('work2',2,'Walls',12),
+              cut('build2',2,'Walls',4),cut('work3',3,'Windows',7),
+              cut('build3',3,'Windows',5),cut('finish',0,'Reveal',5)]
+        self.assertEqual(audience.markers(cuts).splitlines(),[
+            '00:00  Finished build / Floor','00:18  Walls','00:34  Windows'])
+
     def test_approved_first_then_rotate(self):
         scene = release.select(self.day,self.archive,False)
         self.assertEqual((scene.kind,len(scene.blocks)),('portal',11694))
