@@ -38,7 +38,8 @@ jobs:
       matrix:
         # Include a real 17-scene catalogue review on requested preview pushes.
         layout: ${{ fromJSON(contains(github.event.head_commit.message, '[tour]') && '["landscape","portrait","gallery"]' || '["landscape","portrait"]') }}
-    timeout-minutes: 20
+    # Landscape includes a real-time demonstration and measured layer pages.
+    timeout-minutes: ${{ matrix.layout == 'landscape' && 45 || 20 }}
     env:
       LAYOUT: ${{ matrix.layout }}
       PAIR_DIR: pair
