@@ -46,7 +46,7 @@ def lodge(seed):
     for x in (-3,3):
         B('barrel_closed',x,1,4,x,1,5)
         P(bulb,x,2,4)
-    S('Set the lantern windows','Sandwich three glass blocks between a stone sill and an oak lintel.',0,12)
+    S('Frame the windows','Build both sills and lintels. Leave each opening three blocks wide.',0,18)
     for d in (-1,1):
         a,b=sorted([d*5,d*9])
         B(stone,a,1,-5,b,1,-5)
@@ -74,6 +74,11 @@ def lodge(seed):
         B('stonebrick',d*3,1,-8,d*3,2,-8)
         P(bulb,d*3,3,-8)
         P('stair_spruce',d*2,4,-8,20)
+    # Finish both wall frames and the entrance before collecting glass.
+    S('Fit the windows','Fill the two open windows and the gable. Set the lights behind the glass.',7,15)
+    for pos,(chapter,mat,face) in list(s.blocks.items()):
+        if chapter in (4,5) and mat in ('glass','shroomlight','lantern_floor','leaves_azalea_flowering'):
+            s.blocks[pos]=(len(s.chapters)-1,mat,face)
     S('Glaze the ridge','Cap the wings with spruce. Run a glass skylight down the centre.',28,43)
     B(plank,-10,6,-5,10,6,7)
     B('glass',-2,6,-4,2,6,5)

@@ -1,3 +1,4 @@
+dofile(core.get_modpath("portalstage").."/materials.lua")
 local V=vector.new
 local dir=core.get_worldpath().."/"
 local function mark(s)

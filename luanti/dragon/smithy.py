@@ -29,7 +29,7 @@ def forge(seed):
     p('lantern_floor',2,2,-1)
     step('Connect the rafters','Bridge the front and back. Step the gables in toward the ridge.',[-4,7,-10],[0,4,0])
     for z in (2,-2):
-        for y in (4,5,6,7):
+        for y in (4,5,6):
             for x in range(y-7,8-y):
                 p('glass' if y in (5,6) and x==0 else 'wood_oak' if y>4 else 'wood_spruce',x,y,z)
     step('Shape the roof','Run each course from gable to gable. Extend both ends by one.',[7,11,-11],[0,5,0],40)
@@ -37,6 +37,8 @@ def forge(seed):
         for x in ([-a,a] if a else [0]):
             for z in ([2,3,1,0,-1,-2,-3] if x<=0 else [-2,-3,-1,0,1,2,3]):
                 p('slab_spruce' if a==0 else 'stair_spruce',x,8-a,z,0 if not a else (1 if x<0 else 3))
+    # The top of each gable joins the ridge, after the two window inserts.
+    for z in (2,-2):p('wood_oak',0,7,z)
     step('Hang the lanterns','Hang two lanterns under the beam. Light the path on both sides.',[2,4,-11],[0,2,-2])
     for x in (-2,2):p('lantern_ceiling',x,3,-2)
     for x in (-1,0,1):p('slab_cobble',x,0,-3)
