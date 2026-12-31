@@ -4,7 +4,7 @@ import copy
 import hashlib
 import json
 import os
-from series_trigger import series_event
+from series_trigger import series_event, release_slot
 from pathlib import Path
 import re
 import sys
@@ -53,6 +53,7 @@ def validate(data):
         if (not isinstance(row, dict) or not re.fullmatch(r'[0-9]+', row.get('run_id', ''))
             or row['run_id'] in seen or not re.fullmatch(r'\d{4}-\d{2}-\d{2}', row.get('date', ''))
             or not re.fullmatch(r'[a-z]+', row.get('kind', ''))
+            or row.get('slot','daily') not in ('daily','extra')
             or row.get('status') not in ('planned', 'ready', 'published')
             or not re.fullmatch('[0-9a-f]{64}', row.get('fingerprint', ''))
             or not isinstance(row.get('lessons'), list) or not row['lessons']
@@ -261,15 +262,29 @@ def save(token, change):
     raise ValueError('Permanent history write failed')
 
 
+def require_published_daily(data, day):
+    base = [b for b in data['builds'] if b['date']==day and b.get('slot','daily')=='daily']
+    if len(base)!=1 or base[0]['status']!='published':
+        raise ValueError('Extra episode requires a published daily recording')
+
+
 def reserve(doc, token):
     entry = dict(signature(doc), run_id=os.environ['GITHUB_RUN_ID'], date=doc['daily']['date'], status='planned')
+    slot = doc['daily'].get('slot','daily')
+    if slot != 'daily':
+        if slot != 'extra' or release_slot() != 'extra':
+            raise ValueError('Missing extra release request')
+        entry['slot'] = slot
     def change(data):
+        if slot == 'extra':
+            require_published_daily(data, entry['date'])
         existing = next((b for b in data['builds'] if b['run_id'] == entry['run_id']), None)
         if existing:
-            if existing['fingerprint'] != entry['fingerprint']:
+            if (existing['fingerprint'] != entry['fingerprint'] or existing['date'] != entry['date']
+                    or existing.get('slot','daily') != slot):
                 raise Repeated('This run already reserved a different build')
             return data
-        if any(b['date'] == entry['date'] for b in data['builds']):
+        if any(b['date'] == entry['date'] and b.get('slot','daily') == slot for b in data['builds']):
             raise Repeated('An episode was already reserved for this date')
         check(entry, data)
         data['builds'].append(entry)
@@ -294,7 +309,7 @@ def ready(root, token):
     receipt = json.loads((root/'Recording.json').read_text())
     def change(data):
         row = next((b for b in data['builds'] if b['run_id'] == os.environ['GITHUB_RUN_ID']), None)
-        if not row or row['fingerprint'] != sig['fingerprint']:
+        if not row or row['fingerprint'] != sig['fingerprint'] or row.get('slot','daily') != doc['daily'].get('slot','daily'):
             raise ValueError('Build does not match its permanent reservation')
         others = dict(version=1, builds=[b for b in data['builds'] if b is not row])
         check(sig, others)
@@ -319,6 +334,7 @@ def verify(root, doc, token):
     data, _ = history(token)
     row = next((b for b in data['builds'] if b['run_id'] == os.environ['GITHUB_RUN_ID']), None)
     if (not row or row['status'] not in ('ready', 'published') or report.get('status') != 'ready'
+        or row.get('slot','daily') != doc['daily'].get('slot','daily')
         or report.get('run_id') != row['run_id'] or report.get('fingerprint') != row['fingerprint']
         or signature(doc)['fingerprint'] != row['fingerprint']
         or report.get('files') != row.get('files') or files(root) != row['files']):
@@ -332,7 +348,7 @@ def published(token):
         raise ValueError('Expected a daily release')
     def change(data):
         row = next((b for b in data['builds'] if b['run_id'] == os.environ['GITHUB_RUN_ID']), None)
-        if not row or row['status'] not in ('ready', 'published') or not row.get('files'):
+        if not row or row.get('slot','daily') != release_slot() or row['status'] not in ('ready', 'published') or not row.get('files'):
             raise ValueError('Missing verified recording')
         row['status'] = 'published'
         return data

@@ -35,6 +35,36 @@ class ReleaseTests(unittest.TestCase):
         self.date.write_text('2000-01-01')
         self.assertFalse(self.approved())
 
+    def test_extra_requires_dated_main_push(self):
+        self.assertTrue(self.approved(head_commit={'message':gate.PREFIX+self.day+' extra'}))
+        self.assertEqual(gate.release_slot(),'extra')
+        self.assertFalse(self.approved(head_commit={'message':gate.PREFIX+self.day+' extra again'}))
+        self.assertTrue(self.approved())
+        self.assertEqual(gate.release_slot(),'daily')
+        os.environ['GITHUB_EVENT_NAME']='schedule'
+        self.assertEqual(gate.release_slot(),'daily')
+
+    def test_extra_reservation_requires_earlier_publication_and_is_unique(self):
+        import novelty
+        os.environ['GITHUB_RUN_ID']='12'
+        self.assertTrue(self.approved(head_commit={'message':gate.PREFIX+self.day+' extra'}))
+        doc=dict(daily=dict(kind='smithy',date=self.day,slot='extra'),
+                 clicks=[dict(chapter=0,place=[1,1,1],item='stone')],shots=[])
+        base=dict(date=self.day,status='ready',run_id='11')
+        archive=dict(builds=[base])
+        with patch.object(novelty,'save',side_effect=lambda token,fn:fn(archive)), patch.object(novelty,'check') as check:
+            with self.assertRaises(ValueError):novelty.reserve(doc,'test')
+            base['status']='published'
+            novelty.reserve(doc,'test')
+            novelty.reserve(doc,'test')
+            check.assert_called_once()
+            self.assertEqual(len(archive['builds']),2)
+            self.assertEqual(archive['builds'][1]['slot'],'extra')
+            os.environ['GITHUB_RUN_ID']='13'
+            with self.assertRaises(novelty.Repeated):novelty.reserve(doc,'test')
+            os.environ['GITHUB_EVENT_NAME']='schedule'
+            with self.assertRaises(ValueError):novelty.reserve(doc,'test')
+
     def test_wrong_context(self):
         for key in ['GITHUB_REF', 'GITHUB_REPOSITORY', 'GITHUB_WORKFLOW_REF']:
             with patch.dict(os.environ, {key: 'other'}):
@@ -132,6 +162,13 @@ class RecoveryRouting(unittest.TestCase):
         for outcome in ('success','failure'):
             self.payload.return_value=json.dumps(dict(workflow_run=dict(id=8,event='push',conclusion=outcome)))
             self.main()
+        self.dispatch.assert_not_called()
+        self.api.assert_not_called()
+
+    def test_regular_timer_keeps_published_episode(self):
+        self.archive['builds']=[dict(run_id='8',date=self.day,status='published'),
+                                dict(run_id='9',date=self.day,status='planned',slot='extra')]
+        self.main()
         self.dispatch.assert_not_called()
         self.api.assert_not_called()
 

@@ -91,6 +91,11 @@ def main():
     event=json.loads(Path(os.environ['GITHUB_EVENT_PATH']).read_text())
     archive,_=history(os.environ['GH_TOKEN'])
     today=[r for r in archive['builds'] if r['date']==now.date().isoformat()]
+    # Timers only recover the regular daily release. An explicitly requested
+    # extra can recover its own pre-upload failure on workflow completion.
+    triggered_id=str(event.get('workflow_run',{}).get('id',''))
+    slot='extra' if any(r.get('slot')=='extra' and str(r['run_id'])==triggered_id for r in today) else 'daily'
+    today=[r for r in today if r.get('slot','daily')==slot]
     if len(today)>1:
         raise ValueError('Conflicting reservations')
     if today and today[0]['status']=='published':

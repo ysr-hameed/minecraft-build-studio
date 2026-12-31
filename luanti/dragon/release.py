@@ -19,7 +19,7 @@ import delivery
 import media
 import blocksaaz
 from editorial import inspect
-from series_trigger import IST, REPO, series_event
+from series_trigger import IST, REPO, series_event, release_slot
 
 LAYOUTS = {'landscape': ('World', 'Tutorial.mp4'), 'portrait': ('Portrait', 'Short.mp4')}
 PAIR = Path('pair')
@@ -59,7 +59,7 @@ def select(day, archive, live):
     return rotation.choose(day, archive, signals)
 
 
-def prepare(scene, day, folder, run, sha):
+def prepare(scene, day, folder, run, sha, slot="daily"):
     rotation.plan_pair(scene, folder)
     programs = {k: read(folder/(k+'.json')) for k in LAYOUTS}
     wide = programs['landscape']
@@ -70,6 +70,8 @@ def prepare(scene, day, folder, run, sha):
     doc['daily'].update(date=day.isoformat(), source='mineclonia', seed=scene.seed,
                         programs={k: delivery.fingerprint(p) for k,p in programs.items()})
     doc['media'] = dict(game='mineclonia', voice='off', track=dict(ai=True, credit=media.SCORE_CREDIT))
+    if slot == 'extra':
+        doc['daily']['slot'] = 'extra'
     info = delivery.recording(doc, 'daily:'+day.isoformat(), 'Daily '+run, run, sha)
     doc['recording'] = info
     write(folder/'Plan.json', doc)
@@ -84,15 +86,18 @@ def prepare(scene, day, folder, run, sha):
 def plan():
     day = today()
     archive, _ = novelty.history(os.getenv('HISTORY_TOKEN'))
-    dates = [r['date'] for r in archive['builds']]
-    if any(d > day.isoformat() for d in dates) or len(dates) != len(set(dates)):
+    slot = release_slot()
+    dates = [(r['date'],r.get('slot','daily')) for r in archive['builds']]
+    if any(d > day.isoformat() for d,_ in dates) or len(dates) != len(set(dates)):
         raise ValueError('Inconsistent daily reservation dates')
-    if series_event() and day.isoformat() in dates:
+    if slot == 'extra':
+        novelty.require_published_daily(archive, day.isoformat())
+    if (day.isoformat(),slot) in dates:
         daily.skip('Today already has a recording. Keep its original run.')
         return
     scene = select(day, archive, os.getenv('DAILY_RESEARCH') == 'on')
     os.environ.pop('COARENA_API_KEY',None)
-    prepare(scene, day, PAIR, os.environ['GITHUB_RUN_ID'], os.environ['GITHUB_SHA'])
+    prepare(scene, day, PAIR, os.environ['GITHUB_RUN_ID'], os.environ['GITHUB_SHA'], slot)
     with open(os.environ['GITHUB_OUTPUT'], 'a') as out:
         print('ready=true', 'engine=mineclonia', 'parts=1',
               'matrix='+json.dumps({'layout': list(LAYOUTS), 'part': [0]}),
@@ -126,7 +131,10 @@ def reserve():
     if (not series_event() or os.getenv('GITHUB_REPOSITORY') != REPO
             or os.getenv('GITHUB_REF') != 'refs/heads/main'):
         raise ValueError('Reservation requires an approved main release')
-    novelty.reserve(validated(PAIR), os.environ['HISTORY_TOKEN'])
+    doc = validated(PAIR)
+    if doc['daily'].get('slot','daily') != release_slot():
+        raise ValueError('Plan belongs to a different release slot')
+    novelty.reserve(doc, os.environ['HISTORY_TOKEN'])
 
 
 def verify_take(root, layout, doc):

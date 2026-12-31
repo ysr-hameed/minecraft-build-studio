@@ -2,7 +2,7 @@
 import datetime as dt
 import json
 import os
-from series_trigger import series_event
+from series_trigger import series_event, release_slot
 from pathlib import Path
 import re
 import subprocess
@@ -163,6 +163,7 @@ def package(root,kind):
     result = verify_recording(root,kind,os.environ['GITHUB_RUN_ID'],os.environ['GITHUB_SHA'])
     from novelty import verify
     doc = json.loads((root/'Plan.json').read_text())
+    ensure(doc['daily'].get('slot','daily') == release_slot(),'Wrong release slot')
     verify(root, doc, secret('GH_TOKEN'))
     return result
 
@@ -198,7 +199,10 @@ def verify_recording(root,kind,run,sha):
     text=copy['caption' if ig else 'description']
     ensure(attribution(doc,kind=='youtube_tutorial') in text and len(text.encode())<=5000
            and (len(text)<=2200 if ig else 0<len(copy['title'])<=100),'Check caption and credits')
-    return day,root/FILES[kind],copy,bool((doc['media'].get('track') or {}).get('ai'))
+    # Keep the existing date check. Namespace both the claim and the provider
+    # idempotency key by the slot bound into the verified recording.
+    key=day+'-extra' if doc['daily'].get('slot')=='extra' else day
+    return key,root/FILES[kind],copy,bool((doc['media'].get('track') or {}).get('ai'))
 
 
 def reserve(day,kind):
