@@ -60,6 +60,14 @@ class Tests(unittest.TestCase):
         self.assertLess(sum(c['frames'] for c in cuts),60*25)
         self.assertGreaterEqual(sum(len(c.get('hits',[])) for c in cuts),40)
         self.assertFalse(any(c['badge'] for c in cuts))
+        from finish import framing
+        travel=next(c for c in cuts if c['key']=='travel_overworld')
+        self.assertTrue(travel['reverse'])
+        self.assertEqual(travel['frames'],32)
+        self.assertIn('trim=end_frame=32,reverse',framing(travel,True))
+        for key in ('ignite','travel_nether'):
+            for portrait in (False,True):
+                self.assertIn('crop=',framing(dict(key=key),portrait))
         with TemporaryDirectory() as folder:
             path=Path(folder)/'card.png'
             for cut in [cuts[0],cuts[1],cuts[2],dict(cuts[1],badge='01 / 12')]:

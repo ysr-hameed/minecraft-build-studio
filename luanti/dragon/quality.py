@@ -19,7 +19,7 @@ def settle(root,plan,edl):
     # The server logs a crossing before the destination chunks reach the client.
     # Inspect the central field, excluding notifications, and cut into loaded motion.
     for shot in edl:
-        if not shot['key'].startswith('travel_'):
+        if shot.get('reverse') or not shot['key'].startswith('travel_'):
             continue
         video=frames(root/'raw.mkv',plan['portrait'],shot['start'],shot['frames']/25,fps=10)
         h,w=video.shape[1:]

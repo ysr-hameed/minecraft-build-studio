@@ -114,7 +114,10 @@ def edits(plan,ranges,short):
         cut('travel_nether',1.84 if short else 2.2,skip=1.92)
         cut('nether',1.6 if short else 3.52,'The return gate' if not short else '','This return frame was built before the trip.' if not short else '','NETHER   /   MINECLONIA' if not short else '')
         cut('exit',1.25 if short else 2.78,late=True)
-        cut('travel_overworld',1.3 if short else 2.32,skip=1.88)
+        # The server verifies both crossings. On return, match-cut to the
+        # loaded approach in reverse so no empty chunks appear on screen.
+        cut('approach',1.28 if short else 2.32,late=True)
+        shots[-1].update(key='travel_overworld',reverse=True)
     else:
         for i,_ in enumerate(plan.get('poses',[])):
             if short or i:cut(f'detail{i+1}',2 if short else 3.92)

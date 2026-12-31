@@ -27,6 +27,16 @@ def chapters(tmp,plan,edl):
     meta.insert(-1,'END='+str(at))
     (tmp/'chapters').write_text('\n'.join(meta)+'\n')
 
+def framing(shot,short):
+    # Mineclonia awards use a separate notification layer even with HUD off.
+    # Keep ignition and arrival below the banner, preserving the aspect ratio.
+    if shot['key'] in ('ignite','travel_nether'):
+        return ('crop=900:1600:90:320,scale=1080:1920:flags=lanczos,' if short else
+                'crop=1408:792:256:288,scale=1920:1080:flags=lanczos,')
+    if shot.get('reverse'):
+        return f"trim=end_frame={shot['frames']},reverse,"
+    return ''
+
 def render(root,dest):
     plan,ranges,db=inspect(root)
     short=plan.get('portrait',False)
@@ -44,7 +54,7 @@ def render(root,dest):
             card(shot,plan,short,png,db)
             d=shot['frames']/25
             # Hold captions through the shot, with an eight-frame settle.
-            filters=("[0:v]setpts=PTS-STARTPTS,setsar=1,eq=contrast=1.032:saturation=1.08:gamma=1.055,unsharp=5:5:.26:3:3:0,pad=ceil(iw/2)*2:ceil(ih/2)*2[v];"
+            filters=("[0:v]"+framing(shot,short)+"setpts=PTS-STARTPTS,setsar=1,eq=contrast=1.032:saturation=1.08:gamma=1.055,unsharp=5:5:.26:3:3:0,pad=ceil(iw/2)*2:ceil(ih/2)*2[v];"
                 "[1:v]format=rgba[g];[v][g]overlay=x='-22*pow(max(0,1-t/0.28),3)':y=0:format=auto,format=yuv420p")
             ff('-threads',2,'-ss',shot['start'],'-i',root/'raw.mkv','-i',png,'-filter_complex_threads',1,'-filter_complex',filters,
                '-frames:v',shot['frames'],'-c:v','libx264','-preset','veryfast','-threads',2,'-crf',16,'-r',25,'-an',tmp/f'{idx}.mp4')
