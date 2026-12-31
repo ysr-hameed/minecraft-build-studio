@@ -39,6 +39,17 @@ class Generation(unittest.TestCase):
         self.archive['builds'].append(dict(row,status='planned',run_id=str(i+1),
             date=str(self.day-timedelta(days=400-i))))
 
+    def test_hillside_signal_selects_workshop_only_once(self):
+        now=datetime(2027,1,10,tzinfo=timezone.utc)
+        for text in ['Survival underground house','Hillside base','A hidden base under a garden']:
+            weights=momentum([[(text,now.isoformat(),55)]],now)
+            self.assertGreater(weights['underground'],0)
+        signals={'momentum':weights}
+        result=rotation.choose(self.day,self.archive,signals)
+        self.assertEqual(result.kind,'hollow')
+        self.archive['builds'].append(dict(rotation.signature(result),date=str(self.day),status='planned',run_id='88'))
+        self.assertNotEqual(rotation.choose(self.day+timedelta(days=1),self.archive,signals).kind,'hollow')
+
     def test_recent_signals_are_independent_and_deduplicated(self):
         now=datetime(2027,1,10,tzinfo=timezone.utc)
         one=('Building a copper owl tower',now.isoformat(),100)

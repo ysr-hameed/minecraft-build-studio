@@ -69,8 +69,7 @@ def choose(day,archive,signals,skip=(),catalog=None):
         return scene
 
     # Offer the planted workshop once when the feed calls for a hidden base.
-    if ('hollow' not in blocked and 'hollow' not in recent and
-            any(weights.get(k,0)>0 for k in ('underground','burrow','hillside','hobbit'))):
+    if 'hollow' not in blocked and 'hollow' not in recent and weights.get('underground',0)>0:
         from hollow import lodge
         try:return validate(lodge(rng.randrange(10**8)))
         except ValueError:pass
