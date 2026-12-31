@@ -190,6 +190,9 @@ class GuidedTutorial(unittest.TestCase):
         captions=release.subtitles(cuts)
         self.assertIn('Start at X',captions)
         self.assertIn('Layer 0',captions)
+        demo=next(c for c in cuts if c.get('cues'))
+        with self.assertRaisesRegex(ValueError,'Caption count'):
+            release.subtitles([{**demo,'hits':[]}])
 
     def test_effects_and_variants(self):
         import tutorial

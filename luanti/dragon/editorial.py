@@ -91,7 +91,10 @@ def edits(plan,ranges,short):
         start=b-.13-span if late else a+skip
         shots.append(dict(key=key,start=round(start,3),frames=round(25*span),title=title,note=note,badge="" if short else badge,n=n))
     subject,cover,_=describe(plan)
-    cut('reveal' if portal else 'inspect',1.04 if short else 4.8 if teaching else 2.68,cover if short else subject,'' if short else plan['hook'],'BLOCKSAAZ   /   FOR MINECRAFT BUILDERS')
+    opening,closing=(1.04,2.4) if short else (2.68,4.68)
+    if teaching:
+        opening,closing=4.8,6.4
+    cut('reveal' if portal else 'inspect',opening,cover if short else subject,'' if short else plan['hook'],'BLOCKSAAZ   /   FOR MINECRAFT BUILDERS')
     if portal and not short:
         cut('detail1',1.84)
         cut('approach',1.72,'Will it open?','','THE TEST',late=True)
@@ -108,7 +111,10 @@ def edits(plan,ranges,short):
             key='work'+label
             # CONTACT records a server write. Allow for the client to receive
             # the new mesh and present it on a software-rendered screen.
-            cut(key,ranges[key][1]-ranges[key][0] if teaching else 80 if plan.get('continuous') else 12,row['title'],n=j,skip=.10)
+            duration_limit=80 if plan.get('continuous') else 12
+            if teaching:
+                duration_limit=ranges[key][1]-ranges[key][0]
+            cut(key,duration_limit,row['title'],n=j,skip=.10)
             shot=shots[-1]
             hits=[t-shot['start']+.26 for t in ranges.get('hits'+label,[])]
             span=(hits[-1]+(.72 if short else .82)) if hits else len(work['ids'])*work['beat']+.15
@@ -158,5 +164,5 @@ def edits(plan,ranges,short):
     else:
         for i,_ in enumerate(plan.get('poses',[])):
             if (short and (not plan.get('continuous') or i==0)) or (not short and i):cut(f'detail{i+1}',2 if short else 3.92)
-    cut('finish',2.4 if short else 6.4 if teaching else 4.68,'','' if short else '','')
+    cut('finish',closing)
     return shots

@@ -124,8 +124,50 @@ def plot(draw, box, extent, cells, palette, start=None):
     type_line(draw,(left+right)/2,oz+h*s+22,'FRONT    /    ONE SQUARE = ONE BLOCK',28,850,mint,anchor='mt')
 
 
-def lesson_page(shot, plan, target):
+def layer_diagram(d, shot, plan, row):
     from tutorial import bounds, name
+    def line(*args,**kwargs):
+        type_line(d,*args,**kwargs)
+    lo=shot['lo']
+    items=shot['items']
+    colors=dict(zip((m for m,_ in items),swatches))
+    cells=[(x,z,plan['materials'][m]) for x,y,z,m,p in row['blocks'] if y==lo]
+    (x,x1),_,(z,z1)=bounds(row['blocks'])
+    plot(d,(140,300,1080,895),(x,x1,z,z1),cells,colors)
+    line(1160,280,'PLACE ON EACH LAYER' if shot['hi']>lo else 'PLACE ON THIS LAYER',32,650,mint)
+    for i,(item,qty) in enumerate(items):
+        y=351+i*69
+        d.rounded_rectangle((1160,y,1195,y+35),radius=5,fill=colors[item])
+        line(1220,y,name(item),36,480)
+        line(1835,y,f'× {qty:,}',36,120,colors[item],anchor='rt')
+    if shot['pages']>1:
+        line(1160,908,'Grey cells use the other page.',32,670,muted)
+    else:
+        line(1160,908,'Only add the coloured squares.',32,670,muted)
+
+
+def shopping_list(d, shot, plan):
+    from tutorial import name
+    def line(*args,**kwargs):
+        type_line(d,*args,**kwargs)
+    line(84,261,shot['note'],43,1754,muted)
+    items=shot['items']
+    for i,(item,qty) in enumerate(items):
+        col,r=divmod(i,5)
+        x,y=84+col*892,360+r*98
+        d.rounded_rectangle((x,y,x+858,y+84),radius=14,fill=panel)
+        line(x+25,y+22,name(item),40,650)
+        line(x+828,y+22,f'× {qty:,}',41,165,yellow,anchor='rt')
+    line(84,884,f"{shot['total']:,} placements    /    "+shot['size'],36,960,mint)
+    if shot['n']:
+        line(1835,884,'Start at    '+shot['start_at'],36,770,yellow,anchor='rt')
+    elif plan.get('portal'):
+        line(1835,884,'Bring flint and steel to light the portal.',34,760,yellow,anchor='rt')
+    elif any(m in plan['materials'].values() for m in ('lava_bucket','water_bucket','flint_and_steel')):
+        line(1835,884,'Pours and fires count uses of the tool.',34,760,yellow,anchor='rt')
+
+
+def lesson_page(shot, plan, target):
     img=Image.new('RGB',(1920,1080),ink)
     d=ImageDraw.Draw(img)
     def line(*args,**kwargs):
@@ -154,38 +196,9 @@ def lesson_page(shot, plan, target):
         line(1160,787,f'Layers run from {y} to {y1}.',40,670)
         line(1160,852,'Each layer is one block high.',38,670,muted)
     elif key=='layer':
-        lo=shot['lo']
-        items=shot['items']
-        colors=dict(zip((m for m,_ in items),swatches))
-        cells=[(x,z,plan['materials'][m]) for x,y,z,m,p in row['blocks'] if y==lo]
-        (x,x1),_,(z,z1)=bounds(row['blocks'])
-        plot(d,(140,300,1080,895),(x,x1,z,z1),cells,colors)
-        line(1160,280,'PLACE ON EACH LAYER' if shot['hi']>lo else 'PLACE ON THIS LAYER',32,650,mint)
-        for i,(item,qty) in enumerate(items):
-            y=351+i*69
-            d.rounded_rectangle((1160,y,1195,y+35),radius=5,fill=colors[item])
-            line(1220,y,name(item),36,480)
-            line(1835,y,f'× {qty:,}',36,120,colors[item],anchor='rt')
-        if shot['pages']>1:
-            line(1160,908,'Grey cells use the other page.',32,670,muted)
-        else:
-            line(1160,908,'Only add the coloured squares.',32,670,muted)
+        layer_diagram(d,shot,plan,row)
     else:
-        line(84,261,shot['note'],43,1754,muted)
-        items=shot['items']
-        for i,(item,qty) in enumerate(items):
-            col,r=divmod(i,5)
-            x,y=84+col*892,360+r*98
-            d.rounded_rectangle((x,y,x+858,y+84),radius=14,fill=panel)
-            line(x+25,y+22,name(item),40,650)
-            line(x+828,y+22,f'× {qty:,}',41,165,yellow,anchor='rt')
-        line(84,884,f"{shot['total']:,} placements    /    "+shot['size'],36,960,mint)
-        if row:
-            line(1835,884,'Start at    '+shot['start_at'],36,770,yellow,anchor='rt')
-        elif plan.get('portal'):
-            line(1835,884,'Bring flint and steel to light the portal.',34,760,yellow,anchor='rt')
-        elif any(m in plan['materials'].values() for m in ('lava_bucket','water_bucket','flint_and_steel')):
-            line(1835,884,'Pours and fires count uses of the tool.',34,760,yellow,anchor='rt')
+        shopping_list(d,shot,plan)
     help_text={'materials':'Pause to gather supplies', 'prepare':'Pause to set up this step',
                'layer':'Pause to copy this layer', 'plot':'Keep the front facing you'}[key]
     line(84,964,help_text,32,850,muted)

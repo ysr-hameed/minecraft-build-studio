@@ -165,6 +165,29 @@ def seal():
     delivery.sign_export(root, doc, movie, tags, delivery.digest(frames))
 
 
+def material_captions(cut, at):
+    """Walk the recorded contacts once, starting a new caption after seven seconds."""
+    cues = cut['cues']
+    if len(cues)!=len(cut['hits']) or len(cues)>cut['frames']:
+        raise ValueError('Caption count differs from recorded contacts')
+    first = cues[0]
+    amount = 0
+    for i,cue in enumerate(cues):
+        amount += cue['quantity']
+        following = cues[i+1] if i+1<len(cues) else None
+        if (following and following['item']==first['item']
+                and following['frame']-first['frame']<7*tutorial.FPS):
+            continue
+        start = first['frame']
+        stop = following['frame'] if following else cut['frames']
+        text = f"{amount:,} × {tutorial.name(first['item'])}"
+        if stop-start >= 3*tutorial.FPS:
+            text += f"\nStart at {first['at']}"
+        yield at+start, at+stop, text
+        amount = 0
+        first = following
+
+
 def subtitles(cuts):
     def stamp(frame):
         sec, ms = divmod(frame*40, 1000)
@@ -173,22 +196,8 @@ def subtitles(cuts):
     for cut in cuts:
         end = at+cut['frames']
         if cut.get('cues'):
-            # Caption each material run instead of repeating a heading for minutes.
-            cues = cut['cues']
-            i = 0
-            while i<len(cues):
-                j = i+1
-                while (j<len(cues) and cues[j]['item']==cues[i]['item']
-                       and cues[j]['frame']-cues[i]['frame']<7*tutorial.FPS):
-                    j += 1
-                stop = at+cues[j]['frame'] if j<len(cues) else end
-                amount = sum(c['quantity'] for c in cues[i:j])
-                start = at+cues[i]['frame']
-                text = f"{amount:,} × {tutorial.name(cues[i]['item'])}"
-                if stop-start >= 3*tutorial.FPS:
-                    text += f"\nStart at {cues[i]['at']}"
+            for start,stop,text in material_captions(cut,at):
                 lines.append(f"{len(lines)+1}\n{stamp(start)} --> {stamp(stop)}\n{text}")
-                i = j
         elif cut['title']:
             lines.append(f"{len(lines)+1}\n{stamp(at)} --> {stamp(end)}\n{cut['title']}\n{cut['note']}\n".rstrip())
         at = end

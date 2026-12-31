@@ -175,7 +175,7 @@ def tutorial_copy(plan, cuts, credits, keyword, tip, original_title):
     desc = '\n\n'.join(s for s in sections if s)
     if len(desc.encode())>5000 or len(title)>100:
         raise ValueError('Tutorial copy exceeds channel limits')
-    return dict(title=title,description=desc,tags=tags)
+    return {'title':title, 'description':desc, 'tags':tags}
 
 
 def drafts(plan,db,cuts):
@@ -191,7 +191,7 @@ def drafts(plan,db,cuts):
     tip='Minecraft palette options\n'+'\n'.join(swaps) if swaps else ''
     credits=MINECLONIA_CREDIT+'\n'+SCORE_CREDIT
     if not plan['portrait'] and plan.get('continuous'):
-        return dict(status='draft',youtube_tutorial=tutorial_copy(plan,cuts,credits,keyword,tip,title))
+        return {'status':'draft', 'youtube_tutorial':tutorial_copy(plan,cuts,credits,keyword,tip,title)}
     body=outline(plan)+'\n\n'+tip+'\n\n'+NOTICE
     if plan.get('continuous'):
         message=('Every block is placed separately on camera.' if plan.get('compact')

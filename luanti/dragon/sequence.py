@@ -106,7 +106,9 @@ def continuous(plan):
             cam['fov']-=2
         beat=.38 if compact else .315
         if not plan['portrait']:
-            beat=.96 if compact else .82 if n<=48 else .64
+            beat=.82 if n<=48 else .64
+            if compact:
+                beat=.96
             seconds=beat*len(groups)
         row['work']=dict(ids=ids,steps=steps,heading=directions[0],directions=directions,
             upright=False,beat=beat,cam=cam,groups=groups,

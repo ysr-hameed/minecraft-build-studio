@@ -110,11 +110,26 @@ def cues(plan, n, hits):
         used[item] += len(g)
         # Change the prompt mid-stride, before the next group lands.
         frame = round((hits[i-1]+hit)*FPS/2) if i else 0
-        result.append(dict(frame=frame, item=item, quantity=len(g), through=used[item],
-                           total=totals[item], at=coordinates(first)))
+        result.append({'frame':frame, 'item':item, 'quantity':len(g), 'through':used[item],
+                       'total':totals[item], 'at':coordinates(first)})
     if used != totals:
         raise ValueError('Tutorial quantities disagree with plan')
     return result
+
+
+def sum_cues(cues):
+    totals = Counter()
+    for cue in cues:
+        totals[cue['item']] += cue['quantity']
+    return totals
+
+
+def checklist_rows(table, cut, elapsed, shown):
+    m,s = divmod(elapsed//FPS,60)
+    for item,qty in cut['items']:
+        shown[item] += qty
+        table.writerow([f'{m:02}:{s:02}',cut['n'],cut['title'],name(item),'minecraft:'+item,
+                        qty,'uses' if item in EFFECTS else 'blocks or items'])
 
 
 def checklist(path, plan, cuts):
@@ -132,16 +147,11 @@ def checklist(path, plan, cuts):
         for cut in cuts:
             n = cut['n']
             if cut['key'] in ('materials','prepare'):
-                m,s = divmod(elapsed//FPS,60)
-                for item,qty in cut['items']:
-                    shown[n][item] += qty
-                    table.writerow([f'{m:02}:{s:02}',n,cut['title'],name(item),'minecraft:'+item,
-                                    qty,'uses' if item in EFFECTS else 'blocks or items'])
+                checklist_rows(table,cut,elapsed,shown[n])
             elif cut['key']=='layer':
-                for item,qty in cut['items']:
-                    layers_shown[n][item] += qty*(cut['hi']-cut['lo']+1)
-            for cue in cut.get('cues',[]):
-                live[n][cue['item']] += cue['quantity']
+                layers_shown[n].update({item:qty*(cut['hi']-cut['lo']+1) for item,qty in cut['items']})
+            if cut.get('cues'):
+                live[n].update(sum_cues(cut['cues']))
             elapsed += cut['frames']
     if shown != expected:
         raise ValueError('Material pages do not match the build')
