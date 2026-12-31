@@ -173,11 +173,12 @@ def lesson_page(shot, plan, target):
     def line(*args,**kwargs):
         type_line(d,*args,**kwargs)
     n=shot['n']
-    row=plan['shots'][n-1] if n else None
     key=shot['key']
     tag=f"STEP {n:02}  /  {len(plan['shots']):02}" if n else 'BEFORE YOU BUILD'
     if key=='layer':
-        tag+='      •      '+row['title'].upper()
+        if not 1<=n<=len(plan['shots']):
+            raise ValueError('Layer diagram needs a valid step')
+        tag+='      •      '+plan['shots'][n-1]['title'].upper()
     d.rectangle((82,64,96,102),fill=yellow)
     line(120,65,tag,35,1370,yellow)
     line(1836,65,'BLOCKSAAZ',35,270,muted,True,'rt')
@@ -185,7 +186,7 @@ def lesson_page(shot, plan, target):
     if shot.get('pages',1)>1:
         line(1835,156,f"{shot['number']} / {shot['pages']}",37,180,mint,anchor='rt')
     if key=='plot':
-        x,x1,z,z1,y,y1=shot['extent']
+        x,_,z,_,y,y1=shot['extent']
         plot(d,(140,308,1090,900),shot['extent'],[(x,z,'origin')],{'origin':yellow},(x,z))
         line(1160,304,'RESERVE',32,650,mint)
         line(1160,361,shot['size'],44,680)
@@ -196,7 +197,7 @@ def lesson_page(shot, plan, target):
         line(1160,787,f'Layers run from {y} to {y1}.',40,670)
         line(1160,852,'Each layer is one block high.',38,670,muted)
     elif key=='layer':
-        layer_diagram(d,shot,plan,row)
+        layer_diagram(d,shot,plan,plan['shots'][n-1])
     else:
         shopping_list(d,shot,plan)
     help_text={'materials':'Pause to gather supplies', 'prepare':'Pause to set up this step',
