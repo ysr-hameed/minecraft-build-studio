@@ -84,7 +84,7 @@ def lodge(seed):
     B('glass',-2,6,-4,2,6,5)
     for z in (-4,0,5):B(beam,-2,6,z,2,6,z)
     for x in (-3,3):B(beam,x,6,-5,x,6,6)
-    S('Wrap it in a meadow','Keep the glass clear and lower the grass one layer at a time towards the edges.',-27,25)
+    S('Wrap it in a meadow','Keep the glass clear and lower the grass one layer at a time towards the edges.',166,58)
     for x in range(-17,18):
         for z in range(-6,15):
             if abs(x)<=5 and z<=-6:continue
