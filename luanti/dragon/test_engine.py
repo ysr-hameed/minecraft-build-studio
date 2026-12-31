@@ -115,7 +115,12 @@ class Tests(unittest.TestCase):
             for z in range(-10,6):
                 for y in (2,3):self.assertNotIn((0,y,z),scene.blocks)
             if tall:
-                edl=edits(plan,defaultdict(lambda:(1,10)),True)
+                clocks=defaultdict(lambda:(1,10))
+                clocks['hits3']=[1.24+k*.47 for k in range(5)]
+                edl=edits(plan,clocks,True)
+                shot=next(c for c in edl if c['key']=='work3')
+                self.assertGreaterEqual(shot['start']+shot['speed']*shot['frames']/25-clocks['hits3'][-1],.94)
+                self.assertGreater(shot['frames']/25-shot['hits'][-1],.3)
                 self.assertLess(sum(c['frames'] for c in edl),1500)
                 self.assertFalse(any(c['badge'] for c in edl))
 

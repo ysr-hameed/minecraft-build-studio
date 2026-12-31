@@ -90,14 +90,18 @@ def edits(plan,ranges,short):
         if short and portal and j>plan.get('main_steps',total):continue
         for label,work in takes(j,row):
             key='work'+label
-            cut(key,9.8,row['title'],n=j,skip=.02)
+            # CONTACT records a server write. Allow for the client to receive
+            # the new mesh and present it on a software-rendered screen.
+            cut(key,12,row['title'],n=j,skip=.10)
             shot=shots[-1]
-            hits=[t-shot['start']+.065 for t in ranges.get('hits'+label,[])]
-            span=(hits[-1]+(.20 if short else .32)) if hits else len(work['ids'])*work['beat']+.15
-            if hits and hits[-1]>=shot['frames']/25:raise ValueError('Clipped placement')
+            hits=[t-shot['start']+.26 for t in ranges.get('hits'+label,[])]
+            span=(hits[-1]+(.72 if short else .82)) if hits else len(work['ids'])*work['beat']+.15
+            if hits and hits[-1]+.2>=shot['frames']/25:raise ValueError('Clipped placement')
             source=max(14,min(shot['frames'],round(25*span)))
             # Match the Pagoda highlights cadence, keeping every contact in order.
             target=max(23,min(70 if 'min_z' in work else 46,round(5*len(work['ids'])+5)))
+            if work.get('furnishing'):
+                target=round(7*len(work['ids'])+12)
             shot['frames']=min(target,source) if short else source
             shot['speed']=source/shot['frames']
             shot['hits']=[round(t/shot['speed'],3) for t in hits]

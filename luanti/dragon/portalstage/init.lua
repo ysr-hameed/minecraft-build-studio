@@ -99,7 +99,7 @@ local function shoot()
                 if s.cam then point(s.cam,t) end
                 local pending=s.run and s.run(t)==false
                 if t==1 and not pending then
-                    core.after(.55,function()
+                    core.after(s.name:match("^work") and 1.15 or .55,function()
                         mark("END "..s.name)
                         core.after(.32,take,i+1)
                     end)

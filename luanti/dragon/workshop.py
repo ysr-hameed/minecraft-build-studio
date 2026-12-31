@@ -159,4 +159,4 @@ def furnish(blocks,ends,portrait):
     ids=[indices[x,y,z] for x in row]
     actions=[dict(place=blocks[i-1][:3],stride=p) for i,p in zip(ids,steps)]
     if not route.fits(cam,route.action_points(actions),portrait):raise ValueError('Clipped worktop')
-    return dict(ids=ids,level=y,cam=cam,steps=steps,heading=[0,0,1],upright=True,beat=.46)
+    return dict(ids=ids,level=y,cam=cam,steps=steps,heading=[0,0,1],upright=True,beat=.46,furnishing=True)
