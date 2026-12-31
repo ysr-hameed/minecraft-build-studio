@@ -1,5 +1,6 @@
 """Preview runner. No publishing modules, keys or production storage."""
-import base64, os, shutil, subprocess as sp, time, json
+import base64, os, shutil, subprocess as sp, time, json, sys
+from quality import unlit
 from pathlib import Path
 out=Path('out').resolve()
 out.mkdir(exist_ok=True)
@@ -33,7 +34,9 @@ textures.mkdir(exist_ok=True)
 # The widest lenses sit over 80 nodes from the centre. Stream the far ridge
 # as well as the subject, otherwise trees can be drawn above missing ground.
 conf=Path('../run.conf').read_text().replace('screen_w = 1280','screen_w = 1920').replace('screen_h = 720','screen_h = 1080').replace('viewing_range = 60','viewing_range = 166')
-conf=conf.replace('enable_dynamic_shadows = false','enable_dynamic_shadows = true').replace('shadow_update_frames = 5','shadow_update_frames = 2')
+safe=os.environ.get("STUDIO_SAFE_LIGHT")=="1"
+if portrait and not safe:
+    conf=conf.replace('enable_dynamic_shadows = false','enable_dynamic_shadows = true').replace('shadow_update_frames = 5','shadow_update_frames = 2')
 conf+='''\nmg_name = singlenode
 mcl_singlenode_mapgen = false
 mcl_mobs_spawn = false
@@ -60,12 +63,17 @@ server_side_occlusion_culling = false
 full_block_send_enable_min_time_from_building = 0
 max_simultaneous_block_sends_per_client = 96
 '''
+if safe or not portrait:
+    conf=conf.replace('enable_bloom = true','enable_bloom = false')
+if safe:
+    conf=conf.replace('enable_shaders = true','enable_shaders = false')
 if portrait:conf=conf.replace('screen_w = 1920','screen_w = 1080').replace('screen_h = 1080','screen_h = 1920')
 (world/'view.conf').write_text(conf)
 log=(out/'engine.log').open('w')
 game=sp.Popen(['/usr/games/luanti','--world',world,'--go','--config',world/'view.conf','--logfile',world/'debug.txt'],stdout=log,stderr=log)
 tl=world/'timeline.log'
 ff=None
+retry=False
 try:
     start=time.monotonic()
     while not tl.exists():
@@ -74,10 +82,22 @@ try:
     ff=sp.Popen(['ffmpeg','-nostdin','-v','error','-f','x11grab','-framerate','25','-draw_mouse','0','-video_size',dims,'-i',os.environ['DISPLAY'],'-c:v','libx264','-preset','veryfast','-threads','3','-pix_fmt','yuv420p','-crf','18','-fps_mode','cfr',out/'raw.mkv'])
     (out/'zero').write_text(str(time.monotonic()))
     seen=0
+    probed=False
     while True:
         events=tl.read_text()
         if len(events)>seen: print(events[seen:].strip()); seen=len(events)
         if 'DONE' in events: break
+        # Probe the actual visible ground, even when sky and HUD still paint.
+        # Another x11grab reader leaves the recording and its clock untouched.
+        if not probed and 'CONTACT 1 ' in events:
+            probed=True
+            samples=sp.check_output(['ffmpeg','-v','error','-f','x11grab','-framerate','4',
+                '-draw_mouse','0','-video_size',dims,'-i',os.environ['DISPLAY'],
+                '-frames:v','4','-vf','scale=64:64:flags=area,format=gray','-f','rawvideo','-'],timeout=12)
+            if unlit(samples):
+                if safe:raise RuntimeError('Ground still black in fallback capture')
+                retry=True
+                break
         if game.poll()!=None or ff.poll()!=None or time.monotonic()-start>580:raise RuntimeError('Recording interrupted')
         time.sleep(.1)
     time.sleep(.4)
@@ -88,3 +108,10 @@ finally:
     print((out/'engine.log').read_text(errors='replace')[-2600:])
     for name in ('catalog.json','timeline.log'):
         if (world/name).exists():shutil.copy(world/name,out)
+
+if retry:
+    print('Unlit first course. Repeating this plan with native vertex lighting.',flush=True)
+    world.rename(world.with_name('session-unlit'))
+    (out/'raw.mkv').unlink(missing_ok=True)
+    os.environ['STUDIO_SAFE_LIGHT']='1'
+    os.execv(sys.executable,[sys.executable,'-u',*sys.argv])

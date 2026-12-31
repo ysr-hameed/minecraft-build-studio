@@ -6,6 +6,12 @@ import subprocess as sp
 import numpy as np
 
 
+def unlit(samples):
+    # Four daylight frames. Ignore sky and the corners of the shot.
+    body=np.frombuffer(samples,dtype=np.uint8).reshape(4,64,64)[:,24:56,8:56]
+    return bool(np.all((body<8).mean(axis=(1,2))>.88))
+
+
 def frames(movie, short, start=0, duration=None, fps=5):
     w,h=(54,96) if short else (96,54)
     args=['ffmpeg','-v','error','-xerror','-threads','2','-ss',str(start),'-i',str(movie)]

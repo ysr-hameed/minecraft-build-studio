@@ -12,6 +12,12 @@ from hollow import lodge
 from smithy import forge
 
 class Courses(unittest.TestCase):
+    def test_unlit_world(self):
+        from quality import unlit
+        dark=bytes([200])*64*22+bytes(64*42)
+        self.assertTrue(unlit(dark*4))
+        self.assertFalse(unlit(dark*3+bytes([47])*4096))
+        self.assertFalse(unlit(bytes([29])*16384))
     def test_full_edits(self):
         for scene in (forge(872),lodge(712),rotation.extend(rotation.design('portal',14063622),14063622)):
             with TemporaryDirectory() as tmp:
