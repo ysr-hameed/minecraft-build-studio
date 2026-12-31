@@ -1,5 +1,6 @@
 """Use the geometry and the verified edit to write practical, game-aware build notes."""
 from collections import Counter
+import tutorial
 from pathlib import Path
 import json, sys
 sys.path.append(str(Path(__file__).resolve().parents[1]))
@@ -76,11 +77,13 @@ def markers(cuts):
     for c in cuts:
         t=elapsed//25
         elapsed+=c['frames']
-        # Mark the first placement, never the materials recap after the work.
-        if c['n'] and c['key'].startswith('work'):
+        # Seek to preparation when present, otherwise to the first placement.
+        if c['key']=='materials' and c['number']==1:
+            title='Materials and block counts'
+        elif c['n'] and (c['key']=='prepare' or c['key'].startswith('work')):
             if c['n'] in seen:continue
             seen.add(c['n'])
-            title=c['title']
+            title=(f"{c['n']}. " if c['key']=='prepare' else '')+c['title']
         elif c['key'] in ('ignite','travel_nether'):
             title=c['title'] or ('Ignition' if c['key']=='ignite' else 'Portal trip')
         else:
@@ -133,6 +136,39 @@ def design_titles(name):
     return pair
 
 
+def tutorial_copy(plan, cuts, credits, keyword, tip):
+    blocks = [b for r in plan['shots'] for b in r['blocks']]
+    amounts = tutorial.inventory(plan, blocks)
+    subject = describe(plan)[0]
+    project = plan['title'] if 'identity' in plan else subject
+    title = project+' | Step-by-Step Tutorial for Minecraft Builders'
+    if len(title)>100:
+        title = project+' | Tutorial for Minecraft Builders'
+    if len(title)>100:
+        title = subject+' | Tutorial for Minecraft Builders'
+    tags = list(dict.fromkeys([subject, subject+' tutorial', 'how to build '+subject.lower(),
+                'Minecraft building tutorial', 'block by block guide' if plan['compact'] else 'layer by layer build',
+                'Mineclonia', 'Luanti', 'BlockSaaz']))
+    supplies = [f'{n:,} × {tutorial.name(m)}' for m,n in amounts.most_common()]
+    if plan.get('portal'):
+        supplies.append('Flint and steel to activate the portal')
+    if tutorial.EFFECTS.keys() & amounts.keys():
+        supplies.append('Pours and fires count tool uses, not separate tools.')
+    method = ('Follow each individual placement.' if plan['compact'] else
+              'Repeated blocks go down in groups. Pause on the layer maps to copy each row.')
+    intro = (f'Build {project} step by step with a materials list and measured layer maps.\n'
+             f'{tutorial.dimensions(blocks)}. {len(blocks):,} placements in {len(plan["shots"])} steps.')
+    times = markers(cuts)
+    sections = [intro,outline(plan),method,'Chapters\n'+times if times else '',
+                'Minecraft materials and quantities\n'+'\n'.join(supplies),tip,
+                NOTICE.replace(' Repetitive construction is skipped between shots.',''),
+                credits,'#MinecraftBuilds '+keyword+' #BlockSaaz']
+    desc = '\n\n'.join(s for s in sections if s)
+    if len(desc.encode())>5000 or len(title)>100:
+        raise ValueError('Tutorial copy exceeds channel limits')
+    return dict(title=title,description=desc,tags=tags)
+
+
 def drafts(plan,db,cuts):
     subject,_,question=describe(plan)
     counts,swaps=stats(plan,db)
@@ -157,6 +193,8 @@ def drafts(plan,db,cuts):
         body=(f"{plan['title']} for Minecraft builders. {info['width']} wide × {info['height']} high. "
               f"{sum(counts.values()):,} placements in {len(plan['shots'])} steps.\n\n"+body)
     credits=MINECLONIA_CREDIT+'\n'+SCORE_CREDIT
+    if not plan['portrait'] and plan.get('continuous'):
+        return dict(status='draft',youtube_tutorial=tutorial_copy(plan,cuts,credits,keyword,tip))
     if plan['portrait']:
         timing=(f'{seconds}s build' if 'identity' in plan else f'{seconds}s highlights from a {sum(counts.values()):,}-block build')
         desc=f"{question}  {timing}.\n\n{body}\n\n#MinecraftBuildIdeas {keyword} #BlockSaaz"

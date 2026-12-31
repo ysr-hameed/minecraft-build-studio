@@ -74,6 +74,12 @@ game=sp.Popen(['/usr/games/luanti','--world',world,'--go','--config',world/'view
 tl=world/'timeline.log'
 ff=None
 retry=False
+deadline=580
+if plan.get('continuous') and not portrait:
+    # Allow for server ticks, camera resets, review shots and portal travel.
+    work=sum(len(row['work']['ids'])*(row['work']['beat']+.16) for row in plan['shots'])
+    deadline=max(deadline,240+12*len(plan['shots'])+work)
+
 try:
     start=time.monotonic()
     while not tl.exists():
@@ -98,7 +104,7 @@ try:
                 if safe:raise RuntimeError('Ground still black in fallback capture')
                 retry=True
                 break
-        if game.poll()!=None or ff.poll()!=None or time.monotonic()-start>580:raise RuntimeError('Recording interrupted')
+        if game.poll()!=None or ff.poll()!=None or time.monotonic()-start>deadline:raise RuntimeError('Recording interrupted')
         time.sleep(.1)
     time.sleep(.4)
 finally:

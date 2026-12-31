@@ -240,7 +240,9 @@ local function stage()
             add("reset"..i,.04,nil,nil,complete,.01)
             return
         end
-        add("build"..i,plan.portrait and 1.35 or math.max(3.5,row.seconds-#work.ids*work.beat),row.cam,nil,complete)
+        local review=plan.portrait and 1.35 or math.max(3.5,row.seconds-#work.ids*work.beat)
+        if plan.continuous then review=row.seconds end
+        add("build"..i,review,row.cam,nil,complete)
     end
     for i,row in ipairs(plan.shots) do shot(row,i) end
     local fast=plan.fast

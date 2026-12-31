@@ -41,8 +41,14 @@ class Courses(unittest.TestCase):
                     for group in row['work']['groups']:
                         self.assertEqual(len({row['blocks'][i-1][3] for i in group}),1)
                 self.assertTrue(all(x[1]==0 for x in plan['shots'][0]['blocks']))
-            self.assertEqual([s['work']['groups'] for s in a['shots']],
-                             [s['work']['groups'] for s in b['shots']])
+            def route_ids(plan):
+                return [[i for g in s['work']['groups'] for i in g] for s in plan['shots']]
+            self.assertEqual(route_ids(a),route_ids(b))
+            for wide,tall in zip(a['shots'],b['shots']):
+                self.assertGreater(wide['work']['beat'],tall['work']['beat'])
+                self.assertGreaterEqual(len(wide['work']['ids']),len(tall['work']['ids']))
+                if len(wide['blocks'])<=48:
+                    self.assertEqual(len(wide['blocks']),len(wide['work']['ids']))
             if scene.kind=='hollow':
                 self.assertTrue(all(block[3]!='glass' for row in a['shots'][:6] for block in row['blocks']))
                 windows=a['shots'][6]

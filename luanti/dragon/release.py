@@ -15,6 +15,7 @@ import tempfile
 import rotation
 from rotation import daily, novelty, trends
 import audience
+import tutorial
 import delivery
 import media
 import blocksaaz
@@ -171,7 +172,20 @@ def subtitles(cuts):
     lines, at = [], 0
     for cut in cuts:
         end = at+cut['frames']
-        if cut['title']:
+        if cut.get('cues'):
+            # Caption each material run instead of repeating a heading for minutes.
+            cues = cut['cues']
+            i = 0
+            while i<len(cues):
+                j = i+1
+                while j<len(cues) and cues[j]['item']==cues[i]['item']:
+                    j += 1
+                stop = at+cues[j]['frame'] if j<len(cues) else end
+                amount = sum(c['quantity'] for c in cues[i:j])
+                text = f"Place {amount:,} × {tutorial.name(cues[i]['item'])}"
+                lines.append(f"{len(lines)+1}\n{stamp(at+cues[i]['frame'])} --> {stamp(stop)}\n{text}\nStart at {cues[i]['at']}")
+                i = j
+        elif cut['title']:
             lines.append(f"{len(lines)+1}\n{stamp(at)} --> {stamp(end)}\n{cut['title']}\n{cut['note']}\n".rstrip())
         at = end
     return '\n\n'.join(lines)+'\n'

@@ -24,6 +24,15 @@ def card(shot,plan,short,target,catalog):
         width=math.ceil(font(25).getlength(s))+36
         d.rounded_rectangle((x,y,x+width,y+44),radius=9,fill=yellow)
         txt(x+18,y+12,s,25,dark)
+    if not short and shot.get('page'):
+        lesson_page(shot,plan,target)
+        return
+    if not short and shot.get('cues'):
+        d.rounded_rectangle((65,46,1855,142),radius=16,fill=(12,19,35,225))
+        txt(92,72,f"STEP {n:02} / {len(plan['shots']):02}",38,yellow)
+        txt(394,69,shot['title'].upper(),48,white,True,width=1420)
+        img.save(target,compress_level=1)
+        return
     if short or not shot['title'] or key.startswith('work'):
         img.save(target);return
     bottom=shot['badge'].startswith('BLOCKSAAZ')
@@ -64,3 +73,141 @@ def card(shot,plan,short,target,catalog):
         d.rectangle((0,1072,w,1080),fill=(6,6,18,165))
         d.rectangle((0,1072,w*n/len(plan['shots']),1080),fill=yellow)
     img.save(target,compress_level=1)
+
+
+# The film and the offline guide use +X to the right and +Z towards the back.
+ink = '#101625'
+panel = '#1c293e'
+muted = '#bdd0e0'
+mint = '#73efd6'
+swatches = (yellow, mint, '#ff906c', '#9bacff', '#f99bcc', '#8fc6ff', '#b7e86e', '#f3eee1')
+
+
+def type_line(draw, x, y, text, size, width, color=white, heading=False, anchor='lt'):
+    while size>20 and font(size,heading).getlength(text)>width:
+        size-=1
+    draw.text((x,y),text,font=font(size,heading),fill=color,anchor=anchor)
+
+
+def plot(draw, box, extent, cells, palette, start=None):
+    x0,x1,z0,z1 = extent[:4]
+    left,top,right,bottom = box
+    w,h = x1-x0+1,z1-z0+1
+    s = min((right-left)/w,(bottom-top)/h,112)
+    ox,oz = (left+right-w*s)/2,(top+bottom-h*s)/2
+    def pos(x,z):
+        return ox+(x-x0)*s,oz+(z1-z)*s
+    draw.rectangle((ox,oz,ox+w*s,oz+h*s),fill=panel)
+    for x,z,item in cells:
+        a,b = pos(x,z)
+        draw.rectangle((a,b,a+s,b+s),fill=palette.get(item,'#536079'))
+    for i in range(w+1):
+        x = ox+i*s
+        draw.line((x,oz,x,oz+h*s),fill=ink,width=2 if s>=18 else 1)
+    for i in range(h+1):
+        z = oz+i*s
+        draw.line((ox,z,ox+w*s,z),fill=ink,width=2 if s>=18 else 1)
+    # Always label both extremes. Space the inner ticks for legibility.
+    def ticks(lo,hi):
+        interval = next(k for k in (1,2,5,10,20,50) if k*s>=53)
+        return sorted({lo,hi}|{n for n in range(lo+1,hi)
+                               if n%interval==0 and min(n-lo,hi-n)*s>=48})
+    for x in ticks(x0,x1):
+        a = pos(x,z1)[0]+s/2
+        type_line(draw,a,oz-38,str(x),26,49,muted,anchor='mt')
+    for z in ticks(z0,z1):
+        b = pos(x0,z)[1]+s/2
+        type_line(draw,ox-16,b,str(z),26,50,muted,anchor='rm')
+    if start:
+        a,b = pos(*start)
+        draw.rectangle((a,b,a+s,b+s),outline=white,width=max(2,int(s*.09)))
+    type_line(draw,(left+right)/2,oz+h*s+22,'FRONT    /    ONE SQUARE = ONE BLOCK',28,850,mint,anchor='mt')
+
+
+def lesson_page(shot, plan, target):
+    from tutorial import bounds, name
+    img=Image.new('RGB',(1920,1080),ink)
+    d=ImageDraw.Draw(img)
+    def line(*args,**kwargs):
+        type_line(d,*args,**kwargs)
+    n=shot['n']
+    row=plan['shots'][n-1] if n else None
+    key=shot['key']
+    tag=f"STEP {n:02}  /  {len(plan['shots']):02}" if n else 'BEFORE YOU BUILD'
+    if key=='layer':
+        tag+='      •      '+row['title'].upper()
+    d.rectangle((82,64,96,102),fill=yellow)
+    line(120,65,tag,35,1370,yellow)
+    line(1836,65,'BLOCKSAAZ',35,270,muted,True,'rt')
+    line(80,129,shot['title'].upper(),92,1620,white,True)
+    if shot.get('pages',1)>1:
+        line(1835,156,f"{shot['number']} / {shot['pages']}",37,180,mint,anchor='rt')
+    if key=='plot':
+        x,x1,z,z1,y,y1=shot['extent']
+        plot(d,(140,308,1090,900),shot['extent'],[(x,z,'origin')],{'origin':yellow},(x,z))
+        line(1160,304,'RESERVE',32,650,mint)
+        line(1160,361,shot['size'],44,680)
+        line(1160,478,'FRONT LEFT CORNER',32,680,mint)
+        line(1160,534,f'X {x}     Z {z}',53,660,yellow)
+        line(1160,633,'Count right to increase X.',40,670)
+        line(1160,697,'Count back to increase Z.',40,670)
+        line(1160,787,f'Layers run from {y} to {y1}.',40,670)
+        line(1160,852,'Each layer is one block high.',38,670,muted)
+    elif key=='layer':
+        lo=shot['lo']
+        items=shot['items']
+        colors=dict(zip((m for m,_ in items),swatches))
+        cells=[(x,z,plan['materials'][m]) for x,y,z,m,p in row['blocks'] if y==lo]
+        (x,x1),_,(z,z1)=bounds(row['blocks'])
+        plot(d,(140,300,1080,895),(x,x1,z,z1),cells,colors)
+        line(1160,280,'PLACE ON EACH LAYER' if shot['hi']>lo else 'PLACE ON THIS LAYER',32,650,mint)
+        for i,(item,qty) in enumerate(items):
+            y=351+i*69
+            d.rounded_rectangle((1160,y,1195,y+35),radius=5,fill=colors[item])
+            line(1220,y,name(item),36,480)
+            line(1835,y,f'× {qty:,}',36,120,colors[item],anchor='rt')
+        if shot['pages']>1:
+            line(1160,908,'Grey cells use the other page.',32,670,muted)
+        else:
+            line(1160,908,'Only add the coloured squares.',32,670,muted)
+    else:
+        line(84,261,shot['note'],43,1754,muted)
+        items=shot['items']
+        for i,(item,qty) in enumerate(items):
+            col,r=divmod(i,5)
+            x,y=84+col*892,360+r*98
+            d.rounded_rectangle((x,y,x+858,y+84),radius=14,fill=panel)
+            line(x+25,y+22,name(item),40,650)
+            line(x+828,y+22,f'× {qty:,}',41,165,yellow,anchor='rt')
+        line(84,884,f"{shot['total']:,} placements    /    "+shot['size'],36,960,mint)
+        if row:
+            line(1835,884,'Start at    '+shot['start_at'],36,770,yellow,anchor='rt')
+        elif plan.get('portal'):
+            line(1835,884,'Bring flint and steel to light the portal.',34,760,yellow,anchor='rt')
+        elif any(m in plan['materials'].values() for m in ('lava_bucket','water_bucket','flint_and_steel')):
+            line(1835,884,'Pours and fires count uses of the tool.',34,760,yellow,anchor='rt')
+    help_text={'materials':'Pause to gather supplies', 'prepare':'Pause to set up this step',
+               'layer':'Pause to copy this layer', 'plot':'Keep the front facing you'}[key]
+    line(84,964,help_text,32,850,muted)
+    line(1836,964,'MINECLONIA   /   LUANTI',29,650,muted,anchor='rt')
+    img.save(target,compress_level=1)
+
+
+def cue_track(shot, folder, idx):
+    """A small, timed lower third. Image timestamps are on the same 25 fps grid as the film."""
+    from tutorial import name
+    cues=shot['cues']
+    listing=folder/f'{idx}.ffconcat'
+    with listing.open('w') as out:
+        for i,cue in enumerate(cues):
+            img=Image.new('RGBA',(1920,112))
+            d=ImageDraw.Draw(img)
+            d.rounded_rectangle((65,0,1855,101),radius=16,fill=(12,19,35,238))
+            type_line(d,96,29,f"Place {cue['quantity']} × {name(cue['item'])}",43,775,yellow)
+            type_line(d,932,32,cue['at'],36,467,white)
+            type_line(d,1822,30,f"{cue['through']:,} / {cue['total']:,} this step",39,390,mint,anchor='rt')
+            path=folder/f'{idx}-{i}.png'
+            img.save(path,compress_level=1)
+            end=cues[i+1]['frame'] if i+1<len(cues) else shot['frames']
+            out.write(f"file '{path.name}'\nduration {(end-cue['frame'])/25:.2f}\n")
+    return listing

@@ -1,5 +1,5 @@
 """Plan contiguous passes. Never pre-fill any part of the current lesson."""
-from math import sqrt
+from math import ceil, sqrt
 from pathlib import Path
 import json
 from courses import route, batches
@@ -52,6 +52,12 @@ def continuous(plan):
             from courses import phase
             order.sort(key=lambda k:(phase(row['blocks'][k-1][3]),row['blocks'][k-1][3]))
             groups=batches(row['blocks'],order,ticks)
+        if not plan['portrait']:
+            # Subdivide the exact same route, including the Short's material
+            # fallback. Demonstrate small details one click at a time. Bound
+            # repeat widths by both the lesson size and the whole build.
+            limit=min(ceil(count/540),ceil(n/48))
+            groups=[g[i:i+limit] for g in groups for i in range(0,len(g),limit)]
         # A held item must match the entire visible placement, even in timelapse.
         if any(len({row['blocks'][k-1][3] for k in g})!=1 for g in groups):
             raise ValueError('Mixed material pass')
@@ -98,8 +104,12 @@ def continuous(plan):
         # Keep enough texture pixels on screen, including small interiors.
         while cam['fov']>42 and fits(dict(cam,fov=cam['fov']-2),points,tall):
             cam['fov']-=2
+        beat=.38 if compact else .315
+        if not plan['portrait']:
+            beat=.96 if compact else .82 if n<=48 else .64
+            seconds=beat*len(groups)
         row['work']=dict(ids=ids,steps=steps,heading=directions[0],directions=directions,
-            upright=False,beat=.38 if compact else .315,cam=cam,groups=groups,
+            upright=False,beat=beat,cam=cam,groups=groups,
             seconds=round(seconds,3),level=max(q[1] for q in row['blocks']))
         if grid is not None:row['work']['min_z']=grid
     if len(done)!=count:raise ValueError('Duplicate destination')
