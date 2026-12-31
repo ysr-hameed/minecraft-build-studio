@@ -57,6 +57,7 @@ jobs:
     outputs:
       release: ${{ steps.release.outputs.approved }}
       engine: ${{ steps.daily.outputs.engine }}
+      approved_preview: ${{ steps.daily.outputs.approved_preview }}
       ready: ${{ steps.daily.outputs.ready || steps.schedule.outputs.ready }}
       matrix: ${{ steps.daily.outputs.matrix || steps.schedule.outputs.matrix }}
       parts: ${{ steps.daily.outputs.parts || steps.schedule.outputs.parts }}
@@ -140,6 +141,9 @@ jobs:
           overwrite: true
           if-no-files-found: error
   capture:
+    permissions:
+      contents: read
+      actions: read
     needs: plan
     if: needs.plan.outputs.ready == 'true'
     runs-on: ubuntu-24.04
@@ -168,6 +172,14 @@ jobs:
         with:
           name: blueprint-${{ github.run_id }}
           path: luanti/dragon/pair
+      - name: Load the reviewed workshop only for its authorized release
+        if: needs.plan.outputs.approved_preview == '52906226308'
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          github-token: ${{ github.token }}
+          run-id: 52906226308
+          name: mineclonia-${{ matrix.layout }}
+          path: luanti/dragon/out
       - name: Record Mineclonia and verify this layout
         if: needs.plan.outputs.engine == 'mineclonia'
         working-directory: luanti/dragon
@@ -175,19 +187,26 @@ jobs:
           LIBGL_ALWAYS_SOFTWARE: '1'
           LAYOUT: ${{ matrix.layout }}
           PAIR_DIR: pair
+          APPROVED_PREVIEW: ${{ needs.plan.outputs.approved_preview }}
         run: |
           set -eu
           sh install.sh
-          size=1920x1080
-          if [ "$LAYOUT" = portrait ]; then size=1080x1920; fi
-          xvfb-run -a -s "-screen 0 ${size}x24" python3 -u capture.py
-          if [ "$LAYOUT" = portrait ]; then
-            python3 finish.py out out/Short.mp4
+          if [ "$APPROVED_PREVIEW" = 52906226308 ]; then
+            python3 release.py approved
           else
-            python3 finish.py out out/Tutorial.mp4
-            python3 blueprint.py out out/Blueprint.html
+            size=1920x1080
+            if [ "$LAYOUT" = portrait ]; then size=1080x1920; fi
+            xvfb-run -a -s "-screen 0 ${size}x24" python3 -u capture.py
+            if [ "$LAYOUT" = portrait ]; then
+              python3 finish.py out out/Short.mp4
+            else
+              python3 finish.py out out/Tutorial.mp4
+              python3 blueprint.py out out/Blueprint.html
+              python3 covers.py out out
+            fi
+          fi
+          if [ "$LAYOUT" = landscape ]; then
             node test_guide.cjs out/Blueprint.html
-            python3 covers.py out out
             mkdir -p out/Licenses
             game="$HOME/.minetest/games/mineclonia"
             dest="$PWD/out/Licenses"
