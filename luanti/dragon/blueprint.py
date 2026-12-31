@@ -6,7 +6,10 @@ from pathlib import Path
 
 def export(root,path):
     p,_,db=inspect(root)
-    mapping={m:[k,label(m,db),OPTIONS.get(m,'')] for (m,o),k in db.materials(p).items()}
+    from sequence import palette
+    names=palette(p)
+    mapping={m:[k,names[m].replace('_',' ').title(),OPTIONS.get(m,''),'minecraft:'+names[m]]
+             for (m,o),k in db.materials(p).items()}
     data=json.dumps(dict(rows=p['shots'],legend=mapping),ensure_ascii=False,separators=(',',':')).replace('<','\\u003c')
     total=sum(len(s['blocks']) for s in p['shots'])
     action=outline(p)

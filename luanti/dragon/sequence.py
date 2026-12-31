@@ -1,5 +1,5 @@
 """Plan contiguous passes. Never pre-fill any part of the current lesson."""
-from math import sqrt,ceil
+from math import sqrt
 from pathlib import Path
 import json
 from collections import defaultdict
@@ -49,6 +49,7 @@ def continuous(plan):
     budget=(39 if plan.get('portal') else 47)-1.35*len(shots)
     done=set()
     for i,row in enumerate(shots):
+        grid=row['work'].get('min_z')
         order=course(row,compact)
         n=len(order)
         # One contact per block for compact projects. On large builds spread
@@ -75,8 +76,24 @@ def continuous(plan):
             cam=dict(eye=a,target=b,fov=f)
         else:
             a,b,f,_=row['cam']
-            cam=dict(eye=a,target=b,fov=min(94,f+6))
+            if 'furnishing' in row['work'] and plan['kind']=='hollow' and i==2:
+                a,b,f=[-6,5.4,-10],[-7,2.5,1.5],62
+            cam=dict(eye=a,target=b,fov=min(94,f+4))
+        from route import action_points, fits, camera
+        points=action_points([dict(place=row['blocks'][k-1][:3],stride=pos)
+                              for k,pos in zip(ids,steps)])
+        points.extend(b[:3] for b in row['blocks'])
+        tall=plan['portrait']
+        if not fits(cam,points,tall):
+            if not compact:
+                # The cinematic detail lens can crop the wings of a large
+                # sculpture. Fit the entire active layer and the builder instead.
+                cam=camera(points,180-row['angle'],max(18,row['tilt']),tall,wide=True)
+            while not fits(cam,points,tall) and cam['fov']<95:
+                cam['fov']+=2
+            if not fits(cam,points,tall):raise ValueError('Clipped build course')
         row['work']=dict(ids=ids,steps=steps,heading=directions[0],directions=directions,
             upright=False,beat=.38 if compact else .315,cam=cam,groups=groups,
             seconds=round(seconds,3),level=max(q[1] for q in row['blocks']))
-    assert len(done)==count
+        if grid is not None:row['work']['min_z']=grid
+    if len(done)!=count:raise ValueError('Duplicate destination')

@@ -4,7 +4,7 @@ from sculpture import Scene
 def forge(seed):
     s=Scene('smithy','Lantern Blacksmith','Can a whole smithy fit on seven by five blocks?','garden',seed)
     s.compact=True
-    s.composition='forge+gabled+lantern'
+    s.composition='gabled+lantern+smithy'
     s.identity=dict(subject=s.title,cover='Lantern Forge',question='What would you craft here first?',width=11,height=9)
     def step(title,note,eye,aim,tilt=20):
         s.step(title,note,0,tilt,focus=[eye,aim,49,1.55])

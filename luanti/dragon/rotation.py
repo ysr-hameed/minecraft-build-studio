@@ -65,6 +65,8 @@ def choose(day,archive,signals,skip=(),catalog=None):
         novelty.check(sig,archive)
         for vertical in (False,True):
             p=program(scene,vertical)
+            from sequence import palette
+            palette(p)
             if catalog:catalog.materials(p)
         return scene
 

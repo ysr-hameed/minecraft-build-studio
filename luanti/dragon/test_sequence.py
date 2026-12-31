@@ -1,0 +1,56 @@
+"""Verify the exported camera contract rather than only the source geometry."""
+import datetime as dt
+import json
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from collections import defaultdict
+import unittest
+from unittest.mock import patch
+import rotation, editorial, route
+from sequence import continuous, palette
+from hollow import lodge
+from smithy import forge
+
+class Courses(unittest.TestCase):
+    def test_full_edits(self):
+        for scene in (forge(872),lodge(712),rotation.extend(rotation.design('portal',14063622),14063622)):
+            with TemporaryDirectory() as tmp:
+                rotation.plan_pair(scene,tmp)
+                p=json.loads((Path(tmp)/'portrait.json').read_text())
+                self.assertEqual(p['materials'],palette(p))
+                clocks=defaultdict(lambda:(1,12))
+                for i,r in enumerate(p['shots'],1):
+                    w=r['work']
+                    self.assertEqual(sorted(n for g in w['groups'] for n in g),list(range(1,len(r['blocks'])+1)))
+                    self.assertEqual([g[-1] for g in w['groups']],w['ids'])
+                    if p['compact']:self.assertTrue(all(len(g)==1 for g in w['groups']))
+                    points=[b[:3] for b in r['blocks']]
+                    for x,y,z in w['steps']:points.extend(((x,y,z),(x,y+1.9,z)))
+                    self.assertTrue(route.fits(w['cam'],points,True))
+                    clocks['hits'+str(i)]=[1.2+.41*j for j in range(len(w['ids']))]
+                    clocks['work'+str(i)]=(1,clocks['hits'+str(i)][-1]+1.5)
+                cuts=editorial.edits(p,clocks,True)
+                self.assertFalse(any(c['badge'] for c in cuts))
+                self.assertLess(sum(c['frames'] for c in cuts),60*25)
+                self.assertEqual([c['key'] for c in cuts if c['key'].startswith('work')],
+                                 ['work'+str(i+1) for i in range(len(p['shots']))])
+                if p['compact']:
+                    self.assertEqual(sum(len(c.get('hits',[])) for c in cuts),len(scene.blocks))
+    def test_unknown_material_and_tampered_course(self):
+        p=rotation.program(forge(872),True)
+        continuous(p)
+        p['shots'][0]['blocks'][0]=(0,0,0,'made_up_block',0)
+        with self.assertRaises(ValueError):palette(p)
+        with TemporaryDirectory() as tmp,patch('editorial.Catalog'):
+            root=Path(tmp)
+            (root/'zero').write_text('0')
+            (root/'program.json').write_text(json.dumps(p))
+            (root/'timeline.log').write_text('0 SHOT work1\n100000 COURSE 1 2\n100100 CONTACT 1 1\n800000 END work1\n810000 BUILT 199\n820000 DONE\n')
+            with self.assertRaisesRegex(ValueError,'Omitted or repeated'):editorial.inspect(root)
+    def test_history_accepts_new_build(self):
+        sig=rotation.signature(forge(872))
+        hist=dict(version=1,builds=[dict(sig,status='planned',date='2027-01-10',run_id='4')])
+        rotation.novelty.validate(hist)
+        with patch.dict('os.environ',{'COARENA_API_KEY':''}):
+            other=rotation.choose(dt.date(2027,1,11),hist,{'momentum':{'smithy':30}})
+            self.assertNotEqual(other.kind,'smithy')
