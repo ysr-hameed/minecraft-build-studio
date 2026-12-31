@@ -100,5 +100,108 @@ class DailyRelease(unittest.TestCase):
         self.assertEqual(set(audience.SUBJECTS),set(release.daily.CATEGORY))
 
 
+
+class GuidedTutorial(unittest.TestCase):
+    @staticmethod
+    def edit(scene, portrait=False):
+        from collections import defaultdict
+        from sequence import continuous
+        from editorial import edits
+        p = rotation.program(scene,portrait)
+        continuous(p)
+        p['composition']=scene.composition
+        clock=defaultdict(lambda:(0,10))
+        for j,row in enumerate(p['shots'],1):
+            work=row['work']
+            hits=[(i+.5)*work['beat'] for i in range(len(work['ids']))]
+            clock['hits'+str(j)]=hits
+            clock['work'+str(j)]=(0,hits[-1]+1.6)
+        return p,edits(p,clock,portrait)
+
+    def test_every_step_from_first_prompt_through_last_layer(self):
+        from hollow import lodge
+        from collections import Counter
+        import csv
+        import tutorial
+        p,cuts=self.edit(lodge(712))
+        # Even a work take longer than the former 80-second limit keeps its last hit.
+        longest=max((c for c in cuts if c.get('cues')),key=lambda c:c['frames'])
+        self.assertGreater(longest['frames'],80*25)
+        self.assertTrue(all(c['speed']==1 for c in cuts if c.get('cues')))
+        self.assertEqual(cuts[1]['extent'],[-17,17,-18,14,0,11])
+        self.assertEqual(cuts[2]['key'],'materials')
+        self.assertGreater(cuts[2]['pages'],1)
+        self.assertIn('Step 9 layer maps',audience.markers(cuts))
+        for n,row in enumerate(p['shots'],1):
+            lesson=[c for c in cuts if c['n']==n]
+            self.assertEqual(lesson[0]['key'],'prepare')
+            self.assertEqual(lesson[-1]['key'],f'build{n}')
+            demo=next(c for c in lesson if c.get('cues'))
+            self.assertEqual(len(demo['cues']),len(row['work']['groups']))
+            self.assertEqual(demo['cues'][0]['frame'],0)
+            for cue,hit in zip(demo['cues'],demo['hits']):
+                self.assertLess(cue['frame'],hit*25)
+                self.assertLess(hit*25,demo['frames'])
+            maps=Counter()
+            for c in lesson:
+                if c['key']=='layer':
+                    for y in range(c['lo'],c['hi']+1):
+                        for item,count in c['items']:
+                            maps[y,item]+=count
+            self.assertEqual(maps,Counter((b[1],p['materials'][b[3]]) for b in row['blocks']))
+        with TemporaryDirectory() as tmp:
+            path=Path(tmp)/'list.csv'
+            tutorial.checklist(path,p,cuts)
+            with path.open() as f:
+                entries=list(csv.DictReader(f))
+            for full in (True,False):
+                self.assertEqual(sum(int(e['Quantity']) for e in entries if (e['Step']=='0')==full),3111)
+            with self.assertRaisesRegex(ValueError,'Material pages'):
+                tutorial.checklist(path,p,cuts[:2]+cuts[3:])
+            longest['cues'][0]['quantity']+=1
+            with self.assertRaisesRegex(ValueError,'placement prompts'):
+                tutorial.checklist(path,p,cuts)
+
+    def test_copy_chapters_captions_and_clean_portrait(self):
+        from smithy import forge
+        import tutorial
+        scene=forge(872)
+        p,cuts=self.edit(scene)
+        _,short=self.edit(scene,True)
+        self.assertFalse(any(c.get('page') or c.get('cues') for c in short))
+        self.assertLess(sum(c['frames'] for c in short),60*25)
+        copy=audience.tutorial_copy(p,cuts,'CREDITS','#LanternForge','',p['title'])
+        text=copy['description']
+        self.assertIn('Step-by-Step Tutorial',copy['title'])
+        self.assertIn('199 placements in 7 steps.',text)
+        self.assertIn('Mineclonia on Luanti',text)
+        self.assertIn('CREDITS',text)
+        self.assertNotIn('Timelapse',text)
+        self.assertLessEqual(len(text.encode()),5000)
+        elapsed=0
+        for c in cuts:
+            if c['key']=='materials':
+                for m,q in c['items']:
+                    self.assertIn(f'{q:,} × {tutorial.name(m)}',text)
+            if c['key']=='prepare' and c['number']==1:
+                m,s=divmod(elapsed//25,60)
+                self.assertIn(f"{m:02}:{s:02}  {c['n']}. {c['title']}",text)
+            elapsed+=c['frames']
+        captions=release.subtitles(cuts)
+        self.assertIn('Start at X',captions)
+        self.assertIn('Layer 0',captions)
+        demo=next(c for c in cuts if c.get('cues'))
+        with self.assertRaisesRegex(ValueError,'Caption count'):
+            release.subtitles([{**demo,'hits':[]}])
+
+    def test_effects_and_variants(self):
+        import tutorial
+        p={'materials':{'up':'lantern','down':'lantern','pour':'water_bucket'},
+           'shots':[{'blocks':[(0,0,0,'up',0),(1,0,0,'down',0),(2,0,0,'pour',0)]}]}
+        sheet,=tutorial.shopping(p)
+        self.assertEqual(sheet['items'],[('lantern',2),('water_bucket',1)])
+        self.assertEqual(tutorial.name('water_bucket'),'Water pours')
+
+
 if __name__=='__main__':
     unittest.main()

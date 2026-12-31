@@ -4,6 +4,7 @@ from pathlib import Path
 from collections import Counter
 from catalog import Catalog
 from audience import describe
+import tutorial
 
 def takes(j,row):
     yield str(j),row['work']
@@ -81,6 +82,7 @@ def edits(plan,ranges,short):
         return reel
     chapters=plan['shots']
     portal=bool(plan.get('portal'))
+    teaching=plan.get('continuous') and not short
     shots=[]
     def cut(key,seconds,title='',note='',badge='',n=0,late=False,skip=.21):
         a,b=ranges[key]
@@ -89,11 +91,19 @@ def edits(plan,ranges,short):
         start=b-.13-span if late else a+skip
         shots.append(dict(key=key,start=round(start,3),frames=round(25*span),title=title,note=note,badge="" if short else badge,n=n))
     subject,cover,_=describe(plan)
-    cut('reveal' if portal else 'inspect',1.04 if short else 2.68,cover if short else subject,'' if short else plan['hook'],'BLOCKSAAZ   /   FOR MINECRAFT BUILDERS')
+    opening,closing=(1.04,2.4) if short else (2.68,4.68)
+    if teaching:
+        opening,closing=4.8,6.4
+    cut('reveal' if portal else 'inspect',opening,cover if short else subject,'' if short else plan['hook'],'BLOCKSAAZ   /   FOR MINECRAFT BUILDERS')
     if portal and not short:
         cut('detail1',1.84)
         cut('approach',1.72,'Will it open?','','THE TEST',late=True)
+    if teaching:
+        shots.append(tutorial.setup(plan))
+        shots.extend(tutorial.shopping(plan))
     for j,row in enumerate(chapters,1):
+        if teaching:
+            shots.extend(tutorial.shopping(plan,j))
         duration=row['seconds']
         total=len(chapters)
         if short and portal and not plan.get('continuous') and j>plan.get('main_steps',total):continue
@@ -101,7 +111,10 @@ def edits(plan,ranges,short):
             key='work'+label
             # CONTACT records a server write. Allow for the client to receive
             # the new mesh and present it on a software-rendered screen.
-            cut(key,80 if plan.get('continuous') else 12,row['title'],n=j,skip=.10)
+            duration_limit=80 if plan.get('continuous') else 12
+            if teaching:
+                duration_limit=ranges[key][1]-ranges[key][0]
+            cut(key,duration_limit,row['title'],n=j,skip=.10)
             shot=shots[-1]
             hits=[t-shot['start']+.26 for t in ranges.get('hits'+label,[])]
             span=(hits[-1]+(.72 if short else .82)) if hits else len(work['ids'])*work['beat']+.15
@@ -115,8 +128,13 @@ def edits(plan,ranges,short):
             shot['frames']=min(target,source) if short else source
             shot['speed']=source/shot['frames']
             shot['hits']=[round(t/shot['speed'],3) for t in hits]
+            if teaching:
+                shot['cues']=tutorial.cues(plan,j,shot['hits'])
+                shot['note']=row['note']
+        if teaching:
+            shots.extend(tutorial.layers(plan,j))
         if not short or (not plan.get('continuous') and j in (1,3,5,7,plan.get('main_steps',total))):
-            cut('build'+str(j),.84 if short else duration,row['title'],row['note'],f'BUILD   /   {j:02} OF {total:02}',j)
+            cut('build'+str(j),.84 if short else duration,row['title'],row['note'],f'{"CHECK" if teaching else "BUILD"}   /   {j:02} OF {total:02}',j)
             shots[-1]['hits']=[]
         if not short and not portal and plan.get('poses') and j==len(chapters)-2:
             cut('detail1',2.72,'Check the silhouette',plan['hook'],'DETAIL')
@@ -146,5 +164,5 @@ def edits(plan,ranges,short):
     else:
         for i,_ in enumerate(plan.get('poses',[])):
             if (short and (not plan.get('continuous') or i==0)) or (not short and i):cut(f'detail{i+1}',2 if short else 3.92)
-    cut('finish',2.4 if short else 4.68,'','' if short else '','')
+    cut('finish',closing)
     return shots

@@ -15,6 +15,7 @@ import tempfile
 import rotation
 from rotation import daily, novelty, trends
 import audience
+import tutorial
 import delivery
 import media
 import blocksaaz
@@ -164,6 +165,29 @@ def seal():
     delivery.sign_export(root, doc, movie, tags, delivery.digest(frames))
 
 
+def material_captions(cut, at):
+    """Walk the recorded contacts once, starting a new caption after seven seconds."""
+    cues = cut['cues']
+    if len(cues)!=len(cut['hits']) or len(cues)>cut['frames']:
+        raise ValueError('Caption count differs from recorded contacts')
+    first = cues[0]
+    amount = 0
+    for i,cue in enumerate(cues):
+        amount += cue['quantity']
+        following = cues[i+1] if i+1<len(cues) else None
+        if (following and following['item']==first['item']
+                and following['frame']-first['frame']<7*tutorial.FPS):
+            continue
+        start = first['frame']
+        stop = following['frame'] if following else cut['frames']
+        text = f"{amount:,} × {tutorial.name(first['item'])}"
+        if stop-start >= 3*tutorial.FPS:
+            text += f"\nStart at {first['at']}"
+        yield at+start, at+stop, text
+        amount = 0
+        first = following
+
+
 def subtitles(cuts):
     def stamp(frame):
         sec, ms = divmod(frame*40, 1000)
@@ -171,7 +195,10 @@ def subtitles(cuts):
     lines, at = [], 0
     for cut in cuts:
         end = at+cut['frames']
-        if cut['title']:
+        if cut.get('cues'):
+            for start,stop,text in material_captions(cut,at):
+                lines.append(f"{len(lines)+1}\n{stamp(start)} --> {stamp(stop)}\n{text}")
+        elif cut['title']:
             lines.append(f"{len(lines)+1}\n{stamp(at)} --> {stamp(end)}\n{cut['title']}\n{cut['note']}\n".rstrip())
         at = end
     return '\n\n'.join(lines)+'\n'
@@ -208,6 +235,7 @@ def package(takes, dest, pair):
             shutil.copyfile(src/'Blueprint.html', dest/'Blueprint.html')
             shutil.copytree(src/'Licenses',dest/'Licenses')
             (dest/'Tutorial.srt').write_text(subtitles(cuts))
+            tutorial.checklist(dest/'Materials.csv', p, cuts)
     write(dest/'Social.json',drafts)
     _, receipt = delivery.validate_files(lambda name:(dest/name).read_bytes(), run, os.environ['GITHUB_SHA'])
     for kind in blocksaaz.FILES:
@@ -220,7 +248,7 @@ def package(takes, dest, pair):
         for k in blocksaaz.FILES)+'\n')
     (dest/'Review.txt').write_text(f"{doc['title']}\n{len(doc['clicks'])} placements in both layouts.\n"
         "Scripted creative build in Mineclonia on Luanti. Check the linked tutorial and public cover after posting.\n")
-    for name in (*delivery.SUPPLEMENTS, 'Social.json','Blueprint.html','Thumbnail.jpg'):
+    for name in (*delivery.SUPPLEMENTS, 'Materials.csv', 'Social.json','Blueprint.html','Thumbnail.jpg'):
         receipt['files'][name] = delivery.digest((dest/name).read_bytes())
     write(dest/'Recording.json',receipt)
     print(doc['title'],len(doc['clicks']),'identical placements. Both verified movies, cover and channel drafts match.')

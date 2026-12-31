@@ -19,6 +19,16 @@
 - Before publishing, the package job matches the reservation to the build, video hashes, decoded-frame signatures and thumbnail. Both publisher steps read the current permanent record again. Missing history, an altered export or a duplicate blocks publication. GitHub writes use a file-version check with at most three conflict retries, preserving other records.
 - The two cuts use the original local Juniper score and placement sound effects. The vertical edit is shared by YouTube and Instagram. Daily runs use these settings automatically. The style, outfit and narration choices in the manual form are for custom recordings.
 
+## Following the landscape tutorial
+
+Start with the finished build and mark the size of the plot. Face the front and use the highlighted front left square as the starting coordinate. X increases to the right and Z increases towards the back. Each layer is one block high. These are local coordinates, so you can choose your own location in the world.
+
+Pause on the whole-build materials pages to gather supplies. Each chapter starts with its own checklist, first position and building tip. The lower bar during construction gives the batch size, its first position and the running quantity for that item in this step. Small details are placed individually. Large areas use groups of the same material in the same order as the Short, recorded at a slower pace. The tutorial plays the work at its recorded speed.
+
+To check a wall or a hidden row, pause on the top views after the demonstration. The front is always at the bottom. Match the colours to the key on that page. Only identical adjacent levels share a diagram. Repeat that diagram once for each listed layer. Check the completed section from the game camera before continuing.
+
+The Studio bundle includes `Materials.csv`. Filter step 0 for the entire shopping list or pick one numbered step. The timestamps point to the matching checklist pages. Counts combine variants of the same Minecraft item. Pours and fire lighting count uses of a tool. Bring flint and steel separately to activate a portal. The detailed `Blueprint.html` still shows the exact positions and native orientation values. Packaging compares all shopping pages, layer counts and placement prompts with the plan.
+
 ## Publishing and questions
 
 Daily titles identify the build and address Minecraft builders. They use measured details when available. Each description and Reel caption gives a Minecraft palette suggestion based on the recorded blocks and identifies the build as unofficial. The keyword and hashtag describe this adaptation. Keep that context with the tags. The description identifies the footage as scripted Mineclonia on Luanti and links the pinned game source. See the [Minecraft naming guidelines](https://www.minecraft.net/en-us/usage-guidelines) and [YouTube metadata policy](https://support.google.com/youtube/answer/2801973).
@@ -40,7 +50,7 @@ Run these commands from luanti with Python 3 and Node 22. No game or model key i
 ```sh
 python3 -m unittest test_daily
 cd dragon
-python3 -m unittest test_engine test_release test_generation
+python3 -m unittest test_engine test_release test_generation test_sequence
 python3 release.py check
 ```
 
