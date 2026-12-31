@@ -131,6 +131,13 @@ def drafts(plan,db,cuts):
     keyword='#NetherPortal' if plan['portal'] else '#'+''.join(subject.split())
     tip='Minecraft palette options\n'+'\n'.join(swaps) if swaps else ''
     body=outline(plan)+'\n\n'+tip+'\n\n'+NOTICE
+    if plan.get('continuous'):
+        message=('Every block is placed separately on camera.' if plan.get('compact')
+                 else 'Timelapse includes every layer. Large rows are built in accelerated groups.')
+        body=body.replace('Repetitive construction is skipped between shots.',message)
+        if plan.get('compact'):
+            amounts=Counter(plan['materials'][b[3]] for row in plan['shots'] for b in row['blocks'])
+            body+='\n\nMinecraft materials\n'+'\n'.join(f'{n} × {m.replace("_"," ").title()}' for m,n in amounts.items())
     if 'identity' in plan:
         info=plan['identity']
         body=(f"{plan['title']} for Minecraft builders. {info['width']} wide × {info['height']} high. "

@@ -68,6 +68,10 @@ def choose(day,archive,signals,skip=(),catalog=None):
             if catalog:catalog.materials(p)
         return scene
 
+    if 'smithy' not in blocked and 'smithy' not in recent and weights.get('smithy',0)>0:
+        from smithy import forge
+        try:return validate(forge(rng.randrange(10**8)))
+        except ValueError:pass
     # Offer the planted workshop once when the feed calls for a hidden base.
     if 'hollow' not in blocked and 'hollow' not in recent and weights.get('underground',0)>0:
         from hollow import lodge
@@ -184,6 +188,8 @@ def plan_pair(scene,directory):
     stamp=signature(scene)
     for layout in ('landscape','portrait'):
         take=program(scene,layout=='portrait')
+        from sequence import continuous
+        continuous(take)
         take.update(composition=scene.composition,fingerprint=stamp['fingerprint'])
         (directory/(layout+'.json')).write_text(json.dumps(take,separators=(',',':')))
     (directory/'proposal.json').write_text(json.dumps(stamp,separators=(',',':')))
@@ -198,7 +204,11 @@ if __name__=='__main__':
     if os.getenv('GITHUB_REF')=='refs/heads/preview/dragon-gate-mineclonia' and os.getenv('GITHUB_EVENT_PATH'):
         message=json.loads(Path(os.environ['GITHUB_EVENT_PATH']).read_text()).get('head_commit') or {}
         if '[hollow]' in message.get('message',''):demo='hollow'
-    if demo=='hollow':
+        if '[forge]' in message.get('message',''):demo='forge'
+    if demo=='forge':
+        from smithy import forge
+        scene=forge(872)
+    elif demo=='hollow':
         from hollow import lodge
         scene=lodge(712)
     elif demo=='portal':

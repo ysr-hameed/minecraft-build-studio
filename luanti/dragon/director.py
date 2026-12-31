@@ -6,10 +6,16 @@ from pathlib import Path
 from collections import defaultdict
 
 def validate(s):
+    compact=getattr(s,'compact',False)
     g=s.groups()
-    if not (4<=len(g)<=24 and len(s.blocks)>=350 and len(set(m for i,m,p in s.blocks.values()))>=6):raise ValueError("Insufficient structure")
+    if compact:
+        # Preserve the authored walk rather than sorting each course by height.
+        g=[[] for _ in s.chapters]
+        for (x,y,z),(i,m,p) in s.blocks.items():g[i].append((x,y,z,m,p))
+        if not all(g) or len(s.blocks)>230:raise ValueError('Invalid single-placement build')
+    if not (4<=len(g)<=24 and len(s.blocks)>=(110 if compact else 350) and len(set(m for i,m,p in s.blocks.values()))>=6):raise ValueError("Insufficient structure")
     ext=bounds(s.blocks)
-    if max(b-a for a,b in ext)<18 or min(b-a for a,b in ext)<5:raise ValueError("Flat or undersized")
+    if max(b-a for a,b in ext)<(6 if compact else 18) or min(b-a for a,b in ext)<5:raise ValueError("Flat or undersized")
     if any(abs(a)>57 or abs(b)>57 for a,b in ext):raise ValueError('Outside set')
     if s.portal:
         if len(set(s.portal))!=1 or not 2<=2*s.portal[0]+1<=21 or not 3<=len(s.portal)<=21:
@@ -87,5 +93,5 @@ def program(s,vertical=False,fast=False):
     if vertical:hero[0][2]=max(hero[0][2],-78)
     if vertical and hasattr(s,'phone_hero'):hero=s.phone_hero
     if s.portal and vertical:hero=[[0,13,-55],[0,14,0],61,-4]
-    return dict(**({"identity":s.identity} if hasattr(s,"identity") else {}),kind=s.kind,title=s.title,hook=s.hook,biome=s.biome,seed=s.seed,shots=shots,hero=hero,
+    return dict(compact=getattr(s,'compact',False),**({"identity":s.identity} if hasattr(s,"identity") else {}),kind=s.kind,title=s.title,hook=s.hook,biome=s.biome,seed=s.seed,shots=shots,hero=hero,
                 main_steps=getattr(s,'main_steps',len(shots)),poses=s.poses,portal=s.portal or [],flows=s.flows,surface=s.surface,fast=fast,portrait=vertical)

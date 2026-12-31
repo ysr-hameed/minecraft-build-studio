@@ -126,6 +126,22 @@ return function(plan,off,resolve,shift,lift)
             end
         end
     end
+    if plan.compact then
+        for _,x in ipairs({-13,-8,7,13}) do
+            local z=math.abs(x)>10 and 5 or 12
+            local h=math.abs(x)>10 and 8 or 6
+            for j=0,3 do
+                local w=({2,3,3,2})[j+1]
+                for a=-w,w do for b=-w,w do
+                    if a*a+b*b<=w*w then fill(x+a,z+b,h-j,h-j,"leaves_cherry_blossom") end
+                end end
+            end
+            fill(x,z,0,h-1,"tree_cherry_blossom")
+        end
+        for z=-16,-4 do for x=-1,1 do
+            fill(x,z,-1,-1,rand:next(1,4)==1 and "mossycobble" or "cobble")
+        end end
+    end
     -- Treelines and dunes have distinct profiles. Keep the camera side clear.
     if biome=="mountain" or biome=="garden" then
         local blossom=biome=="garden"

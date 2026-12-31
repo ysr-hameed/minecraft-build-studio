@@ -19,6 +19,7 @@ def inspect(root):
     zero=float((root/'zero').read_text())
     ranges={}
     contacts={}
+    courses={}
     opened=None
     for row in log.splitlines():
         t,event,*a=row.split()
@@ -26,6 +27,9 @@ def inspect(root):
             if opened or a[0] in ranges:raise ValueError('Repeated take')
             opened=a[0]
             start=int(t)/1e6-zero
+        if event=='COURSE':
+            if opened!='work'+a[0]:raise ValueError('Placement outside course')
+            courses.setdefault(a[0],[]).append([int(k) for k in a[1].split(',')])
         if event=='CONTACT':
             key='work'+a[0]
             if opened!=key:raise ValueError('Builder outside take')
@@ -43,6 +47,11 @@ def inspect(root):
         if 'work' not in row:raise ValueError('Missing builder plan')
         for label,work in takes(j,row):
             key='work'+label
+            if plan.get('continuous'):
+                groups=courses.get(label,[])
+                if (groups!=work['groups'] or sorted(i for g in groups for i in g)!=list(range(1,len(row['blocks'])+1))
+                    or (plan.get('compact') and any(len(g)!=1 for g in groups))):
+                    raise ValueError('Omitted or repeated placement in '+key)
             events=contacts.get(key,[])
             if not events or [i for i,_ in events]!=work['ids']:
                 raise ValueError('Missing or repeated placement in '+key)
@@ -87,12 +96,12 @@ def edits(plan,ranges,short):
     for j,row in enumerate(chapters,1):
         duration=row['seconds']
         total=len(chapters)
-        if short and portal and j>plan.get('main_steps',total):continue
+        if short and portal and not plan.get('continuous') and j>plan.get('main_steps',total):continue
         for label,work in takes(j,row):
             key='work'+label
             # CONTACT records a server write. Allow for the client to receive
             # the new mesh and present it on a software-rendered screen.
-            cut(key,12,row['title'],n=j,skip=.10)
+            cut(key,80 if plan.get('continuous') else 12,row['title'],n=j,skip=.10)
             shot=shots[-1]
             hits=[t-shot['start']+.26 for t in ranges.get('hits'+label,[])]
             span=(hits[-1]+(.72 if short else .82)) if hits else len(work['ids'])*work['beat']+.15
@@ -102,10 +111,11 @@ def edits(plan,ranges,short):
             target=max(23,min(70 if 'min_z' in work else 46,round(5*len(work['ids'])+5)))
             if work.get('furnishing'):
                 target=round(7*len(work['ids'])+12)
+            if plan.get('continuous'):target=round(work['seconds']*25)
             shot['frames']=min(target,source) if short else source
             shot['speed']=source/shot['frames']
             shot['hits']=[round(t/shot['speed'],3) for t in hits]
-        if not short or j in (1,3,5,7,plan.get('main_steps',total)):
+        if not short or (not plan.get('continuous') and j in (1,3,5,7,plan.get('main_steps',total))):
             cut('build'+str(j),.84 if short else duration,row['title'],row['note'],f'BUILD   /   {j:02} OF {total:02}',j)
             shots[-1]['hits']=[]
         if not short and not portal and plan.get('poses') and j==len(chapters)-2:
@@ -135,6 +145,6 @@ def edits(plan,ranges,short):
         shots[-1].update(key='travel_overworld',reverse=True)
     else:
         for i,_ in enumerate(plan.get('poses',[])):
-            if short or i:cut(f'detail{i+1}',2 if short else 3.92)
+            if (short and (not plan.get('continuous') or i==0)) or (not short and i):cut(f'detail{i+1}',2 if short else 3.92)
     cut('finish',2.4 if short else 4.68,'','' if short else '','')
     return shots

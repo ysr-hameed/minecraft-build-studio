@@ -37,7 +37,7 @@ return function(heading,upright)
         obj:set_properties(props)
         return obj
     end
-    local function pose(p,phase,step,material)
+    local function pose(p,phase,step,material,facing)
         local pos=p+up*(1.125+.04*math.sin(phase*math.pi))
         if not body then
             body=spawn(pos,pivot)
@@ -50,6 +50,7 @@ return function(heading,upright)
             attach(spawn(pos,shirt),0,0,0,0)
             item=material
         end
+        if facing then body:set_yaw(core.dir_to_yaw(facing)) end
         if item~=material then
             hand:set_properties({textures={material},wield_item=material})
             item=material

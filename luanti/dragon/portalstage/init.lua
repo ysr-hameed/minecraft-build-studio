@@ -134,7 +134,9 @@ local function gallery()
 end
 local function stage()
     if plan.gallery then gallery();return end
-    core.set_timeofday(.37)
+    core.set_timeofday(.32)
+    player:set_lighting({shadows={intensity=.53,tint={r=26,g=38,b=65}},
+        bloom={intensity=.16,strength_factor=1.6,radius=1.8},saturation=1.04})
     inventory()
     index()
     if portal then
@@ -152,6 +154,10 @@ local function stage()
             core.set_node(position(id),{name=resolve(b[4]),param2=b[5]})
         end
         local function stage_layer(work)
+            if plan.continuous then
+                if not work then assert(#placed==#row.blocks,"Incomplete course") end
+                return
+            end
             local reserve={}
             if work then for _,id in ipairs(work.ids) do reserve[id]=true end end
             for id,b in ipairs(row.blocks) do
@@ -179,7 +185,8 @@ local function stage()
                 local current=vec(work.steps[k])
                 local prev=vec(work.steps[math.max(1,k-1)])
                 local target=prev+(current-prev)*ease(math.min(1,q/.52))
-                pose(target+V(0,lift,0),q,k,resolve(row.blocks[ids[k]][4]))
+                pose(target+V(0,lift,0),q,k,resolve(row.blocks[ids[k]][4]),
+                     work.directions and vec(work.directions[k]))
             end
             local function prepare()
                 if clear then clear() end
@@ -197,8 +204,13 @@ local function stage()
                 frame(q)
                 if not contact and q>=.48 and now-last>=210000 then
                     last=now
-                    put(ids[k])
-                    placed[ids[k]]=true
+                    local group=work.groups and work.groups[k] or {ids[k]}
+                    for _,id in ipairs(group) do
+                        assert(not placed[id],"Repeated block")
+                        put(id)
+                        placed[id]=true
+                    end
+                    if plan.continuous then mark("COURSE "..label.." "..table.concat(group,",")) end
                     mark("CONTACT "..label.." "..ids[k])
                     contact=true
                 elseif contact and q==1 then
@@ -216,6 +228,10 @@ local function stage()
             clear()
             stage_layer(nil)
         end
+        if plan.continuous and plan.portrait then
+            add("reset"..i,.04,nil,nil,complete,.01)
+            return
+        end
         add("build"..i,plan.portrait and 1.35 or math.max(3.5,row.seconds-#work.ids*work.beat),row.cam,nil,complete)
     end
     for i,row in ipairs(plan.shots) do shot(row,i) end
@@ -228,6 +244,7 @@ local function stage()
             else mark("MISSING "..b[4].." "..node.name) end
         end end
         mark("BUILT "..total)
+        if plan.compact then core.set_timeofday(.792) end
         if plan.flows and #plan.flows>0 then
             local running=core.find_nodes_in_area(V(-7,0,-24),V(7,22,-4),{"mcl_core:lava_flowing"})
             mark("FLOWING "..#running)
@@ -287,7 +304,13 @@ local function stage()
         end)
         pass(ny,"overworld")
     end
-    add("finish",fast and 3 or 7,plan.hero,nil,function()core.set_timeofday(.255) end,portal and 3 or 1.4)
+    add("finish",fast and 3 or 7,plan.hero,nil,function()
+        local lit=false
+        for _,row in ipairs(plan.shots) do for _,b in ipairs(row.blocks) do
+            if (core.registered_nodes[resolve(b[4])].light_source or 0)>=12 then lit=true end
+        end end
+        core.set_timeofday(plan.compact and .815 or (lit and .774 or .312))
+    end,3.2)
     camera(V(0,20,-33),V(0,11,0))
     core.after(5,shoot)
 end
