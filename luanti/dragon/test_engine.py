@@ -96,6 +96,26 @@ class Tests(unittest.TestCase):
             self.assertTrue({34,47,58,72}.issubset(seen))
             self.assertLess(min(seen),25)
 
+    def test_planted_workshop(self):
+        from hollow import lodge
+        from collections import defaultdict
+        scene=lodge(712)
+        db=Catalog(os.environ['CATALOG_PATH']) if os.getenv('CATALOG_PATH') else None
+        for tall in (True,False):
+            plan=program(scene,tall)
+            if db:self.assertGreaterEqual(len(db.materials(plan)),25)
+            first=plan['shots'][0]['work']
+            self.assertEqual(first['cam'],first['next']['cam'])
+            self.assertTrue(set(first['ids']).isdisjoint(first['next']['ids']))
+            self.assertGreater(first['min_z'],first['next']['min_z'])
+            self.assertEqual(len(first['ids']),20)
+            for z in range(-10,6):
+                for y in (2,3):self.assertNotIn((0,y,z),scene.blocks)
+            if tall:
+                edl=edits(plan,defaultdict(lambda:(1,10)),True)
+                self.assertLess(sum(c['frames'] for c in edl),1500)
+                self.assertFalse(any(c['badge'] for c in edl))
+
     def test_builder_log(self):
         with TemporaryDirectory() as folder,patch('editorial.Catalog'):
             root=Path(folder)

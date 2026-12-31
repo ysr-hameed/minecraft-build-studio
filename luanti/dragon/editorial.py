@@ -97,7 +97,7 @@ def edits(plan,ranges,short):
             if hits and hits[-1]>=shot['frames']/25:raise ValueError('Clipped placement')
             source=max(14,min(shot['frames'],round(25*span)))
             # Match the Pagoda highlights cadence, keeping every contact in order.
-            target=max(23,min(46,round(5*len(work['ids'])+5)))
+            target=max(23,min(70 if 'min_z' in work else 46,round(5*len(work['ids'])+5)))
             shot['frames']=min(target,source) if short else source
             shot['speed']=source/shot['frames']
             shot['hits']=[round(t/shot['speed'],3) for t in hits]

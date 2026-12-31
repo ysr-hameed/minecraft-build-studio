@@ -155,7 +155,7 @@ local function stage()
             local reserve={}
             if work then for _,id in ipairs(work.ids) do reserve[id]=true end end
             for id,b in ipairs(row.blocks) do
-                if not placed[id] and not reserve[id] and (not work or b[2]<=work.level) then
+                if not placed[id] and not reserve[id] and (not work or (b[2]<=work.level and (not work.min_z or b[3]>=work.min_z))) then
                     put(id)
                     placed[id]=true
                 end

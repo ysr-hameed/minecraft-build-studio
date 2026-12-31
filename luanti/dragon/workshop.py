@@ -121,3 +121,20 @@ def action(blocks,prior,surface,portrait,number,paired):
         return dict(ids=[k+1],level=y,cam=cam,steps=[stride],heading=[1,0,0],upright=False,beat=.4)
     if len(results)>1:results[0]['next']=results[1]
     return results[0]
+
+def foundation(blocks,portrait):
+    """Two long parallel rows, from the same high angle before and after the floor fill."""
+    rows=defaultdict(dict)
+    for k,(x,y,z,*_) in enumerate(blocks,1):
+        if y==0:rows[z][x]=k
+    full=[z for z,row in rows.items() if 14<=len(row)<=22 and max(row)-min(row)+1==len(row)]
+    if len(full)<2:return
+    cam=route.camera([b[:3] for b in blocks],180,76,portrait,wide=portrait)
+    cam.setdefault('fov',54)
+    def lay(z):
+        columns=sorted(rows[z])[1:]
+        return dict(ids=[rows[z][x] for x in columns],steps=[feet((x-1,0,z)) for x in columns],
+                    level=0,heading=[1,0,0],cam=cam,upright=False,beat=.29,min_z=z)
+    work=lay(max(full))
+    work['next']=lay(min(full))
+    return work

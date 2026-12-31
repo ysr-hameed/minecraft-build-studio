@@ -68,6 +68,13 @@ def choose(day,archive,signals,skip=(),catalog=None):
             if catalog:catalog.materials(p)
         return scene
 
+    # Offer the planted workshop once when the feed calls for a hidden base.
+    if ('hollow' not in blocked and 'hollow' not in recent and
+            any(weights.get(k,0)>0 for k in ('underground','burrow','hillside','hobbit'))):
+        from hollow import lodge
+        try:return validate(lodge(rng.randrange(10**8)))
+        except ValueError:pass
+
     # A new solid model can enter the same pipeline without editing the
     # catalogue. A missing key, rate limit or invalid model falls back locally.
     sculpture_recent=any('sculpture' in row.get('composition','').split('+') for row in history[-2:])
@@ -188,7 +195,14 @@ if __name__=='__main__':
     import os
     india=datetime.timezone(datetime.timedelta(hours=5,minutes=30))
     day=datetime.date.fromisoformat(os.getenv('PREVIEW_DAY') or datetime.datetime.now(india).date().isoformat())
-    if os.getenv('PREVIEW_SCENE')=='portal':
+    demo=os.getenv('PREVIEW_SCENE')
+    if os.getenv('GITHUB_REF')=='refs/heads/preview/dragon-gate-mineclonia' and os.getenv('GITHUB_EVENT_PATH'):
+        message=json.loads(Path(os.environ['GITHUB_EVENT_PATH']).read_text()).get('head_commit') or {}
+        if '[hollow]' in message.get('message',''):demo='hollow'
+    if demo=='hollow':
+        from hollow import lodge
+        scene=lodge(712)
+    elif demo=='portal':
         # Reproduce one recorded daily seed without reserving it for publication.
         seed=14063622
         scene=extend(design('portal',seed),seed)
