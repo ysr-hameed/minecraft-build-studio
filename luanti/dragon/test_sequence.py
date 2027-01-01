@@ -109,3 +109,62 @@ class Courses(unittest.TestCase):
         with patch.dict('os.environ',{'COARENA_API_KEY':''}):
             other=rotation.choose(dt.date(2027,1,11),hist,{'momentum':{'smithy':30}})
             self.assertNotEqual(other.kind,'smithy')
+
+
+class BuildingLessons(unittest.TestCase):
+    def test_all_chalet_instructions_fit_the_label(self):
+        from chalet import chalet
+        from graphics import font, instruction_lines
+        for row in chalet().chapters:
+            lines=instruction_lines(row['note'])
+            self.assertEqual(' '.join(lines),row['note'])
+            self.assertLessEqual(len(lines),2)
+            self.assertTrue(all(font(24).getlength(line)<=766 for line in lines))
+
+    def test_never_invent_a_starting_block(self):
+        import courses
+        for m in ('tree_spruce','glass','lantern_floor','lantern_ceiling'):
+            with self.assertRaisesRegex(ValueError,'Unsupported placement'):
+                courses.route(dict(blocks=[(0,3,0,m,0)]),set(),-1)
+        with self.assertRaises(ValueError):
+            courses.route(dict(blocks=[(0,1,0,'lantern_floor',0)]),{(1,1,0)},-1)
+
+    def test_architecture_and_both_cameras(self):
+        import courses
+        from chalet import chalet,verify
+        from courtyards import site,DESIGNS
+        from itertools import groupby
+        designs=[chalet(),*(site(kind,123) for kind in DESIGNS)]
+        self.assertGreater(verify(designs[0]),25)
+        for s in designs:
+            courses.construction_review(s)
+            plans=[rotation.program(s,tall) for tall in (False,True)]
+            routes=[]
+            for p in plans:
+                continuous(p)
+                full=[]
+                for r in p['shots']:
+                    w=r['work']
+                    full.extend(r['blocks'][i-1] for g in w['groups'] for i in g)
+                    for index,g in enumerate(w['groups'],1):
+                        if str(index) in w['angles']:cam=w['angles'][str(index)]
+                        points=[r['blocks'][i-1][:3] for i in g]
+                        self.assertTrue(route.fits(cam,points,p['portrait']))
+                        if 'slide' in cam:
+                            from sequence import shifted
+                            for d in (-1,1):
+                                self.assertTrue(route.fits(shifted(cam,cam['slide'],d),points,False))
+                routes.append(full)
+            self.assertEqual(routes[0],routes[1])
+            self.assertEqual(len(routes[0]),len(s.blocks))
+        p=rotation.program(designs[0])
+        continuous(p)
+        self.assertTrue(all(not b[3].startswith('glass') for r in p['shots'][:7] for b in r['blocks']))
+        for r in p['shots']:
+            passes=[k for k,_ in groupby(r['blocks'][i-1][3] for g in r['work']['groups'] for i in g)]
+            self.assertEqual(len(passes),len(set(passes)),r['title'])
+        self.assertEqual(len(p['shots'][7]['work']['angles']),2)
+        self.assertEqual(len(p['shots'][20]['work']['angles']),4)
+        self.assertEqual(len(p['shots'][21]['work']['angles']),2)
+        self.assertTrue(route.fits(dict(eye=p['hero'][0],target=p['hero'][1],fov=p['hero'][2]),
+                         [b[:3] for r in p['shots'] for b in r['blocks']],False))

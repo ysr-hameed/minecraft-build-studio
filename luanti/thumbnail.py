@@ -418,6 +418,30 @@ def save_jpeg(im, path):
     raise ValueError('Thumbnail exceeds the upload size limit')
 
 
+def natural_cover(frame, style, bounds):
+    """Select a clear, sunlit game frame, preserving the path, eaves and real light sources."""
+    margin, gamma, colour={'impact':(.925,.81,1.14),'sweep':(.885,.86,1.09),'wide':(.84,.76,1.06)}[style]
+    left,top,right,bottom=bounds or (0,0,*SIZE)
+    unit=min(80, math.ceil(max((right-left)/16,(bottom-top)/9)/margin))
+    w,h=16*unit,9*unit
+    x=max(0,min(1280-w,round((left+right-w)/2)))
+    y=max(0,min(720-h,round((top+bottom-h)/2)))
+    area=(x,y,x+w,y+h)
+    img=frame.crop(area).resize(SIZE,Image.Resampling.LANCZOS)
+    # Lift dark timber without blowing out the sky. Preserve real shadows.
+    curve=[round(255*((v/255)**gamma)) for v in range(256)]
+    img=ImageEnhance.Color(img.point(curve*3)).enhance(colour)
+    img=img.filter(ImageFilter.UnsharpMask(radius=10,percent=19,threshold=6))
+    img=img.filter(ImageFilter.UnsharpMask(radius=1,percent=40,threshold=4))
+    size=img.resize(PHONE).convert('L')
+    face=size.crop((76,40,244,148))
+    detail=statistics.pstdev(face.tobytes())
+    exposure=statistics.mean(face.tobytes())
+    score=detail*.34-abs(exposure-122)*.40+18*(bottom-top)/h
+    return img,dict(crop=list(area),subject_height_fraction=round((bottom-top)/h,3),
+                    phone_exposure=round(exposure,1),phone_contrast=round(detail,1)),score
+
+
 def generate(movie, doc, edit, dest):
     dest = Path(dest)
     dest.mkdir(parents=True, exist_ok=True)
@@ -448,10 +472,14 @@ def generate(movie, doc, edit, dest):
         for index, style in enumerate(STYLES, 1):
             ranked = []
             for source in options:
-                image, metrics = compose(frames[source['second']], title, style, *bounds[source['second']])
-                score = round(source['score'] - metrics['text_region_detail']*.28
-                              + min(metrics['phone_text_size'], 26)*.45 + metrics['subject_height_fraction']*26
-                              + 4*metrics['daylight'] + (9 if metrics['arrow_tip'] else 0) + (3 if style=='impact' else 0), 3)
+                if doc.get('clean_light'):
+                    image,metrics,phone=natural_cover(frames[source['second']],style,bounds[source['second']][0])
+                    score=round(phone+source['score']*.4+(6 if source['label']=='Preview' else 0),3)
+                else:
+                    image, metrics = compose(frames[source['second']], title, style, *bounds[source['second']])
+                    score = round(source['score'] - metrics['text_region_detail']*.28
+                                  + min(metrics['phone_text_size'], 26)*.45 + metrics['subject_height_fraction']*26
+                                  + 4*metrics['daylight'] + (9 if metrics['arrow_tip'] else 0) + (3 if style=='impact' else 0), 3)
                 ranked.append((score, source, image, metrics))
             # Prefer different real camera views where their score remains competitive.
             ranked.sort(key=lambda row: row[0], reverse=True)
@@ -471,6 +499,9 @@ def generate(movie, doc, edit, dest):
                       candidates=options, width=1280, height=720, sha256=winner['sha256'],
                       selection_method='Frame clarity, build size, phone text, arrow clearance, layout and background detail.',
                       source='Completed-build frames from this recording; colour and typography edited.')
+        if doc.get('clean_light'):
+            report.update(selection_method='Phone contrast, shadow detail, exposure and visible build size.',
+                          source='Completed-build frame from this recording. Only crop, colour and sharpening applied.')
         (stage/'Thumbnail.json').write_text(json.dumps(report, indent=2)+'\n')
         for path in sorted(stage.iterdir(), key=lambda p: p.name == 'Thumbnail.json'):
             path.replace(dest/path.name)

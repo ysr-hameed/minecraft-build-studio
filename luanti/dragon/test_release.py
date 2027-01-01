@@ -128,14 +128,19 @@ class GuidedTutorial(unittest.TestCase):
         longest=max((c for c in cuts if c.get('cues')),key=lambda c:c['frames'])
         self.assertGreater(longest['frames'],80*25)
         self.assertTrue(all(c['speed']==1 for c in cuts if c.get('cues')))
-        self.assertEqual(cuts[1]['extent'],[-17,17,-18,14,0,11])
-        self.assertEqual(cuts[2]['key'],'materials')
-        self.assertGreater(cuts[2]['pages'],1)
+        self.assertEqual(next(c for c in cuts if c['key']=='plot')['extent'],[-17,17,-18,14,0,11])
+        first=next(i for i,c in enumerate(cuts) if c.get('page'))
+        self.assertEqual(cuts[first]['key'],'materials')
+        self.assertGreater(cuts[first]['pages'],1)
+        self.assertGreater(first,max(i for i,c in enumerate(cuts) if c.get('cues')))
+        self.assertLess(sum(c['frames'] for c in cuts[:3]),6*25)
         self.assertIn('Step 9 layer maps',audience.markers(cuts))
         for n,row in enumerate(p['shots'],1):
             lesson=[c for c in cuts if c['n']==n]
-            self.assertEqual(lesson[0]['key'],'prepare')
-            self.assertEqual(lesson[-1]['key'],f'build{n}')
+            self.assertEqual(lesson[0]['key'],f'work{n}')
+            self.assertEqual(lesson[1]['key'],f'build{n}')
+            self.assertEqual(lesson[2]['key'],'prepare')
+            self.assertEqual(lesson[-1]['key'],'layer')
             demo=next(c for c in lesson if c.get('cues'))
             self.assertEqual(len(demo['cues']),len(row['work']['groups']))
             self.assertEqual(demo['cues'][0]['frame'],0)
@@ -157,7 +162,7 @@ class GuidedTutorial(unittest.TestCase):
             for full in (True,False):
                 self.assertEqual(sum(int(e['Quantity']) for e in entries if (e['Step']=='0')==full),3111)
             with self.assertRaisesRegex(ValueError,'Material pages'):
-                tutorial.checklist(path,p,cuts[:2]+cuts[3:])
+                tutorial.checklist(path,p,cuts[:first]+cuts[first+1:])
             longest['cues'][0]['quantity']+=1
             with self.assertRaisesRegex(ValueError,'placement prompts'):
                 tutorial.checklist(path,p,cuts)
@@ -183,7 +188,7 @@ class GuidedTutorial(unittest.TestCase):
             if c['key']=='materials':
                 for m,q in c['items']:
                     self.assertIn(f'{q:,} × {tutorial.name(m)}',text)
-            if c['key']=='prepare' and c['number']==1:
+            if c['key'].startswith('work') and c['n']>1:
                 m,s=divmod(elapsed//25,60)
                 self.assertIn(f"{m:02}:{s:02}  {c['n']}. {c['title']}",text)
             elapsed+=c['frames']

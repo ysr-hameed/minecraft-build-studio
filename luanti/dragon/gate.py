@@ -139,6 +139,10 @@ def gate(seed=0):
     # The portal plane is a protected, exact mask, independent of decorative overlaps.
     for k in empty:s.blocks.pop(k,None)
     for k in sorted(frame):s.blocks[k]=(0,O,0)
+    # The two skull inlays touch only the horns. Install them with their supports.
+    for x in (-4,4):
+        pos=x,22,0
+        s.blocks[pos]=(5,*s.blocks[pos][1:])
     s.poses=[([15,19,-25],[3,16,-6],47,-6),([-13,7,-38],[0,12,-2],47,8),([19,20,-17],[7,22,0],48,-7),([-19,7,-21],[-11,4,-7],56,5)]
     s.chapters[3]['focus']=[[3,20,-26],[0,18,-6],39,-5]
     s.chapters[4]['focus']=[[-3,6,-29],[0,8,-7],43,5]

@@ -180,7 +180,11 @@ def with_link(copy,kind,link,title):
     lead=f'Full tutorial on YouTube @blocksaaz\n{url}\n{title}'
     text=lead+'\n\n'+copy[field]
     ensure(len(text.encode())<=5000 and (field!='caption' or len(text)<=2200),'Caption too long')
-    return dict(copy,**{field:text})
+    result=dict(copy,**{field:text})
+    if kind=='youtube_short':
+        from channel import first_comment
+        result['firstComment']=first_comment(title,url)
+    return result
 
 
 def verify_recording(root,kind,run,sha):
@@ -249,6 +253,9 @@ def zernio_post(file,copy,auth,day,kind,synthetic,*,draft=False):
         ensure(visibility in ('public','private','unlisted') and audience in ('','yes','no'),
                'Check YouTube visibility and audience settings')
         options.update(title=copy['title'],visibility=visibility,categoryId='20')
+        if (not draft and kind=='youtube_short' and visibility=='public'
+                and audience!='yes' and copy.get('firstComment')):
+            options['firstComment']=copy['firstComment']
         if audience:options['madeForKids']=audience=='yes'
         if synthetic:options['containsSyntheticMedia']=True
         body['tags']=copy['tags']
@@ -302,6 +309,8 @@ def zernio_post(file,copy,auth,day,kind,synthetic,*,draft=False):
                    and destinations[0].get('status')=='published',
                    'Check the Zernio post destination')
             print('Zernio confirmed publication for',kind)
+            if options.get('firstComment'):
+                print('Paired first comment requested. Verify in the comment thread.')
             link=destinations[0].get('platformPostUrl') or ''
             if (ig or options['visibility']=='public') and re.fullmatch(
                     r'https://(?:www[.])?(?:youtube[.]com|instagram[.]com|youtu[.]be)/[a-zA-Z0-9_/?=-]+',link):

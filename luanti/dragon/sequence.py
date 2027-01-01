@@ -28,6 +28,64 @@ def stride(block,solid,prev):
     if best:return best[1:]
     return [x,y+1.51,z],[0,0,1]
 
+def shifted(cam,slide,factor):
+    return dict(cam,**{k:[u+v*factor for u,v in zip(cam[k],slide)] for k in ('eye','target')})
+
+
+def working_views(row,tall):
+    """Track the active face in stable runs. Cut only at a handoff, never mid-swing."""
+    from route import camera, fits
+    from itertools import groupby
+    w=row['work']
+    axis=row.get('pass_axis')
+    detail=None if tall else row.get('detail')
+    def section(g):
+        x,y,z,m,_=row['blocks'][g[-1]-1]
+        if detail=='eaves':
+            return (1 if z>0 else -1) if m=='stair_spruce' else 0
+        if detail=='chimney':return int(y>=6)
+
+        if axis is None:return 0
+        return 1 if row['blocks'][g[-1]-1][axis]>0 else -1
+    views={}
+    start=0
+    for side,part in groupby(w['groups'],section):
+        groups=list(part)
+        # Avoid rapid cuts. Film the two ends of an eave from opposite sides.
+        pieces=1 if tall else max(1,round(len(groups)/32))
+        for j in range(pieces):
+            a,b=(len(groups)*i//pieces for i in (j,j+1))
+            points=[row['blocks'][i-1][:3] for g in groups[a:b] for i in g]
+            for x,y,z in w['steps'][start+a:start+b]:
+                points.extend(((x,y,z),(x,y+1.9,z)))
+            angle=row['angle']
+            tilt=max(13,row['tilt'])
+            if detail=='eaves' and side:
+                angle,tilt=(180 if side>0 else 0),21
+            elif detail=='porch':
+                angle,tilt=0,7
+            elif side and axis is not None:
+                angle=(90*side if axis==0 else 180 if side>0 else 0)
+            cam=camera(points,180-angle,tilt,tall)
+            cam['fov']=65 if tall else 54
+            while cam['fov']<94 and not fits(cam,points,tall):cam['fov']+=2
+            if not fits(cam,points,tall):raise ValueError('Cannot frame active row')
+            if max(map(abs,cam['eye']))>78:cam=w['cam']
+            if not tall:
+                # A short, constant-distance lateral track. Check the builder
+                # and every target at both extremes of the camera move.
+                x,y,z=[u-v for u,v in zip(cam['target'],cam['eye'])]
+                scale=sqrt(x*x+y*y+z*z)/sqrt(x*x+z*z)*min(.075,.006*(b-a))
+                for factor in (1,.7,.4):
+                    slide=[z*scale*factor,0,-x*scale*factor]
+                    if all(fits(shifted(cam,slide,d),points,False) for d in (-1,1)):
+                        cam=dict(cam,slide=slide,count=b-a)
+                        break
+            views[str(start+a+1)]=cam
+        start+=len(groups)
+    return views
+
+
 def continuous(plan):
     plan['materials']=palette(plan)
     compact=plan.get('compact',False)
@@ -39,22 +97,29 @@ def continuous(plan):
     done=set()
     for i,row in enumerate(shots):
         grid=row['work'].get('min_z')
-        order=route(row,done,plan['surface'])
+        ground=-1 if plan.get('portal') and i==0 else plan['surface']
+        order=route(row,done,ground)
         n=len(order)
         # One contact per block for compact projects. On large builds spread
         # every block across the whole interval, even at high timelapse speeds.
         seconds=max(1.35,1.35+max(0,budget)*weights[i]/sum(weights))
         ticks=n if compact else min(n,max(5,round(seconds*6)))
         groups=batches(row['blocks'],order,ticks)
-        # A very fragmented mosaic may require more material transitions
-        # than can fit in a take. Use longer single-material creative passes.
-        if len(groups)>max(ticks+4,120):
-            from courses import phase
-            order.sort(key=lambda k:(phase(row['blocks'][k-1][3]),row['blocks'][k-1][3]))
-            groups=batches(row['blocks'],order,ticks)
+        # Preserve the support order, even when there are many material runs.
+        if len(groups)>210:
+            raise ValueError('Too many material changes for a readable lesson')
+        if 'pass_axis' in row:
+            from itertools import groupby
+            axis=row['pass_axis']
+            groups=[list(part) for g in groups for _,part in groupby(g,key=lambda k:row['blocks'][k-1][axis])]
+        if row.get('detail')=='eaves':
+            from itertools import groupby
+            def edge(k):
+                _,_,z,m,_=row['blocks'][k-1]
+                return z if m=='stair_spruce' else 0
+            groups=[list(part) for g in groups for _,part in groupby(g,key=edge)]
         if not plan['portrait']:
-            # Subdivide the exact same route, including the Short's material
-            # fallback. Demonstrate small details one click at a time. Bound
+            # Subdivide the exact same route, including the Short. Demonstrate small details one click at a time. Bound
             # repeat widths by both the lesson size and the whole build.
             limit=min(ceil(count/540),ceil(n/48))
             groups=[g[i:i+limit] for g in groups for i in range(0,len(g),limit)]
@@ -114,4 +179,8 @@ def continuous(plan):
             upright=False,beat=beat,cam=cam,groups=groups,
             seconds=round(seconds,3),level=max(q[1] for q in row['blocks']))
         if grid is not None:row['work']['min_z']=grid
+        if not compact:
+            row['work']['angles']=working_views(row,tall)
+        if not tall:
+            row['seconds']=3.2
     if len(done)!=count:raise ValueError('Duplicate destination')

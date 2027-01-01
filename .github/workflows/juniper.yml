@@ -195,6 +195,16 @@ jobs:
             test -n "$(find out/Licenses -type f -print -quit)"
           fi
           python3 release.py seal
+          python3 proof.py out review
+      - name: Save a small review for each verified movie
+        if: needs.plan.outputs.engine == 'mineclonia'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: Frames-${{ matrix.layout }}-${{ github.run_id }}
+          path: luanti/dragon/review/
+          retention-days: 3
+          overwrite: true
+          if-no-files-found: error
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: needs.plan.outputs.engine == 'mineclonia'
         with:
@@ -376,6 +386,22 @@ jobs:
           test -s Studio/Review.txt
           test -s Studio/Tutorial.srt
           test -s Studio/Credits.txt
+      - name: Save a lightweight guide and signed export receipts
+        if: needs.plan.outputs.engine == 'mineclonia'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: Guide-${{ github.run_id }}
+          path: |
+            Studio/*.txt
+            Studio/*.json
+            Studio/*.csv
+            Studio/Blueprint.html
+            Studio/Tutorial.srt
+            Studio/World/
+            Studio/Portrait/
+          retention-days: 3
+          overwrite: true
+          if-no-files-found: error
       - name: Save the exact tutorial cover separately
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
@@ -500,6 +526,37 @@ jobs:
           HISTORY_TOKEN: ${{ github.token }}
         run: python3 luanti/novelty.py published
 
+  community:
+    needs: [published, tutorial, vertical]
+    if: >-
+      !cancelled() && needs.published.result == 'success' &&
+      github.ref == 'refs/heads/main' && github.repository == 'ysr-hameed/minecraft-build-studio' &&
+      (vars.BLOCKSAAZ_PUBLISH || 'zernio') == 'zernio'
+    permissions:
+      contents: read
+    runs-on: ubuntu-24.04
+    timeout-minutes: 14
+    concurrency:
+      group: blocksaaz-comments
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Check paired first comment and answer eligible viewer questions
+        if: vars.BLOCKSAAZ_REPLIES != 'off'
+        env:
+          ZERNIO_API_KEY: ${{ secrets.ZERNIO_API_KEY }}
+          REPLIES: 'on'
+          TUTORIAL_LINK: ${{ needs.tutorial.outputs.link }}
+        run: python3 luanti/community.py reply
+      - name: Append contact details to the verified earlier series
+        if: >-
+          !cancelled() && github.event_name == 'push' &&
+          github.event.head_commit.message == 'Publish BlockSaaz daily 2027-01-01 extra'
+        env:
+          ZERNIO_API_KEY: ${{ secrets.ZERNIO_API_KEY }}
+        run: python3 luanti/channel_update.py
   cover:
     needs: [published, tutorial]
     if: >-

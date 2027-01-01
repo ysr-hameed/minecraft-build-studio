@@ -126,6 +126,35 @@ return function(plan,off,resolve,shift,lift)
             end
         end
     end
+    if plan.kind=="chalet" then
+        -- Timberline follows the ridge. Keep the working platform and door sightline clear.
+        for i=1,96 do
+            local x=rand:next(-24,24)
+            local z=rand:next(-16,23)
+            if (math.abs(x)>8 or z>9) and x*x+z*z>124 then
+                local height=rand:next(0,2)
+                fill(x,z,0,height,rand:next(1,4)==1 and "mossycobble" or "leaves_azalea_flowering")
+                if height==2 then
+                    fill(x+1,z,0,1,"leaves_azalea_flowering")
+                    fill(x,z+1,0,1,"leaves_azalea_flowering")
+                end
+            end
+        end
+        for _,a in ipairs({{-13,-4,11},{13,-5,12},{-10,10,8},{10,12,10},
+                            {-17,16,15},{4,18,13},{-6,16,15},{19,9,14}}) do
+            local x,z,h=a[1],a[2],a[3]
+            fill(x,z,-1,h-1,"tree_spruce")
+            for j=0,h-4 do
+                local w=math.min(4,1+math.floor(j/2))-(j%3==2 and 1 or 0)
+                for u=-w,w do for v=-w,w do
+                    if u*u+v*v<=w*w and (u~=0 or v~=0 or j==0) then
+                        fill(x+u,z+v,h-j,h-j,"leaves_spruce")
+                    end
+                end end
+            end
+        end
+        for z=-26,-13 do for x=-1,1 do fill(x,z,-1,-1,"cobble") end end
+    end
     if plan.compact then
         for _,x in ipairs({-13,-8,7,13}) do
             local z=math.abs(x)>10 and 5 or 12
@@ -144,7 +173,7 @@ return function(plan,off,resolve,shift,lift)
     end
     -- Treelines and dunes have distinct profiles. Keep the camera side clear.
     if biome=="mountain" or biome=="garden" then
-        local blossom=biome=="garden"
+        local blossom=biome=="garden" and plan.kind~="chalet"
         for i=1,92 do
             local x,z=rand:next(-66,66),rand:next(8,57)
             if math.abs(x)>31 or z>31 then
@@ -158,7 +187,7 @@ return function(plan,off,resolve,shift,lift)
                         end
                     end end
                 end
-                fill(x,z,y,y+h-2,blossom and "tree_cherry_blossom" or "tree_spruce")
+                fill(x,z,math.min(base,y),y+h-1,blossom and "tree_cherry_blossom" or "tree_spruce")
             end
         end
     end

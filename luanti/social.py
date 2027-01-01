@@ -5,6 +5,7 @@ import sys
 from pathlib import Path
 
 from daily import ask
+from channel import description
 from media import attribution
 from publishing import SUFFIX, builder_tip, builder_title, chapters
 
@@ -76,7 +77,7 @@ def drafts(doc,wide,tall):
         stats+=f' Main floor {2*r+1} × {2*t+1}.'
     feature_tag=''.join(re.findall('[a-zA-Z]+',(feature or 'Block Build').title()))
     reel_tags=' '.join(dict.fromkeys(f'#Luanti #{tag} #{feature_tag} #BlockBuild{hashtag}'.split()))
-    return dict(status='draft',run_id=doc['recording']['run_id'],source=source,
+    result=dict(status='draft',run_id=doc['recording']['run_id'],source=source,
         youtube_short=dict(file='Short.mp4',title=copy['short'][:100],tags=common+['block timelapse'],
             description=f"{copy['hook']} {seconds} seconds · {count:,} placements.\n\n{tip}"+
                         f'#Shorts #Luanti #{tag} #{feature_tag}{hashtag}\n\nCredits\n'+attribution(doc)),
@@ -86,6 +87,11 @@ def drafts(doc,wide,tall):
         youtube_tutorial=dict(file='Tutorial.mp4',title=copy['tutorial'][:100],
             tags=common+['Luanti building tutorial',topic+' step by step'],
             description=f"{copy['lesson']} {stats}\n\n{tip}"+chapters(wide)+'\n\n'+attribution(doc,True)))
+
+    for kind in ('youtube_short','instagram_reel','youtube_tutorial'):
+        field='caption' if kind=='instagram_reel' else 'description'
+        result[kind][field]=description(result[kind][field])
+    return result
 
 
 def save(root):

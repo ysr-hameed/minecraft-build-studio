@@ -6,7 +6,7 @@ from collections import Counter
 from audience import label
 import math
 fonts=Path(__file__).resolve().parent.parent/'fonts'
-white='#fffef6'; yellow='#ffda52'; dark='#131424'
+white='#fffef6'; yellow='#f4cc8a'; dark='#131424'
 @lru_cache(None)
 def font(size,heading=False):
     return ImageFont.truetype(str(fonts/('BarlowCondensed_700Bold.ttf' if heading else 'SpaceGrotesk_700Bold.ttf')),size)
@@ -27,14 +27,9 @@ def card(shot,plan,short,target,catalog):
     if not short and shot.get('page'):
         lesson_page(shot,plan,target)
         return
-    if not short and shot.get('cues'):
-        d.rounded_rectangle((65,46,1855,142),radius=16,fill=(12,19,35,225))
-        txt(92,72,f"STEP {n:02} / {len(plan['shots']):02}",38,yellow)
-        txt(394,69,shot['title'].upper(),48,white,True,width=1420)
+    if short or not shot['title'] or key.startswith('work') or plan.get('continuous'):
         img.save(target,compress_level=1)
         return
-    if short or not shot['title'] or key.startswith('work'):
-        img.save(target);return
     bottom=shot['badge'].startswith('BLOCKSAAZ')
     y=758 if bottom else 64
     for j in range(300):
@@ -76,10 +71,10 @@ def card(shot,plan,short,target,catalog):
 
 
 # The film and the offline guide use +X to the right and +Z towards the back.
-ink = '#101625'
-panel = '#1c293e'
-muted = '#bdd0e0'
-mint = '#73efd6'
+ink = '#162422'
+panel = '#263835'
+muted = '#c2ccc5'
+mint = '#bcd6bb'
 swatches = (yellow, mint, '#ff906c', '#9bacff', '#f99bcc', '#8fc6ff', '#b7e86e', '#f3eee1')
 
 
@@ -174,7 +169,7 @@ def lesson_page(shot, plan, target):
         type_line(d,*args,**kwargs)
     n=shot['n']
     key=shot['key']
-    tag=f"STEP {n:02}  /  {len(plan['shots']):02}" if n else 'BEFORE YOU BUILD'
+    tag=f"STEP {n:02}  /  {len(plan['shots']):02}" if n else 'BUILD REFERENCE'
     if key=='layer':
         if not 1<=n<=len(plan['shots']):
             raise ValueError('Layer diagram needs a valid step')
@@ -207,19 +202,38 @@ def lesson_page(shot, plan, target):
     img.save(target,compress_level=1)
 
 
+def instruction_lines(note):
+    """Balance two lines so a short final word never falls off the cue."""
+    words=note.split()
+    if len(note)<=44 or len(words)<2:return [note]
+    pairs=((' '.join(words[:i]),' '.join(words[i:])) for i in range(1,len(words)))
+    return min(pairs,key=lambda lines:max(map(len,lines)))
+
+
 def cue_track(shot, folder, idx):
-    """A small, timed lower third. Image timestamps are on the same 25 fps grid as the film."""
+    """A small, timed corner label. Image timestamps are on the same 25 fps grid as the film."""
     from tutorial import name
     cues=shot['cues']
+    lines=instruction_lines(shot['note'])
     listing=folder/f'{idx}.ffconcat'
     with listing.open('w') as out:
         for i,cue in enumerate(cues):
-            img=Image.new('RGBA',(1920,112))
+            # Keep counts near the action without boxing in the whole image.
+            # The instruction appears at the start, leaving only the material afterwards.
+            img=Image.new('RGBA',(860,202))
             d=ImageDraw.Draw(img)
-            d.rounded_rectangle((65,0,1855,101),radius=16,fill=(12,19,35,238))
-            type_line(d,96,29,f"Place {cue['quantity']} × {name(cue['item'])}",43,775,yellow)
-            type_line(d,932,32,cue['at'],36,467,white)
-            type_line(d,1822,30,f"{cue['through']:,} / {cue['total']:,} this step",39,390,mint,anchor='rt')
+            opening=cue['frame']<175
+            title=f"{shot['n']:02}   {shot['title']}"
+            item=name(cue['item'])
+            count=f"{cue['through']:,} / {cue['total']:,}"
+            line=f"{item}   {count}    ·    Y {cue['layer']}"
+            width=810 if opening else min(800,round(font(36).getlength(line))+54)
+            d.rounded_rectangle((0,0,width,193 if opening else 68),radius=14,fill=(10,18,15,199))
+            if opening:
+                type_line(d,22,14,title,39,770,yellow)
+                for j,part in enumerate(lines):
+                    type_line(d,22,65+37*j,part,31,766,white)
+            type_line(d,22,145 if opening else 16,line,34,width-42,mint if opening else white)
             path=folder/f'{idx}-{i}.png'
             img.save(path,compress_level=1)
             end=cues[i+1]['frame'] if i+1<len(cues) else shot['frames']
