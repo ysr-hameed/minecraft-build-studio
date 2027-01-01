@@ -5,6 +5,7 @@ from pathlib import Path
 import json, sys
 sys.path.append(str(Path(__file__).resolve().parents[1]))
 from media import MINECLONIA_CREDIT, SCORE_CREDIT
+from channel import description
 
 # Subject for search, cover copy, viewer question. A sculpture never promises game mechanics.
 SUBJECTS={
@@ -73,7 +74,7 @@ def markers(cuts):
     end=sum(c['frames'] for c in cuts)//25
     elapsed=0
     guided=any(c['key']=='plot' for c in cuts)
-    marks=[(0,'Finished build and plot size' if guided else 'Finished build')]
+    marks=[(0,'Finished build')]
     seen=set()
     map_frames=Counter()
     for c in cuts:
@@ -85,10 +86,15 @@ def markers(cuts):
         # Seek to preparation when present, otherwise to the first placement.
         if c['key']=='materials' and c['number']==1:
             title='Materials and block counts'
+        elif c['key']=='plot':
+            title='Plot and coordinates'
+        elif c['n'] and c['key']=='prepare' and c['n'] in seen:
+            title=f"Step {c['n']} layer maps"
+            map_frames[c['n']]=0
         elif c['n'] and (c['key']=='prepare' or c['key'].startswith('work')):
             if c['n'] in seen:continue
             seen.add(c['n'])
-            title=(f"{c['n']}. " if c['key']=='prepare' else '')+c['title']
+            title=(f"{c['n']}. " if guided or c['key']=='prepare' else '')+c['title']
         elif c['key']=='layer' and map_frames[c['n']]>=20*tutorial.FPS:
             map_frames[c['n']]=0
             if t-marks[-1][0]<10:
@@ -158,21 +164,23 @@ def tutorial_copy(plan, cuts, credits, keyword, tip, original_title):
     tags = list(dict.fromkeys([subject, subject+' tutorial', 'how to build '+subject.lower(),
                 'Minecraft building tutorial', 'block by block guide' if plan['compact'] else 'layer by layer build',
                 'Mineclonia', 'Luanti', 'BlockSaaz']))
+    if plan['kind']=='chalet':
+        tags.extend(['spruce house tutorial','survival house ideas','loft staircase','balcony build'])
     supplies = [f'{n:,} × {tutorial.name(m)}' for m,n in amounts.most_common()]
     if plan.get('portal'):
         supplies.append('Flint and steel to activate the portal')
     if tutorial.EFFECTS.keys() & amounts.keys():
         supplies.append('Pours and fires count uses of the tool.')
     method = ('Follow each individual placement.' if plan['compact'] else
-              'Repeated blocks go down in groups. Pause on the layer maps to copy each row.')
-    intro = (f'{project} build tutorial with a full materials list and layer maps.\n'
+              'Build along in order. The full shopping list and layer maps follow the walkthrough.')
+    intro = (f'{plan["hook"]}\n{project} build tutorial with a full materials list and layer maps.\n'
              f'{tutorial.dimensions(blocks)}. {len(blocks):,} placements in {len(plan["shots"])} steps.')
     times = markers(cuts)
     sections = [intro,outline(plan),method,'Chapters\n'+times if times else '',
                 'Minecraft materials and quantities\n'+'\n'.join(supplies),tip,
                 NOTICE.replace(' Repetitive construction is skipped between shots.',''),
                 credits,'#MinecraftBuilds '+keyword+' #BlockSaaz']
-    desc = '\n\n'.join(s for s in sections if s)
+    desc = description('\n\n'.join(s for s in sections if s))
     if len(desc.encode())>5000 or len(title)>100:
         raise ValueError('Tutorial copy exceeds channel limits')
     return {'title':title, 'description':desc, 'tags':tags}
@@ -184,10 +192,13 @@ def drafts(plan,db,cuts):
     seconds=round(sum(c['frames'] for c in cuts)/25)
     if 'identity' in plan:
         title,short=design_titles(plan['title'])
+        if plan['kind']=='chalet':
+            short=f'A Spruce Loft in {seconds} Seconds | House Build for Minecraft Builders'
     else:
         title,short=titles(plan['kind'],plan.get('composition',''),seconds)
     tags=['Minecraft build ideas',subject,subject+' build','Minecraft building tutorial','Mineclonia','BlockSaaz']
-    keyword='#NetherPortal' if plan['portal'] else '#'+''.join(subject.split())
+    import re
+    keyword='#NetherPortal' if plan['portal'] else '#'+re.sub('[^A-Za-z0-9]','',subject)
     tip='Minecraft palette options\n'+'\n'.join(swaps) if swaps else ''
     credits=MINECLONIA_CREDIT+'\n'+SCORE_CREDIT
     if not plan['portrait'] and plan.get('continuous'):
@@ -207,10 +218,10 @@ def drafts(plan,db,cuts):
     if plan['portrait']:
         timing=(f'{seconds}s build' if 'identity' in plan else f'{seconds}s highlights from a {sum(counts.values()):,}-block build')
         desc=f"{question}  {timing}.\n\n{body}\n\n#MinecraftBuildIdeas {keyword} #BlockSaaz"
-        return dict(status='draft',youtube_short=dict(title=short,description=desc+' #Shorts\n\n'+credits,tags=tags),
-                    instagram_reel=dict(caption=desc+'\n\n'+credits))
+        return dict(status='draft',youtube_short=dict(title=short,description=description(desc+' #Shorts\n\n'+credits),tags=tags),
+                    instagram_reel=dict(caption=description(desc+'\n\n'+credits)))
     desc=f"{body}\n\n{markers(cuts)}\n\n{credits}\n#MinecraftBuilds {keyword} #BlockSaaz"
-    return dict(status='draft',youtube_tutorial=dict(title=title,description=desc,tags=tags))
+    return dict(status='draft',youtube_tutorial=dict(title=title,description=description(desc),tags=tags))
 
 def save(root,plan,db,cuts):
     (root/'Social.json').write_text(json.dumps(drafts(plan,db,cuts),ensure_ascii=False,indent=2))

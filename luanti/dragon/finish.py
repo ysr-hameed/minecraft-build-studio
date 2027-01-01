@@ -19,9 +19,9 @@ def chapters(tmp,plan,edl):
         meta[-1]+=' '+marker(plan['recording'])
     at=0
     for i,cut in enumerate(edl):
-        if not i or (cut['key'] in ('plot','materials') and cut.get('number',1)==1) or (cut['n'] and cut['n']!=edl[i-1]['n']) or cut['key'] in ('ignite','travel_nether','finish') or 'gallery' in plan:
+        if not i or (cut['key'] in ('plot','materials') and cut.get('number',1)==1) or (cut['n'] and cut['n']!=edl[i-1]['n']) or cut['key'] in ('ignite','travel_nether') or i==len(edl)-1 or 'gallery' in plan:
             if i:meta.insert(-1,'END='+str(at))
-            name=cut['title'] or dict(ignite='Ignition',travel_nether='Nether and back',finish='Final reveal')[cut['key']]
+            name=('Reference · ' if cut['key']=='prepare' else '')+(cut['title'] or dict(ignite='Ignition',travel_nether='Nether and back',finish='Final reveal')[cut['key']])
             meta+=['[CHAPTER]','TIMEBASE=1/25','START='+str(at),'title='+name]
         at+=cut['frames']
     meta.insert(-1,'END='+str(at))
@@ -61,14 +61,14 @@ def render(root,dest):
                 # the page fully visible on every frame for pausing.
                 inputs=['-i',png]
                 filters=(f"[0:v]loop=loop=-1:size=1:start=0,setpts=N/(25*TB),format=yuv420p[v];"
-                         "color=c=0xffda52:s=1920x60:r=25[bar];"
+                         "color=c=0xd6b789:s=1920x36:r=25[bar];"
                          f"[v][bar]overlay=x='-W+W*t/{d}':y=H-h,setsar=1,format=yuv420p")
             else:
                 filters=("[0:v]"+framing(shot,short)+"setpts=PTS-STARTPTS,setsar=1,eq=contrast=1.045:saturation=1.035:gamma=1.045,unsharp=3:3:.18:3:3:0,pad=ceil(iw/2)*2:ceil(ih/2)*2[v];"
                     "[1:v]format=rgba[g];[v][g]overlay=x='-22*pow(max(0,1-t/0.28),3)':y=0:format=auto,format=yuv420p")
                 if shot.get('cues'):
                     inputs+=['-f','concat','-safe','0','-i',cue_track(shot,tmp,idx)]
-                    filters+="[base];[base][2:v]overlay=y=H-h-44:repeatlast=1,format=yuv420p"
+                    filters+="[base];[base][2:v]overlay=x=46:y=42:repeatlast=1,format=yuv420p"
             ff(*inputs,'-filter_complex_threads',1,'-filter_complex',filters,
                '-frames:v',shot['frames'],'-c:v','libx264','-preset','veryfast','-threads',2,'-crf',18,'-r',25,'-an',tmp/f'{idx}.mp4')
             return f"file '{idx}.mp4'\n"

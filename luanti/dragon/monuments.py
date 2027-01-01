@@ -38,11 +38,16 @@ def build(s,a,col,trim):
             ball(F,x,1,0,3,1,3)
         step('Stack the tanks','Band both tanks at matching heights.',-25,9)
         for x in (-8,8):
-            for i in range(5,23):s.loop(col if i%7==0 else Q,(x,i,0),2.4,thick=1)
+            for i in range(5,23):s.loop(col if i in (10,18) else Q,(x,i,0),2.4,thick=1)
             tube(col,(x,23,0,3),(x,29,0,.5))
         step('Taper the nose','Leave a dark wraparound cockpit below the cone.',7,16)
-        for i in range(5,32):s.loop(J if 26<=i<=28 else (trim if i%9==0 else Q),(0,i,0),5,thick=1)
+        for i in range(5,32):s.loop(trim if i in (12,24) else Q,(0,i,0),5,thick=1)
         tube(col,(0,32,0,5),(0,42,0,.55))
+        # Leave vertical ribs so the nose is supported before the cockpit glass.
+        for pos,(_,material,_) in tuple(s.blocks.items()):
+            x,y,z=pos
+            if 26<=y<=28 and max(abs(x),abs(z))<=6 and abs(x)>0 and abs(z)>0 and material==Q:
+                s.put(J,*pos)
         step('Brace the fins','Angle the fins toward the landing pads.',34,7)
         for t in pair:
             for z in (-1,0,1):s.sail(col,(t*10,14,z),(t*15,1,z),(t*10,3,z))

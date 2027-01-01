@@ -45,7 +45,7 @@ def document(s):
 def signature(s):
     return novelty.signature(document(s))
 
-def choose(day,archive,signals,skip=(),catalog=None):
+def choose(day,archive,signals,skip=(),catalog=None,*,production=False):
     """Let the approved subjects coexist with new designs after their roster is spent."""
     import formwork as forms
     import audience
@@ -61,15 +61,50 @@ def choose(day,archive,signals,skip=(),catalog=None):
     def validate(scene):
         if scene.composition in used or scene.title.casefold() in names:
             raise novelty.Repeated('Topic or composition already used')
+        if production:
+            from courses import construction_review
+            construction_review(scene)
         sig=signature(scene)
         novelty.check(sig,archive)
         for vertical in (False,True):
             p=program(scene,vertical)
             from sequence import palette
             palette(p)
+            if production:
+                from sequence import continuous
+                continuous(p)
+                contacts=sum(len(r['work']['ids']) for r in p['shots'])
+                if contacts>(900 if vertical else 1250):
+                    raise ValueError('Too many fragmented runs')
             if catalog:catalog.materials(p)
         return scene
 
+    if production:
+        weights=dict(weights)
+        for k,score in scores.items():
+            weights[k]=weights.get(k,0)+score
+        # A practical, fully measured house takes precedence over an unrelated
+        # single-object proposal when viewers are looking for a home.
+        home=max((weights.get(k,0) for k in ('chalet','cottage','lodge','house')),default=0)
+        if home and 'chalet' not in recent and 'chalet' not in blocked and home>=max(weights.values())*.5:
+            from chalet import chalet
+            return validate(chalet())
+    if production and not any(k in daily.CATEGORY and k not in blocked and v>0
+                              for k,v in scores.items()):
+        from courtyards import site,DESIGNS,ALIASES
+        available=[k for k in DESIGNS if k not in blocked and k not in recent]
+        rng.shuffle(available)
+        def relevance(k):
+            return weights.get(k,0)+sum(weights.get(alias,0) for alias,name in ALIASES.items() if name==k)
+        for topic in sorted(available,key=relevance,reverse=True):
+            if max(weights.get('underground',0),weights.get('smithy',0))>relevance(topic) and (
+                    'hollow' not in recent or 'smithy' not in recent):
+                break
+            try:
+                building=site(topic,rng.randrange(10**8))
+                building.identity['signals']=[k for k in weights if ALIASES.get(k,k)==topic and weights[k]]
+                return validate(building)
+            except ValueError:continue
     if 'smithy' not in blocked and 'smithy' not in recent and weights.get('smithy',0)>0:
         from smithy import forge
         try:return validate(forge(rng.randrange(10**8)))
@@ -83,7 +118,7 @@ def choose(day,archive,signals,skip=(),catalog=None):
     # A new solid model can enter the same pipeline without editing the
     # catalogue. A missing key, rate limit or invalid model falls back locally.
     sculpture_recent=any('sculpture' in row.get('composition','').split('+') for row in history[-2:])
-    if not sculpture_recent and (signals.get('objects') or (weights and day.toordinal()%4==0)):
+    if not production and not sculpture_recent and (signals.get('objects') or (weights and day.toordinal()%4==0)):
         import concepts,os
         if os.getenv('COARENA_API_KEY','').strip():
             candidate=concepts.propose(day,signals,history,daily.ask)
@@ -96,15 +131,37 @@ def choose(day,archive,signals,skip=(),catalog=None):
     originals=[k for k in daily.eligible(recent) if k not in skip and k not in recent]
     rng.shuffle(originals)
     originals.sort(key=lambda k:-scores.get(k,0))
-    if originals and ((not weights and scores.get(originals[0],0)>0) or
+    if originals and ((production and scores.get(originals[0],0)>0 and not signals.get("momentum")) or (not weights and scores.get(originals[0],0)>0) or
         (scores.get(originals[0],0)>0 and len(history)%3==1) or
         (not weights and len(history)%5==1)):
         for k in originals[:3]:
-            seed=rng.randrange(10**8)
-            try:return validate(extend(design(k,seed),seed))
-            except ValueError:continue
+            for _ in range(8 if production else 1):
+                seed=rng.randrange(10**8)
+                try:return validate(extend(design(k,seed),seed))
+                except ValueError:continue
 
+    if production:
+        from courtyards import site,DESIGNS
+        for topic in sorted(DESIGNS,key=lambda k:-weights.get(k,0)):
+            if topic in blocked or topic in recent:continue
+            try:return validate(site(topic,rng.randrange(10**8)))
+            except ValueError:continue
+        # Once the standalone subjects have aired, pair a rested lead with
+        # an original, connected wing. Run the same silhouette and lesson checks.
+        from courtyards import extension
+        choices=[(k,f) for k in DESIGNS if k not in blocked
+                 for f in ('reading','garden','market','lookout','smithy','storage')
+                 if '+'.join(sorted((k,f,'arcade'))) not in used]
+        rng.shuffle(choices)
+        for k,f in sorted(choices,key=lambda pair:-sum(weights.get(x,0) for x in pair)):
+            try:return validate(extension(k,f,rng.randrange(10**8)))
+            except ValueError:continue
     leads=list(forms.BASES)
+    if production:
+        leads=[k for k in leads if k in ('tower','castle','gatehouse','pavilion','pagoda','tree','mushroom','temple','dome')]
+        # Try the most active eligible structural topic before exploring alternatives.
+        ranked=sorted((k for k in leads if k not in blocked),
+                      key=lambda k:-(weights.get(k,0)+(k in ('castle','gatehouse','tower','tree','temple'))*.15))
     allowed=[k for k in leads if k not in blocked]
     if not allowed:raise ValueError('No eligible structural lead')
     past=[set(row.get('composition','').split('+')) for row in history[-6:]]
@@ -128,7 +185,8 @@ def choose(day,archive,signals,skip=(),catalog=None):
         # Move to unbiased exploration if the feeds keep proposing the same lead.
         if attempt==55:weights={}
         expanded=attempt>=85 or (day.toordinal()+attempt)%3!=1
-        base=pick(allowed)
+        options=[k for k in ranked if k in allowed] if production else []
+        base=options[attempt//4] if options and attempt<min(36,4*len(options)) else pick(allowed)
         choices=[k for k in forms.FEATURES if k not in blocked and all(k not in t for t in past[-3:])]
         if len(choices)<2:choices=list(forms.FEATURES)
         theme=forms.related(base)
@@ -153,13 +211,16 @@ def choose(day,archive,signals,skip=(),catalog=None):
         seed=rng.randrange(10**8)
         try:
             scene=forms.grow(base,focus,accent,joint,palette,seed,layout)
+            if production:
+                from courses import tie_joints
+                tie_joints(scene)
             audience.design_titles(scene.title)
             scene.identity['signals']=signals_used
             return validate(scene)
         except ValueError as exc:
             checked+=1
             errors.append(str(exc))
-            if checked>=24:break
+            if checked>=(65 if production else 24):break
     # A second, independent geometry route when themes are saturated.
     # Check all title possibilities cheaply before compiling any more voxels.
     weights=signals.get('momentum',{})
@@ -173,6 +234,9 @@ def choose(day,archive,signals,skip=(),catalog=None):
         palette=pick(list(forms.PALETTES),[base,accent])
         try:
             scene=forms.rosette(base,accent,palette,rng.randrange(10**8),n,rng.choice(('fluted','twisted')))
+            if production:
+                from courses import tie_joints
+                tie_joints(scene)
             audience.design_titles(scene.title)
             scene.identity['signals']=[k for k in (base,accent,palette) if weights.get(k,0)>0]
             return validate(scene)
@@ -181,7 +245,7 @@ def choose(day,archive,signals,skip=(),catalog=None):
 
 def daily_preview(day,live=False,skip=()):
     data,_=novelty.history(None)
-    return choose(day,data,trends.research() if live else {},skip)
+    return choose(day,data,trends.research() if live else {},skip,production=True)
 
 
 def plan_pair(scene,directory):
@@ -207,7 +271,11 @@ if __name__=='__main__':
         message=json.loads(Path(os.environ['GITHUB_EVENT_PATH']).read_text()).get('head_commit') or {}
         if '[hollow]' in message.get('message',''):demo='hollow'
         if '[forge]' in message.get('message',''):demo='forge'
-    if demo=='forge':
+        if '[chalet]' in message.get('message',''):demo='chalet'
+    if demo=='chalet':
+        from chalet import chalet
+        scene=chalet()
+    elif demo=='forge':
         from smithy import forge
         scene=forge(872)
     elif demo=='hollow':

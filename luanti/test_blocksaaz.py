@@ -270,3 +270,61 @@ class Publishing(TestCase):
         with self.assertRaises(app.Stop):app.verify_recording(self.root,'instagram_reel','22','test')
         os.environ.update(BLOCKSAAZ_YT_VISIBILITY='unlisted',TUTORIAL_LINK=link)
         self.assertNotIn(link,app.verify_recording(self.root,'instagram_reel','22','test')[2]['caption'])
+
+
+class SeriesLinks(TestCase):
+    def test_current_game_and_matching_not_related_video(self):
+        import community as c
+        from channel import description,EMAIL,INSTAGRAM
+        def post(pid,url,text):
+            return dict(id=pid,status='published',content=description(text+
+                    '\nRecorded in Mineclonia on Luanti\nhttps://github.com/mineclonia-mirror/mineclonia'),
+                    platforms=[dict(platform='youtube',accountId='verified',status='published',platformPostUrl=url)])
+        base='https://youtu.be/'
+        long=post('long',base+'a1b2c3d4e5f','802 placements in 24 steps.\n00:00  Finished build / 1. Start\n65 × Glass')
+        short=post('short',base+'aabbccddee1','#Shorts')
+        short['content']=app.with_link(dict(description=short['content']),'youtube_short',base+'a1b2c3d4e5f','Spruce House')['description']
+        unrelated=post('other',base+'bcdefghijkl','#Shorts')
+        rows=list(c.episodes([short,unrelated,long],{'youtube':'verified'}))
+        self.assertEqual([row[1] for row in rows],['short','long'])
+        self.assertEqual(rows[0][2],base+'a1b2c3d4e5f')
+        for question,expected in [('bhai game ka naam?','Mineclonia'),('tutorial link plz',rows[0][2]),
+                                  ('how much glass?', '65 × glass'),('how many blocks?', '802')]:
+            self.assertIn(expected,c.answer(question,*rows[0][2:]))
+        self.assertIsNone(c.answer('how much wood?',*rows[0][2:]))
+        self.assertIn(EMAIL,short['content'])
+        self.assertIn(INSTAGRAM,long['content'])
+        self.assertEqual(description(long['content']),long['content'])
+
+    def test_first_comment_only_for_public_short(self):
+        link='https://youtu.be/abcdefghijk'
+        draft=app.with_link(dict(title='Short',description='Body',tags=[]),'youtube_short',link,'Build a cabin | Tutorial')
+        self.assertIn(link,draft['firstComment'])
+        self.assertIn('Build a cabin',draft['firstComment'])
+        self.assertNotIn('firstComment',app.with_link(dict(caption='Body'),'instagram_reel',link,'Build a cabin'))
+        for visibility,kids,enabled in [('public','no',True),('private','no',False),('public','yes',False)]:
+            signed='https://upload.r2.cloudflarestorage.com/movie'
+            url='https://media.zernio.com/clip'
+            replies=[dict(id='upload',uploadUrl=signed,url=url),None,dict(status='completed',url=url),
+                     dict(id='post',status='published',platforms=[dict(platform='youtube',status='published')])]
+            with tempfile.TemporaryDirectory() as tmp,mock.patch.object(app,'api',side_effect=replies) as api, \
+                 mock.patch.dict(os.environ,dict(BLOCKSAAZ_YT_VISIBILITY=visibility,BLOCKSAAZ_YT_KIDS=kids)):
+                file=Path(tmp)/'Short.mp4'
+                file.write_bytes(b'test')
+                app.zernio_post(file,draft,('test','account'),'test','youtube_short',False)
+                options=api.call_args.kwargs['body']['platforms'][0]['platformOptions']
+                self.assertEqual('firstComment' in options,enabled)
+
+    def test_archive_edit_preserves_old_text_and_checks_destination(self):
+        import channel_update as archive
+        text='Scripted Luanti gameplay in Minetest Game.\n00:00 Start'
+        row=dict(id='owned',content=text,status='published',platforms=[dict(platform='youtube',
+            accountId='account',status='published',platformPostUrl='https://youtu.be/abcdefghijk')])
+        with mock.patch.object(app,'api',side_effect=[row,dict(status='completed')]) as api:
+            archive.edit('key','account',row,'abcdefghijk')
+            body=api.call_args.kwargs['body']
+            self.assertEqual(set(body),{'accountId','platform','content'})
+            self.assertTrue(body['content'].startswith(text))
+        with mock.patch.object(app,'api',return_value=row) as api,self.assertRaises(app.Stop):
+            archive.edit('key','other',row,'abcdefghijk')
+        self.assertEqual(api.call_count,1)

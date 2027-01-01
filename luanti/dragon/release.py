@@ -57,7 +57,7 @@ def select(day, archive, live):
             signals=trends.research()
         except (OSError, ValueError, TimeoutError):
             print('Feed research unavailable. Using local design rules.')
-    return rotation.choose(day, archive, signals)
+    return rotation.choose(day, archive, signals, production=True)
 
 
 def prepare(scene, day, folder, run, sha, slot="daily"):
@@ -96,7 +96,15 @@ def plan():
     if (day.isoformat(),slot) in dates:
         daily.skip('Today already has a recording. Keep its original run.')
         return
-    scene = select(day, archive, os.getenv('DAILY_RESEARCH') == 'on')
+    if slot=='extra' and not any(r['kind']=='chalet' for r in archive['builds']):
+        # The creator's one-off feature. A reservation consumes it even on failure.
+        from chalet import chalet
+        scene=chalet()
+        from courses import construction_review
+        construction_review(scene)
+        novelty.check(rotation.signature(scene),archive)
+    else:
+        scene = select(day, archive, os.getenv('DAILY_RESEARCH') == 'on')
     os.environ.pop('COARENA_API_KEY',None)
     prepare(scene, day, PAIR, os.environ['GITHUB_RUN_ID'], os.environ['GITHUB_SHA'], slot)
     with open(os.environ['GITHUB_OUTPUT'], 'a') as out:

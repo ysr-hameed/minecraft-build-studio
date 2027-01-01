@@ -71,10 +71,17 @@ class Generation(unittest.TestCase):
             for live in (True,False):
                 with patch.object(rotation.trends,'research',side_effect=TimeoutError):
                     s=release.select(self.day,self.archive,live)
-                self.assertIn(s.kind,formwork.BASES)
-                self.assertIn(s.identity['focus'],formwork.related(s.kind))
+                from courtyards import DESIGNS
+                from courses import construction_review
+                self.assertIn(s.kind,set(formwork.BASES)|set(DESIGNS))
+                if s.kind in DESIGNS:
+                    construction_review(s)
+                    self.assertGreaterEqual(len(s.chapters),12)
+                    self.assertGreater(len(s.blocks),650)
+                else:
+                    self.assertIn(s.identity['focus'],formwork.related(s.kind))
+                    self.assertGreater(len(s.blocks),1300)
                 self.assertEqual(s.identity['signals'],[])
-                self.assertGreater(len(s.blocks),1300)
                 pair=audience.design_titles(s.title)
                 self.assertTrue(all('Minecraft Builders' in t and len(t)<=100 for t in pair))
 
