@@ -435,8 +435,8 @@ def natural_cover(frame, style, bounds):
     img=img.filter(ImageFilter.UnsharpMask(radius=1,percent=40,threshold=4))
     size=img.resize(PHONE).convert('L')
     face=size.crop((76,40,244,148))
-    detail=statistics.pstdev(face.getdata())
-    exposure=statistics.mean(face.getdata())
+    detail=statistics.pstdev(face.tobytes())
+    exposure=statistics.mean(face.tobytes())
     score=detail*.34-abs(exposure-122)*.40+18*(bottom-top)/h
     return img,dict(crop=list(area),subject_height_fraction=round((bottom-top)/h,3),
                     phone_exposure=round(exposure,1),phone_contrast=round(detail,1)),score

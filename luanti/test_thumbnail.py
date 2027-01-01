@@ -27,6 +27,21 @@ class ThumbnailTests(TestCase):
             self.assertLess((root/'Thumbnail.jpg').stat().st_size,2000000)
             with self.assertRaises(ValueError):generate(movie,dict(title='Test'),[],root)
 
+    def test_clean_daily_covers_keep_roof_and_entrance_with_no_graphics(self):
+        from thumbnail import natural_cover, STYLES
+        from PIL import Image
+        frame=Image.new('RGB',(1280,720),(55,55,55))
+        for bounds in [(400,90,901,612),(25,5,1256,714),None]:
+            for style in STYLES:
+                image,metrics,score=natural_cover(frame,style,bounds)
+                self.assertEqual(image.size,frame.size)
+                self.assertEqual(len(image.getcolors()),1)
+                self.assertGreater(metrics['phone_exposure'],55)
+                x,y,r,b=metrics['crop']
+                l,t,u,v=bounds or (0,0,1280,720)
+                self.assertTrue(0<=x<=l<u<=r<=1280 and 0<=y<=t<v<=b<=720)
+                self.assertEqual(9*(r-x),16*(b-y))
+
     def test_false_hero_and_cards_are_excluded(self):
         self.assertEqual(list(candidates([dict(hero=False,label='Preview',at=0,frames=25)])), [])
 
