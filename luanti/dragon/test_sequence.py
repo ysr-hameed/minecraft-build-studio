@@ -112,6 +112,15 @@ class Courses(unittest.TestCase):
 
 
 class BuildingLessons(unittest.TestCase):
+    def test_all_chalet_instructions_fit_the_label(self):
+        from chalet import chalet
+        from graphics import font, instruction_lines
+        for row in chalet().chapters:
+            lines=instruction_lines(row['note'])
+            self.assertEqual(' '.join(lines),row['note'])
+            self.assertLessEqual(len(lines),2)
+            self.assertTrue(all(font(24).getlength(line)<=766 for line in lines))
+
     def test_never_invent_a_starting_block(self):
         import courses
         for m in ('tree_spruce','glass','lantern_floor','lantern_ceiling'):
@@ -141,6 +150,10 @@ class BuildingLessons(unittest.TestCase):
                         if str(index) in w['angles']:cam=w['angles'][str(index)]
                         points=[r['blocks'][i-1][:3] for i in g]
                         self.assertTrue(route.fits(cam,points,p['portrait']))
+                        if 'slide' in cam:
+                            from sequence import shifted
+                            for d in (-1,1):
+                                self.assertTrue(route.fits(shifted(cam,cam['slide'],d),points,False))
                 routes.append(full)
             self.assertEqual(routes[0],routes[1])
             self.assertEqual(len(routes[0]),len(s.blocks))
@@ -151,5 +164,7 @@ class BuildingLessons(unittest.TestCase):
             passes=[k for k,_ in groupby(r['blocks'][i-1][3] for g in r['work']['groups'] for i in g)]
             self.assertEqual(len(passes),len(set(passes)),r['title'])
         self.assertEqual(len(p['shots'][7]['work']['angles']),2)
+        self.assertEqual(len(p['shots'][20]['work']['angles']),4)
+        self.assertEqual(len(p['shots'][21]['work']['angles']),2)
         self.assertTrue(route.fits(dict(eye=p['hero'][0],target=p['hero'][1],fov=p['hero'][2]),
                          [b[:3] for r in p['shots'] for b in r['blocks']],False))

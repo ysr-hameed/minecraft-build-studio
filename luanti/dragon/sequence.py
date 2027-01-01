@@ -28,20 +28,30 @@ def stride(block,solid,prev):
     if best:return best[1:]
     return [x,y+1.51,z],[0,0,1]
 
+def shifted(cam,slide,factor):
+    return dict(cam,**{k:[u+v*factor for u,v in zip(cam[k],slide)] for k in ('eye','target')})
+
+
 def working_views(row,tall):
     """Track the active face in stable runs. Cut only at a handoff, never mid-swing."""
     from route import camera, fits
     from itertools import groupby
     w=row['work']
     axis=row.get('pass_axis')
+    detail=None if tall else row.get('detail')
     def section(g):
+        x,y,z,m,_=row['blocks'][g[-1]-1]
+        if detail=='eaves':
+            return (1 if z>0 else -1) if m=='stair_spruce' else 0
+        if detail=='chimney':return int(y>=6)
+
         if axis is None:return 0
         return 1 if row['blocks'][g[-1]-1][axis]>0 else -1
     views={}
     start=0
     for side,part in groupby(w['groups'],section):
         groups=list(part)
-        # Use one locked shot per wall. Long jobs get tighter views along the row.
+        # Avoid rapid cuts. Film the two ends of an eave from opposite sides.
         pieces=1 if tall else max(1,round(len(groups)/32))
         for j in range(pieces):
             a,b=(len(groups)*i//pieces for i in (j,j+1))
@@ -49,13 +59,28 @@ def working_views(row,tall):
             for x,y,z in w['steps'][start+a:start+b]:
                 points.extend(((x,y,z),(x,y+1.9,z)))
             angle=row['angle']
-            if side:angle=(90*side if axis==0 else 180 if side>0 else 0)
             tilt=max(13,row['tilt'])
+            if detail=='eaves' and side:
+                angle,tilt=(180 if side>0 else 0),21
+            elif detail=='porch':
+                angle,tilt=0,7
+            elif side and axis is not None:
+                angle=(90*side if axis==0 else 180 if side>0 else 0)
             cam=camera(points,180-angle,tilt,tall)
             cam['fov']=65 if tall else 54
             while cam['fov']<94 and not fits(cam,points,tall):cam['fov']+=2
             if not fits(cam,points,tall):raise ValueError('Cannot frame active row')
             if max(map(abs,cam['eye']))>78:cam=w['cam']
+            if not tall:
+                # A short, constant-distance lateral track. Check the builder
+                # and every target at both extremes of the camera move.
+                x,y,z=[u-v for u,v in zip(cam['target'],cam['eye'])]
+                scale=sqrt(x*x+y*y+z*z)/sqrt(x*x+z*z)*min(.075,.006*(b-a))
+                for factor in (1,.7,.4):
+                    slide=[z*scale*factor,0,-x*scale*factor]
+                    if all(fits(shifted(cam,slide,d),points,False) for d in (-1,1)):
+                        cam=dict(cam,slide=slide,count=b-a)
+                        break
             views[str(start+a+1)]=cam
         start+=len(groups)
     return views
@@ -87,6 +112,12 @@ def continuous(plan):
             from itertools import groupby
             axis=row['pass_axis']
             groups=[list(part) for g in groups for _,part in groupby(g,key=lambda k:row['blocks'][k-1][axis])]
+        if row.get('detail')=='eaves':
+            from itertools import groupby
+            def edge(k):
+                _,_,z,m,_=row['blocks'][k-1]
+                return z if m=='stair_spruce' else 0
+            groups=[list(part) for g in groups for _,part in groupby(g,key=edge)]
         if not plan['portrait']:
             # Subdivide the exact same route, including the Short. Demonstrate small details one click at a time. Bound
             # repeat widths by both the lesson size and the whole build.

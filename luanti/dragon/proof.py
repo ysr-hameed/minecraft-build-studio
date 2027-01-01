@@ -5,6 +5,14 @@ import sys
 from pathlib import Path
 
 
+def select_samples(index):
+    # FFmpeg limits expression depth. Keep long, multi-lesson reviews balanced.
+    terms=[f'eq(n,{n})' for n in index]
+    while len(terms)>1:
+        terms=['('+'+'.join(terms[i:i+8])+')' for i in range(0,len(terms),8)]
+    return terms[0]
+
+
 def sample(folder,dest):
     cuts=json.loads((folder/'cuts.json').read_text())
     short=(folder/'Short.mp4').exists()
@@ -19,7 +27,7 @@ def sample(folder,dest):
             for f in fractions:
                 index[at+int(n*f)]=cut['key']
         at+=n
-    select='+'.join(f'eq(n,{n})' for n in index)
+    select=select_samples(index)
     size='270:480' if short else '768:432'
     subprocess.run(['ffmpeg','-v','error','-xerror','-nostdin','-threads','2','-i',folder/movie,
                     '-filter_threads','1','-vf',f"select='{select}',scale={size}:flags=area",

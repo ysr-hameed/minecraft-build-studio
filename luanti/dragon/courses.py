@@ -36,6 +36,8 @@ def route(row,done,surface):
         for a,b,c in DIRECTIONS:yield (x+a,y+b,z+c)
     def key(i):
         x,y,z,m,_=blocks[i-1]
+        if row.get('detail')=='eaves' and m=='stair_spruce':
+            return (z,y,x,i)
         if row.get('pass_axis') is not None:
             return (blocks[i-1][row['pass_axis']],y,x if y%2 else -x,z,i)
         # Post by post, then infill in horizontal courses.

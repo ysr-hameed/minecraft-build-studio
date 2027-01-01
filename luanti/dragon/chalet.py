@@ -168,6 +168,9 @@ def chalet(seed=1701):
     # Separate cameras and work runs for opposite faces of the same material.
     for i,axis in [(8,0),(9,2),(18,2)]:
         s.chapters[i-1]['pass_axis']=axis
+    s.chapters[20]['detail']='eaves'
+    s.chapters[21]['detail']='chimney'
+    s.chapters[22]['detail']='porch'
     verify(s)
     (x,X),(y,Y),(z,Z)=bounds(s.blocks)
     s.identity=dict(subject='Spruce Survival House',cover='Spruce Loft',width=X-x+1,height=Y-y+1,

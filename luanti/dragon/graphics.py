@@ -202,10 +202,19 @@ def lesson_page(shot, plan, target):
     img.save(target,compress_level=1)
 
 
+def instruction_lines(note):
+    """Balance two lines so a short final word never falls off the cue."""
+    words=note.split()
+    if len(note)<=44 or len(words)<2:return [note]
+    pairs=((' '.join(words[:i]),' '.join(words[i:])) for i in range(1,len(words)))
+    return min(pairs,key=lambda lines:max(map(len,lines)))
+
+
 def cue_track(shot, folder, idx):
-    """A small, timed lower third. Image timestamps are on the same 25 fps grid as the film."""
+    """A small, timed corner label. Image timestamps are on the same 25 fps grid as the film."""
     from tutorial import name
     cues=shot['cues']
+    lines=instruction_lines(shot['note'])
     listing=folder/f'{idx}.ffconcat'
     with listing.open('w') as out:
         for i,cue in enumerate(cues):
@@ -221,9 +230,8 @@ def cue_track(shot, folder, idx):
             width=810 if opening else min(800,round(font(36).getlength(line))+54)
             d.rounded_rectangle((0,0,width,193 if opening else 68),radius=14,fill=(10,18,15,199))
             if opening:
-                import textwrap
                 type_line(d,22,14,title,39,770,yellow)
-                for j,part in enumerate(textwrap.wrap(shot['note'],44)[:2]):
+                for j,part in enumerate(lines):
                     type_line(d,22,65+37*j,part,31,766,white)
             type_line(d,22,145 if opening else 16,line,34,width-42,mint if opening else white)
             path=folder/f'{idx}-{i}.png'

@@ -189,13 +189,19 @@ local function stage()
             local pose,remove=worker(vec(work.heading),work.upright)
             local k,contact,clock,last,written=1,false,nil,0,0
             local eye,aim=vec(work.cam.eye),vec(work.cam.target)
+            local view,first
             local function frame(q)
-                -- Ease into long rows from slightly farther back. Keep the
-                -- original sightline, with no pan or tracking of the worker.
                 if work.angles then
-                    local view=work.angles[tostring(k)]
-                    if view then
+                    local change=work.angles[tostring(k)]
+                    if change then
+                        view,first=change,k
                         player:set_fov(view.fov,false,0)
+                    end
+                    if view.slide then
+                        local t=(k-first+q)/view.count
+                        local offset=vec(view.slide)*(2*t-1)
+                        camera(vec(view.eye)+offset,vec(view.target)+offset)
+                    elseif change then
                         camera(vec(view.eye),vec(view.target))
                     end
                 elseif #ids>=6 and (not portal or plan.continuous) then
