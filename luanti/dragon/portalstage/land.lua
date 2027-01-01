@@ -22,24 +22,46 @@ return function(plan,off,resolve,shift,lift)
     -- Leave the foreground clear of scenery. Only terrain is clipped here,
     -- before the planned blocks, paths and portal are placed.
     local ceiling={}
+    local function sightline(eye,target,pad)
+        for n=0,48 do
+            local t=n/48
+            local function at(i) return math.floor(eye[i]+(target[i]-eye[i])*t+.5) end
+            local x,y,z=at(1),at(2),at(3)
+            for u=-pad,pad do for v=-pad,pad do
+                local key=(x+u)*256+z+v
+                -- Keep the ground intact, even when the builder stands at its edge.
+                ceiling[key]=math.max(base,math.min(ceiling[key] or 64,y-1))
+            end end
+        end
+    end
+    local function reveal(view)
+        if not view then return end
+        -- The camera runs from -travel/2 to +travel/2. Protect its full width.
+        sightline(view[1],view[2],2+math.ceil(math.abs(view[4] or 0)/2))
+    end
+    local function work_views(row,w)
+        local view,first=w.cam,1
+        for j,k in ipairs(w.ids) do
+            local change=w.angles and w.angles[tostring(j)]
+            if change then view,first=change,j end
+            local eye=view.eye
+            if view.slide then
+                local offset=2*(j-first+.5)/view.count-1
+                eye={}
+                for i=1,3 do eye[i]=view.eye[i]+offset*view.slide[i] end
+            end
+            sightline(eye,row.blocks[k],1)
+            sightline(eye,w.steps[j],1)
+        end
+    end
     if not dim then
+        reveal(plan.hero)
+        for _,view in ipairs(plan.poses or {}) do reveal(view) end
         for _,row in ipairs(plan.shots) do
+            reveal(row.cam)
             local w=row.work
             while w do
-                local eye=w.cam.eye
-                for j,k in ipairs(w.ids) do
-                    for _,target in ipairs({row.blocks[k],w.steps[j]}) do
-                        for n=0,48 do
-                            local t=n/48
-                            local function at(i) return math.floor(eye[i]+(target[i]-eye[i])*t+.5) end
-                            local x,y,z=at(1),at(2),at(3)
-                            for u=-1,1 do for v=-1,1 do
-                                local key=(x+u)*256+z+v
-                                ceiling[key]=math.min(ceiling[key] or 64,y-1)
-                            end end
-                        end
-                    end
-                end
+                work_views(row,w)
                 w=w.next
             end
         end
@@ -140,8 +162,8 @@ return function(plan,off,resolve,shift,lift)
                 end
             end
         end
-        for _,a in ipairs({{-13,-4,11},{13,-5,12},{-10,10,8},{10,12,10},
-                            {-17,16,15},{4,18,13},{-6,16,15},{19,9,14}}) do
+        for _,a in ipairs({{-17,-5,11},{16,-8,11},{-20,9,8},{12,15,10},
+                            {-26,16,15},{5,21,13},{-4,28,15},{23,19,14}}) do
             local x,z,h=a[1],a[2],a[3]
             fill(x,z,-1,h-1,"tree_spruce")
             for j=0,h-4 do
