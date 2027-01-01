@@ -93,17 +93,18 @@ def edits(plan,ranges,short):
     subject,cover,_=describe(plan)
     opening,closing=(1.04,2.4) if short else (2.68,4.68)
     if teaching:
-        opening,closing=4.8,6.4
+        opening,closing=2.24,5.2
     cut('reveal' if portal else 'inspect',opening,cover if short else subject,'' if short else plan['hook'],'BLOCKSAAZ   /   FOR MINECRAFT BUILDERS')
     if portal and not short:
         cut('detail1',1.84)
         cut('approach',1.72,'Will it open?','','THE TEST',late=True)
-    if teaching:
-        shots.append(tutorial.setup(plan))
-        shots.extend(tutorial.shopping(plan))
+    if teaching and not portal and plan.get('poses'):
+        cut('detail1',1.5)
+        cut('finish',1.72,late=True)
+    appendix=[]
     for j,row in enumerate(chapters,1):
         if teaching:
-            shots.extend(tutorial.shopping(plan,j))
+            appendix.extend(tutorial.shopping(plan,j))
         duration=row['seconds']
         total=len(chapters)
         if short and portal and not plan.get('continuous') and j>plan.get('main_steps',total):continue
@@ -131,12 +132,13 @@ def edits(plan,ranges,short):
             if teaching:
                 shot['cues']=tutorial.cues(plan,j,shot['hits'])
                 shot['note']=row['note']
+                shot['items']=list(tutorial.inventory(plan,row['blocks']).items())
         if teaching:
-            shots.extend(tutorial.layers(plan,j))
+            appendix.extend(tutorial.layers(plan,j))
         if not short or (not plan.get('continuous') and j in (1,3,5,7,plan.get('main_steps',total))):
             cut('build'+str(j),.84 if short else duration,row['title'],row['note'],f'{"CHECK" if teaching else "BUILD"}   /   {j:02} OF {total:02}',j)
             shots[-1]['hits']=[]
-        if not short and not portal and plan.get('poses') and j==len(chapters)-2:
+        if not short and not teaching and not portal and plan.get('poses') and j==len(chapters)-2:
             cut('detail1',2.72,'Check the silhouette',plan['hook'],'DETAIL')
         if not short and portal:
             if j==1:
@@ -164,5 +166,10 @@ def edits(plan,ranges,short):
     else:
         for i,_ in enumerate(plan.get('poses',[])):
             if (short and (not plan.get('continuous') or i==0)) or (not short and i):cut(f'detail{i+1}',2 if short else 3.92)
+    if teaching:
+        cut('finish',3.12)
+        shots.extend(tutorial.shopping(plan))
+        shots.append(tutorial.setup(plan))
+        shots.extend(appendix)
     cut('finish',closing)
     return shots

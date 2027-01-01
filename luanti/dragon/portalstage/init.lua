@@ -152,6 +152,21 @@ local function stage()
         local function position(id) return vec(row.blocks[id])+V(0,lift,0) end
         local function put(id)
             local b=row.blocks[id]
+            if plan.continuous then
+                local p=position(id)
+                local function solid(delta)
+                    local node=core.get_node(p+delta)
+                    local def=core.registered_nodes[node.name]
+                    return node.name~="air" and node.name~="ignore" and def and def.liquidtype=="none"
+                end
+                local ok=solid(V(0,-1,0))
+                if b[4]=="lantern_ceiling" then ok=solid(V(0,1,0))
+                elseif not ok and b[4]~="lantern_floor" then
+                    ok=solid(V(0,1,0)) or solid(V(1,0,0)) or solid(V(-1,0,0))
+                        or solid(V(0,0,1)) or solid(V(0,0,-1))
+                end
+                assert(ok,"No attachment at "..core.pos_to_string(p))
+            end
             core.set_node(position(id),{name=resolve(b[4]),param2=b[5]})
         end
         local function stage_layer(work)
@@ -177,7 +192,13 @@ local function stage()
             local function frame(q)
                 -- Ease into long rows from slightly farther back. Keep the
                 -- original sightline, with no pan or tracking of the worker.
-                if #ids>=6 and (not portal or plan.continuous) then
+                if work.angles then
+                    local view=work.angles[tostring(k)]
+                    if view then
+                        player:set_fov(view.fov,false,0)
+                        camera(vec(view.eye),vec(view.target))
+                    end
+                elseif #ids>=6 and (not portal or plan.continuous) then
                     local pull=(work.min_z and .14 or .065)*(1-(k-1+q)/#ids)
                     camera(eye+(eye-aim)*pull,aim)
                 end

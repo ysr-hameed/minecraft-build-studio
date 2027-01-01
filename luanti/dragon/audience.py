@@ -73,7 +73,7 @@ def markers(cuts):
     end=sum(c['frames'] for c in cuts)//25
     elapsed=0
     guided=any(c['key']=='plot' for c in cuts)
-    marks=[(0,'Finished build and plot size' if guided else 'Finished build')]
+    marks=[(0,'Finished build')]
     seen=set()
     map_frames=Counter()
     for c in cuts:
@@ -85,10 +85,15 @@ def markers(cuts):
         # Seek to preparation when present, otherwise to the first placement.
         if c['key']=='materials' and c['number']==1:
             title='Materials and block counts'
+        elif c['key']=='plot':
+            title='Plot and coordinates'
+        elif c['n'] and c['key']=='prepare' and c['n'] in seen:
+            title=f"Step {c['n']} layer maps"
+            map_frames[c['n']]=0
         elif c['n'] and (c['key']=='prepare' or c['key'].startswith('work')):
             if c['n'] in seen:continue
             seen.add(c['n'])
-            title=(f"{c['n']}. " if c['key']=='prepare' else '')+c['title']
+            title=(f"{c['n']}. " if guided or c['key']=='prepare' else '')+c['title']
         elif c['key']=='layer' and map_frames[c['n']]>=20*tutorial.FPS:
             map_frames[c['n']]=0
             if t-marks[-1][0]<10:
@@ -164,8 +169,8 @@ def tutorial_copy(plan, cuts, credits, keyword, tip, original_title):
     if tutorial.EFFECTS.keys() & amounts.keys():
         supplies.append('Pours and fires count uses of the tool.')
     method = ('Follow each individual placement.' if plan['compact'] else
-              'Repeated blocks go down in groups. Pause on the layer maps to copy each row.')
-    intro = (f'{project} build tutorial with a full materials list and layer maps.\n'
+              'Build along in order. The full shopping list and layer maps follow the walkthrough.')
+    intro = (f'{plan["hook"]}\n{project} build tutorial with a full materials list and layer maps.\n'
              f'{tutorial.dimensions(blocks)}. {len(blocks):,} placements in {len(plan["shots"])} steps.')
     times = markers(cuts)
     sections = [intro,outline(plan),method,'Chapters\n'+times if times else '',

@@ -207,7 +207,11 @@ if __name__=='__main__':
         message=json.loads(Path(os.environ['GITHUB_EVENT_PATH']).read_text()).get('head_commit') or {}
         if '[hollow]' in message.get('message',''):demo='hollow'
         if '[forge]' in message.get('message',''):demo='forge'
-    if demo=='forge':
+        if '[chalet]' in message.get('message',''):demo='chalet'
+    if demo=='chalet':
+        from chalet import chalet
+        scene=chalet()
+    elif demo=='forge':
         from smithy import forge
         scene=forge(872)
     elif demo=='hollow':

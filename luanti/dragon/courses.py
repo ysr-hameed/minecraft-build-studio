@@ -36,6 +36,8 @@ def route(row,done,surface):
         for a,b,c in DIRECTIONS:yield (x+a,y+b,z+c)
     def key(i):
         x,y,z,m,_=blocks[i-1]
+        if row.get('pass_axis') is not None:
+            return (blocks[i-1][row['pass_axis']],y,x if y%2 else -x,z,i)
         # Post by post, then infill in horizontal courses.
         if m in ('tree_spruce','stripped_oak'):
             return (x,z,y,i)
@@ -45,6 +47,8 @@ def route(row,done,surface):
         x,y,z,m,_=blocks[i-1]
         if m=='lantern_ceiling':
             if (x,y+1,z) not in placed:return
+        elif m=='eternal_fire':
+            if (x,y-1,z) not in placed:return
         elif y>surface+1 and (x,y-1,z) not in placed:
             if m in BELOW or not any(p in placed for p in neighbours((x,y,z))):return
         heappush(pools[m],key(i))
@@ -57,11 +61,8 @@ def route(row,done,surface):
         if hand is None or not pools[hand]:
             choices=[m for m,q in pools.items() if q]
             if not choices:
-                # Detached components of creative sculptures start at their base.
-                i=min(free,key=lambda j:(phase(blocks[j-1][3]),blocks[j-1][1],key(j)))
-                hand=blocks[i-1][3]
-                heappush(pools[hand],key(i))
-                queued.add(i)
+                i=min(free)
+                raise ValueError(f"Unsupported placement in {row.get('title','course')} at {blocks[i-1][:4]}")
             else:
                 hand=min(choices,key=lambda m:(phase(m),-len(pools[m]),m))
         close=[] if prev is None else [grid[p] for p in neighbours(prev)

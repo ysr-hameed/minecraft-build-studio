@@ -54,7 +54,7 @@ def shopping(plan, n=0):
     for i in range(0, len(items), per_page):
         part = items[i:i+per_page]
         yield sheet('prepare' if n else 'materials', n, title, note,
-                    max(7.2, 4.8+.57*len(part), len(note.split())/2.4+2),
+                    (3.2+.25*len(part) if n else 5+.35*len(part)),
                     items=part, number=i//per_page+1, pages=ceil(len(items)/per_page),
                     size=dimensions(blocks), total=len(blocks),
                     start_at=coordinates(first) if first else '')
@@ -90,7 +90,7 @@ def layers(plan, n):
             chosen = items[start:start+8]
             count = sum(v for _,v in chosen)
             note = f'{count:,} positions' + (' per layer' if hi>lo else '') + '. Front at the bottom.'
-            yield sheet('layer', n, heading, note, min(7,3.8+.32*len(chosen)+count/240),
+            yield sheet('layer', n, heading, note, min(5,2.5+.22*len(chosen)+count/240),
                         lo=lo, hi=hi, items=chosen, number=start//8+1, pages=ceil(len(items)/8))
 
 
@@ -111,7 +111,7 @@ def cues(plan, n, hits):
         # Change the prompt mid-stride, before the next group lands.
         frame = round((hits[i-1]+hit)*FPS/2) if i else 0
         result.append({'frame':frame, 'item':item, 'quantity':len(g), 'through':used[item],
-                       'total':totals[item], 'at':coordinates(first)})
+                       'total':totals[item], 'at':coordinates(first), 'layer':first[1]})
     if used != totals:
         raise ValueError('Tutorial quantities disagree with plan')
     return result

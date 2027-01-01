@@ -37,7 +37,7 @@ write(textures)
 # as well as the subject, otherwise trees can be drawn above missing ground.
 conf=Path('../run.conf').read_text().replace('screen_w = 1280','screen_w = 1920').replace('screen_h = 720','screen_h = 1080').replace('viewing_range = 60','viewing_range = 166')
 safe=os.environ.get("STUDIO_SAFE_LIGHT")=="1"
-if portrait and not safe:
+if not safe:
     conf=conf.replace('enable_dynamic_shadows = false','enable_dynamic_shadows = true').replace('shadow_update_frames = 5','shadow_update_frames = 2')
 conf+='''\nmg_name = singlenode
 mcl_singlenode_mapgen = false
