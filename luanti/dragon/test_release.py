@@ -208,5 +208,27 @@ class GuidedTutorial(unittest.TestCase):
         self.assertEqual(tutorial.name('water_bucket'),'Water pours')
 
 
+class RenderChunks(unittest.TestCase):
+    def test_preserve_timing_and_cumulative_counts(self):
+        from finish import chunks
+        cues=[dict(frame=i,through=i+1) for i in range(0,2000,20)]
+        shot=dict(start=2.125,frames=2000,cues=cues,speed=1)
+        pieces=list(chunks([shot]))
+        self.assertEqual(len(pieces),3)
+        offset=0
+        original=[]
+        for part in pieces:
+            self.assertEqual(part['start'],shot['start']+offset/25)
+            self.assertEqual(part['cues'][0]['frame'],0)
+            for c in part['cues']:
+                self.assertEqual(c['lesson_frame'],offset+c['frame'])
+                original.append(dict(frame=c['lesson_frame'],through=c['through']))
+            offset+=part['frames']
+        self.assertEqual(original,cues)
+        self.assertEqual(offset,shot['frames'])
+        fast=dict(shot,speed=2)
+        self.assertEqual(list(chunks([fast])),[fast])
+
+
 if __name__=='__main__':
     unittest.main()

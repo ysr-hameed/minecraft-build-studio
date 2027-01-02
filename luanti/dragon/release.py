@@ -189,8 +189,8 @@ def seal():
     verify_take(root, layout, doc)
     movie = root/LAYOUTS[layout][1]
     tags = json.loads(subprocess.check_output(['ffprobe', '-v','error','-show_format','-of','json', movie]))['format']['tags']
-    frames = subprocess.check_output(['ffmpeg','-v','error','-xerror','-threads','2','-i',movie,
-        '-filter_threads','1','-vf','scale=96:54,format=gray','-f','rawvideo','-'])
+    from proof import sample
+    frames = sample(root, Path('review'), decode=True)
     if len(frames) != 96*54*read(root/'quality.json')['frames']:
         raise ValueError('Incomplete video decode')
     (root/'World').mkdir(exist_ok=True)

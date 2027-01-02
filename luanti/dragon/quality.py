@@ -54,8 +54,12 @@ def verify(movie,short,expected):
     if abs(len(pixels)-expected/5)>1:
         raise ValueError('Truncated decode')
     low=longest(pixels.std(axis=(1,2))<6)
-    still=longest(np.abs(np.diff(pixels,axis=0)).mean(axis=(1,2))<.15)
+    held=np.abs(np.diff(pixels,axis=0)).mean(axis=(1,2))<.15
+    still=longest(held)
     if low>=2 or still>=9:
+        if still>=9:
+            start=int(np.argmax(np.convolve(held.astype(int),np.ones(still,dtype=int),'valid')))
+            print(f'Inspect motion between {start/5:.1f} and {(start+still)/5:.1f} seconds',flush=True)
         raise ValueError(f'Blank or frozen picture ({low/5}s low contrast, {still/5}s still)')
     samples=np.frombuffer(sp.check_output(['ffmpeg','-v','error','-xerror','-i',movie,'-map','0:a:0',
         '-ar','24000','-ac','1','-f','f32le','-']),np.float32)
