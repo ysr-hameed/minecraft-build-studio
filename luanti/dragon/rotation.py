@@ -85,12 +85,29 @@ def choose(day,archive,signals,skip=(),catalog=None,*,production=False):
         weights=dict(weights)
         for k,score in scores.items():
             weights[k]=weights.get(k,0)+score
+        from landmarks import shortlist, landmark
+        ranked=shortlist(history,blocked,weights)
+        # A strong unrelated feed trend can still win its dedicated build.
+        # On an outage prefer an unfilmed landmark over a random starter hut.
+        top=max((v for k,v in weights.items() if k not in blocked),default=0)
+        for merit,kind,hits in ranked:
+            support=max((weights[k] for k in hits),default=0)
+            if support<top*.42 and top>=2:continue
+            try:
+                scene=landmark(kind,rng.randrange(10**8))
+                scene.identity['signals']=hits
+                result=validate(scene)
+                print('Selected',scene.title,'score',merit,'matching themes',hits or ['offline rotation'])
+                return result
+            except ValueError as error:
+                print('Rejected landmark',kind,type(error).__name__)
         # A practical, fully measured house takes precedence over an unrelated
         # single-object proposal when viewers are looking for a home.
         home=max((weights.get(k,0) for k in ('chalet','cottage','lodge','house')),default=0)
         if home and 'chalet' not in recent and 'chalet' not in blocked and home>=max(weights.values())*.5:
             from chalet import chalet
-            return validate(chalet())
+            try:return validate(chalet())
+            except ValueError:pass
     # Prefer useful builds over another sculpture when audience signals are weak.
     sculpture_last=bool(history and 'sculpture' in history[-1].get('composition','').split('+'))
     if production and (sculpture_last or not any(k in daily.CATEGORY and k not in blocked and v>0
@@ -99,7 +116,11 @@ def choose(day,archive,signals,skip=(),catalog=None,*,production=False):
         available=[k for k in DESIGNS if k not in blocked and k not in recent]
         rng.shuffle(available)
         def relevance(k):
-            return weights.get(k,0)+sum(weights.get(alias,0) for alias,name in ALIASES.items() if name==k)
+            # Alternate massing even if titles differ (two paired keeps still
+            # read as the same silhouette to someone scrolling past).
+            shape=DESIGNS[k][1]
+            repeats=sum(1 for row in history[-4:] if shape in row.get('composition','').split('+'))
+            return weights.get(k,0)+sum(weights.get(alias,0) for alias,name in ALIASES.items() if name==k)-2*repeats
         for topic in sorted(available,key=relevance,reverse=True):
             if max(weights.get('underground',0),weights.get('smithy',0))>relevance(topic) and (
                     'hollow' not in recent or 'smithy' not in recent):

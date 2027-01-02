@@ -92,7 +92,8 @@ def working_views(row,tall,occupied=()):
                     slide=[z*scale*factor,0,-x*scale*factor]
                     if tall and not all(clear(shifted(cam,slide,d/4)) for d in range(-4,5)):
                         continue
-                    if all(fits(shifted(cam,slide,d),points,tall) for d in (-1,1)):
+                    if all(fits(shifted(cam,slide,d),points,layout) for d in (-1,1)
+                           for layout in ((False,True) if tall else (False,))):
                         cam=dict(cam,slide=slide,count=b-a)
                         break
             views[str(start+a+1)]=cam

@@ -8,6 +8,8 @@ import re
 # Match parts and techniques independently. A signal needn't be one of the
 # original subjects, nor does every final title have to occur in a feed.
 CUES={
+ 'modern':'modern|contemporary|minimalist', 'pool':'pool|infinity pool',
+ 'villa':'villa|mansion|luxury home', 'farm':'mill|barn|farmhouse|wheat farm',
  'house':'house|house tutorial|starter home|cabin|chalet|survival base|cozy home|starter base',
  'smithy':'smithy|blacksmith|forge|smelter',
  'underground':'underground|burrow|hillside|hobbit|hidden base|mountain base',

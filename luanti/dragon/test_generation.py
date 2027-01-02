@@ -131,6 +131,35 @@ class Generation(unittest.TestCase):
             self.assertNotIn('unsafe text',str(req.call_args))
             return scene
 
+    def test_landmark_signals_and_cooldowns(self):
+        from landmarks import shortlist
+        for tags,expected in (({'modern':6,'modern+pool':4},'conservatory'),
+                              ({'cherry':9},'pavilion'),({'windmill':4},'inn'),({'clock':8},'gatehouse')):
+            ranked=shortlist([],set(),tags)
+            self.assertEqual(ranked[0][1],expected)
+            self.assertNotEqual(shortlist([],{expected},tags)[0][1],expected)
+        self.assertEqual(shortlist([],set(),{})[0][2],[])
+
+    def test_landmarks_work_in_both_layouts(self):
+        from landmarks import BRIEFS,landmark
+        from courses import construction_review
+        from sequence import continuous
+        for k in BRIEFS:
+            s=landmark(k,2027)
+            construction_review(s)
+            self.assertGreater(len(s.blocks),1400)
+            self.assertGreaterEqual(len(s.chapters),15)
+            routes=[]
+            for vertical in (False,True):
+                plan=program(s,vertical)
+                continuous(plan)
+                routes.append([row['blocks'][idx-1] for row in plan['shots']
+                               for g in row['work']['groups'] for idx in g])
+                self.assertEqual(len(routes[-1]),len(s.blocks))
+                self.assertLessEqual(sum(len(row['work']['ids']) for row in plan['shots']),
+                                     900 if vertical else 1250)
+            self.assertEqual(*routes)
+
     def test_unlisted_subject_from_solids(self):
         s=self.generate_with_reply(OWL)
         self.assertEqual(s.kind,'owl')

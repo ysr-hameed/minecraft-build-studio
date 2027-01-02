@@ -76,7 +76,7 @@ def clock(s):
         s.box(WHITE,d*2,1,-5,d*2,5,-5)
         s.box(WHITE,d,5,-5,d,6,-5)
     s.put('goldblock',0,6,-5)
-    s.step('Lay the watch decks','Cover the two wings at seven. Extend the floor past each end wall by one.',23,46)
+    s.step('Lay the watch decks','Cover the two wings at seven. Project the deck three blocks beyond the end walls.',23,46)
     for d in (-1,1):s.box(DARK,5*d,7,-4,14*d,7,4)
     s.step('Cap the side towers','Start each teal spire nine wide. Narrow by a block per side and finish with a lamp.',18,26)
     for d in (-1,1):spire(s,10*d,0,8,4,TEAL,'goldblock')
@@ -98,6 +98,20 @@ def clock(s):
     for x in (-1,1):
         for z in (-4,4):s.put('lantern_ceiling',x,4,z)
     s.box('red_carpet',0,1,-4,0,1,4)
+    s.step('Hang the colours','Hang red pennants between the windows. Pick out each hem with a gold block.',12,24)
+    for side in (-1,1):
+        for i in (5,9):
+            x=i*side
+            s.box(RED,x,3,-4,x,6,-4)
+            s.put('goldblock',x,2,-4)
+        s.box('deepslate_bricks',11*side,1,-4,11*side,6,-4)
+    s.step('Build the forecourt','Make a three-deep walk along each side. Run two raised beds along the outer bays.',17,48)
+    for side in (-1,1):
+        s.box(STONE,4*side,0,-7,11*side,0,-5)
+        s.box(LEAF,5*side,1,-7,10*side,1,-7,1)
+        for i in (4,11):
+            s.box(DARK,i*side,1,-7,i*side,2,-7)
+            s.put(LAMP,i*side,3,-7)
     approach(s,-4)
 
 
@@ -145,6 +159,18 @@ def pagoda(s):
         s.put(RED,x,1,-7)
         s.put(LAMP,x,2,-7)
     s.box('red_carpet',-1,1,-8,1,1,-3)
+    s.step('Frame the courtyard','Build two low red rails. Keep the approach open between the inner posts.',26,28)
+    for side in (-1,1):
+        s.box(RED,4*side,1,-8,8*side,1,-8)
+        s.box(RED,8*side,1,-7,8*side,1,8)
+        for z in (-8,0,8):
+            s.put(WOOD,8*side,2,z)
+            s.put(LAMP,8*side,3,z)
+    s.step('Plant the cherry grove','Set two trunks just beyond the courtyard. Spread the pink canopies above the rails.',-12,25)
+    for i in (-11,11):
+        s.box(LOG,i,0,-4,i,5,-4)
+        s.box('leaves_cherry_blossom',i-2,6,-6,i+2,7,-2,1)
+        s.box('leaves_cherry_blossom',i-1,8,-5,i+1,8,-3,1)
     approach(s,-8)
 
 
@@ -209,6 +235,15 @@ def windmill(s):
     for k in range(4):
         for x in range(-7,-3):point(RED,x,11,k)
     s.put('goldblock',0,13,-11)
+    s.step('Enclose the mill yard','Run two oak fences toward the road. Return them toward the entrance on both sides.',21,39)
+    for side in (-1,1):
+        s.box(FENCE,10*side,0,-12,10*side,1,1)
+        s.box(FENCE,5*side,0,-12,9*side,1,-12)
+        s.put(LAMP,5*side,2,-12)
+    s.step('Stack the harvest','Keep the sails clear. Make a hay stack on the left and set barrels to the right.',10,38)
+    s.box('hay_block',-9,0,-10,-6,1,-7)
+    s.box('hay_block',-8,2,-9,-7,2,-7)
+    s.box('barrel_closed',6,0,-10,8,1,-8)
     approach(s,-5)
 
 
@@ -264,6 +299,14 @@ def villa(s):
     s.step('Plant the terrace','Set a low flowering border along the front balcony. Place lanterns beside the door.',18,19)
     s.box(LEAF,5,8,-6,12,8,-6,1)
     for x in (-4,0):s.put(LAMP,x,1,-4)
+    s.step('Add the privacy screen','Wrap the rear terrace with a two-high glass guard. Keep the stair landing clear.',-24,34)
+    s.box('glass',5,8,7,12,9,7)
+    s.box('glass',12,8,-4,12,9,6)
+    s.step('Line the deck','Edge the west side in flowering hedges. Extend a pair of deck chairs toward the pool.',12,40)
+    s.box(LEAF,-12,1,-14,-12,2,-7,1)
+    for x in (-9,-7):
+        s.box('slab_oak',x,1,-12,x,1,-10)
+        s.put(OAK,x,1,-9)
     approach(s,-14,-3)
 
 
@@ -297,3 +340,22 @@ def landmark(kind,seed):
     s.phone_hero[3]=2
     s.poses=[lens(list(s.blocks),-az,tilt+9,False,.84)]
     return s
+
+def shortlist(history,blocked,weights):
+    """Match builds to measured demand. Reward specific paired cues only once."""
+    from math import log1p
+    used={r.get('headline','').casefold() for r in history}
+    recent=[r['kind'] for r in history]
+    options=[]
+    for kind,(_,title,cover,_,_,tags,_,_) in BRIEFS.items():
+        if kind in blocked or kind in recent or title.casefold() in used:continue
+        matches={k for k,v in weights.items() if v>0 and set(k.split('+'))<=set(tags)}
+        primary=max([0]+[weights[k] for k in matches if '+' not in k])
+        pair=max([0]+[weights[k] for k in matches if '+' in k])
+        # Distinctive rooflines and practical interiors break ties during feed outages.
+        appeal={'gatehouse':4.5,'inn':4.2,'pavilion':4.3,'conservatory':4.4}[kind]
+        demand=log1p(primary)+.65*log1p(pair)
+        shared=sum(any(tag in row.get('headline','').lower().split() for tag in tags)
+                   for row in history[-4:])
+        options.append((round(appeal+demand-.8*shared,3),kind,sorted(matches)))
+    return sorted(options,reverse=True)

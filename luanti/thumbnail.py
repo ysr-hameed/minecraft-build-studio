@@ -248,7 +248,7 @@ def crops(bounds, right, style):
             yield (x,y,x+w,y+h)
 
 
-def layout(title,style,bounds,mask):
+def layout(title,style,bounds,mask,branded=False):
     if bounds and mask is None:
         mask = Image.new('L',PHONE)
         ImageDraw.Draw(mask).rectangle(tuple(int(v/4) for v in bounds),fill=255)
@@ -262,8 +262,9 @@ def layout(title,style,bounds,mask):
             body = None
             if mask is not None:
                 body = mask.resize(PHONE,Image.Resampling.NEAREST,box=tuple(v/4 for v in crop))
-                safe = body.filter(ImageFilter.MaxFilter(7))
+                safe = body.filter(ImageFilter.MaxFilter(15 if branded else 7))
             for factor in (1,.91,.82,.72,.61,.5,.4,.3):
+                if branded and factor>0.91:continue
                 if cap*factor < 40:
                     break
                 w,h = round(art.width*factor),round(art.height*factor)
@@ -364,7 +365,7 @@ def daylight_grade(frame):
     image=frame.convert('RGB')
     sample=image.resize(PHONE).convert('L').crop((64,32,256,148))
     mean=statistics.mean(sample.tobytes())
-    gain=max(.64,min(.96,math.log(148/255)/math.log(min(244,max(18,mean))/255)))
+    gain=max(.60,min(.96,math.log(153/255)/math.log(min(244,max(18,mean))/255)))
     curve=[round(255*(i/255)**gain) for i in range(256)]
     image=image.point(curve*3)
     image=ImageEnhance.Color(image).enhance(1.24)
@@ -384,7 +385,7 @@ def signature(image,body):
 
 
 def compose(frame, title, style, bounds=None, mask=None, branded=False):
-    crop,body,right,box,factor,fill,compact = layout(title,style,bounds,mask)
+    crop,body,right,box,factor,fill,compact = layout(title,style,bounds,mask,branded)
     image = (daylight_grade if branded else grade)(frame.crop(crop).resize(SIZE,Image.Resampling.LANCZOS))
     x,y,r,b = box
     detail = clutter(image,box)

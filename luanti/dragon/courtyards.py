@@ -135,10 +135,66 @@ def site(kind,seed):
             s.box(post,c+a,0,-d-8,c+a,1,-d-8)
             s.put('lantern_floor',c+a,2,-d-8)
             s.box('leaves_azalea_flowering',c+a,0,-d-7,c+a,0,-d-4,1)
+    # Vary the building profile, rather than relying on palette changes.
+    if shape=='court':
+        s.step('Project the gable','Build a triangular face over the porch. Narrow it one block on each side per layer.',-18,22)
+        for j in range(5):
+            s.box(wall,-4+j,h+1+j,-d-3,4-j,h+1+j,-d-3)
+        for a in (-4,4):
+            s.box(post,a,1,-d-3,a,h-1,-d-3)
+        s.step('Trace the bargeboards','Follow both slopes with dark trim. Set a glowing diamond above the entrance.',6,17)
+        for a in (-1,1):
+            for j in range(5):
+                x=a*(4-j)
+                s.box('wood_dark_oak',x,h+1+j,-d-4,x+a,h+1+j,-d-4)
+        for x,j in ((0,2),(-1,2),(1,2),(0,1),(0,3)):
+            s.put('shroomlight',x,h+1+j,-d-4)
+    elif shape=='twin':
+        s.step('Buttress the outer corners','Start two blocks out at the foot. Step the buttresses back beneath the eaves.',-19,25)
+        for c in wings:
+            for a in (-r,r):
+                s.box('deepslate_bricks',c+a,0,-d-1,c+a,h,-d-1)
+                s.box('stonebrick',c+a,0,-d-2,c+a,2,-d-2)
+        s.step('Hoist the colours','Bridge the battlements with a hanging crest. Leave the gateway below open.',5,13)
+        badge='concrete_red' if kind!='fortress' else 'concrete_purple'
+        s.box(badge,-1,h,-3,1,h+3,-3)
+        s.put(badge,0,h-1,-3)
+        s.put('goldblock',0,h+2,-4)
+        for x in (-2,2):
+            s.box(post,x,h,-3,x,h+4,-3)
+            s.put('lantern_floor',x,h+5,-3)
+    elif shape=='spire':
+        s.step('Build the side tower','Attach a five-wide hollow tower to the right wall. Leave the front open at ground level.',26,35)
+        from landmarks import rim,spire
+        c=r+3
+        for j in range(h+4):
+            rim(s,post,c,-2,2,2,j)
+            if 1<=j<=3:s.put(None,c,j,-4)
+        s.step('Crown the annex','Set a seven-wide pointed cap over the annex. Turn the path into the small doorway.',26,25)
+        spire(s,c,-2,h+4,3,roof,'goldblock')
+        s.box('cobble',c,0,-d-6,c,0,-5)
+        s.box('cobble',4,0,-d-6,c-1,0,-d-6)
+    else:
+        s.step('Install the garden ribs','Frame the greenhouse with three pairs of raised ribs. Follow the slope for two steps.',29,33)
+        for z in (-d+1,0,d-1):
+            for side in (-1,1):
+                x=(r+2)*side
+                s.box(post,x,0,z,x,h+2,z)
+                s.box(post,x-side,h+2,z,x-side,h+3,z)
+                s.box(post,x-2*side,h+3,z,x-2*side,h+4,z)
+        s.step('Plant the outer beds','Fan out the two side gardens. Mark both ends with stone and lamps.',-22,43)
+        for a in (-1,1):
+            s.box('moss',a*(r+3),0,-d,a*(r+5),0,d)
+            s.box('leaves_azalea_flowering',a*(r+4),1,-d+1,a*(r+4),1,d-1,1)
+            for z in (-d,d):
+                s.put('stonebrick',a*(r+4),1,z)
+                s.put('lantern_floor',a*(r+4),2,z)
     (x,X),(y,Y),(z,Z)=bounds(s.blocks)
     s.composition='+'.join(sorted((kind,shape,'lantern')))
     s.identity=dict(subject=title,cover=title,question='What would you put inside?',width=X-x+1,
                     height=Y-y+1,focus='lantern',signals=[])
+    from director import lens
+    s.hero=lens(list(s.blocks),-21 if shape=='twin' else 24,16)
     s.poses=[([wings[0]+1,2.2,-d-4],[wings[0],2,0],55,-1)]
     return s
 
@@ -187,6 +243,8 @@ def extension(kind,feature,seed):
             s.box('deepslate_tiles',x-r-1+j,height+1+j,z-d-1+j,x+r+1-j,height+1+j,z+d+1-j)
     s.step('Mark the outer gate',f'Hang the lamps one block apart from the posts of the {names[feature].lower()}.',5,24)
     for a in (x-r,x+r):s.put('lantern_ceiling',a,height-1,z-d+1)
+    from director import lens
+    s.hero=lens(list(s.blocks),19,19)
     s.title=f'{title} with {names[feature]}'
     s.composition='+'.join(sorted((kind,feature,'arcade')))
     s.identity.update(width=max(q[0] for q in s.blocks)-min(q[0] for q in s.blocks)+1,

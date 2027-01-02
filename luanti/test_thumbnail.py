@@ -13,6 +13,17 @@ class ThumbnailTests(TestCase):
         self.assertIsNone(quality(bytes(160*90)))
         self.assertIsNone(quality(bytes([255])*(160*90)))
 
+    def test_daily_title_mark_and_shadow_detail(self):
+        from PIL import Image
+        from thumbnail import daylight_grade,compose
+        frame=Image.new('RGB',(1280,720),(50,60,70))
+        self.assertGreater(daylight_grade(frame).getpixel((0,0))[1],90)
+        result,info=compose(frame,'CLOCK TOWER','impact',[540,95,1040,610],branded=True)
+        self.assertEqual(info['lines'],['CLOCK','TOWER'])
+        self.assertGreaterEqual(info['phone_text_size'],10)
+        self.assertGreater(len(result.crop(info['watermark']).getcolors(100000)),50)
+        self.assertLess(info['watermark'][2],540)
+
     def test_actual_ffmpeg_output_is_jpeg_and_matches_receipt(self):
         with tempfile.TemporaryDirectory() as folder:
             root=Path(folder)
