@@ -10,7 +10,8 @@ import sys
 import tempfile
 import time
 import uuid
-from urllib.error import HTTPError
+from urllib.error import HTTPError, URLError
+from http.client import IncompleteRead, RemoteDisconnected
 from urllib.parse import urlencode, urlsplit
 from urllib.request import build_opener, HTTPRedirectHandler, Request
 
@@ -60,10 +61,22 @@ def api(url,token='',*,form=None,body=None,file=None,method=None,headers=None,lo
         h.update({'Content-Type':'video/mp4','Content-Length':str(file.stat().st_size)})
     try:
         req=Request(url,data=data,headers={**h,**(headers or {})},method=method)
-        with build_opener(NoRedirect).open(req,timeout=240) as reply:
-            if empty:return
-            if location:return reply.headers.get('Location','')
-            return json.loads(reply.read(1000000))
+        read_only=req.get_method()=='GET' and data is None
+        for attempt in range(3):
+            try:
+                with build_opener(NoRedirect).open(req,timeout=45 if read_only else 240) as reply:
+                    if empty:return
+                    if location:return reply.headers.get('Location','')
+                    return json.loads(reply.read(1000000))
+            except HTTPError as err:
+                if not read_only or attempt==2 or err.code not in (502,503,504):
+                    raise
+                err.close()
+            except (URLError,RemoteDisconnected,IncompleteRead,TimeoutError,ConnectionError):
+                if not read_only or attempt==2:
+                    raise
+            print('Temporary read error. Retrying verification on',urlsplit(url).hostname,flush=True)
+            time.sleep(2**(attempt+1))
     except HTTPError as e:
         if url.startswith(ZERNIO) and e.code==402:
             raise Stop('Zernio blocked this workspace on billing. Check the free allowance. No paid retry.') from None
