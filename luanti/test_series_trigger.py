@@ -184,3 +184,26 @@ class RecoveryRouting(unittest.TestCase):
         self.main()
         self.dispatch.assert_not_called()
         self.api.assert_not_called()
+
+    def test_only_one_alternate_before_packaging(self):
+        import recovery
+        day = dt.date.fromisoformat(self.day)
+        row = dict(run_id='8', date=self.day, status='planned')
+        self.archive['builds'] = [row]
+        self.api.return_value = dict(id=8, event='push', head_branch='main',
+            path='.github/workflows/juniper.yml', repository=dict(full_name=gate.REPO),
+            created_at=self.day+'T02:00:00Z', status='completed', conclusion='failure')
+        jobs = [dict(name='capture (portrait, 0)', conclusion='failure',
+                     steps=[dict(name='Record Mineclonia and verify this layout', conclusion='failure')])]
+        claims = []
+        recovery.items.side_effect = lambda path,key: jobs if key=='jobs' else claims
+        self.main()
+        self.api.assert_called_with('/actions/workflows/juniper.yml/dispatches','POST',
+            {'ref':'main','inputs':{'build':'daily','publish_date':self.day}})
+        for change in [dict(slot='extra'),dict(replaces={}),dict(status='ready'),dict(status='published')]:
+            self.assertFalse(recovery.failed_capture(row | change, day))
+        jobs.append(dict(name='package',conclusion='success'))
+        self.assertFalse(recovery.failed_capture(row, day))
+        jobs.pop()
+        claims.append(dict(name='blocksaaz-'+self.day+'-youtube_short'))
+        self.assertFalse(recovery.failed_capture(row, day))
