@@ -163,7 +163,7 @@ def reserve():
         entry = novelty.signature(doc)
         novelty.check(entry, data)
         entry.update(date=previous['date'], status='planned', run_id=os.environ['GITHUB_RUN_ID'],
-                     camera_revision=2, prior_attempts=previous.get('replaces',{}),
+                     camera_revision=3, prior_attempts=[previous.get('prior_attempts',{}),previous.get('replaces',{})],
                      replaces={k:previous[k] for k in ('run_id','kind','fingerprint')})
         data['builds'][data['builds'].index(previous)] = entry
         return data

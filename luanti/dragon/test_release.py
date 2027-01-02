@@ -209,6 +209,15 @@ class GuidedTutorial(unittest.TestCase):
 
 
 class RenderChunks(unittest.TestCase):
+    def test_find_only_blank_ranges(self):
+        import numpy as np
+        from finish import blank_ranges
+        pixels=np.full((50,2,2),120,dtype=np.uint8)
+        pixels[:,0,0]=255
+        pixels[5:15]=0
+        pixels[48:]=255
+        self.assertEqual(blank_ranges(pixels),[(5,15),(48,50)])
+
     def test_preserve_timing_and_cumulative_counts(self):
         from finish import chunks
         cues=[dict(frame=i,through=i+1) for i in range(0,2000,20)]

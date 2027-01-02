@@ -65,7 +65,7 @@ def failed_capture(row, day):
     """Allow one replacement only if the original could never reach upload."""
     if (row.get('slot','daily')!='daily' or row['date']!=day.isoformat()
         or row.get('status')!='planned' or not str(row.get('run_id','')).isdigit() or 'files' in row
-        or ('replaces' in row and (not row['replaces'].get('run_id') or row.get('camera_revision')))):
+        or ('replaces' in row and (not row['replaces'].get('run_id') or row.get('camera_revision',0)>=3))):
         return False
     rid=int(row['run_id'])
     run=api(f'/actions/runs/{rid}')
@@ -76,6 +76,10 @@ def failed_capture(row, day):
         or run['repository']['full_name']!=REPO):
         return False
     jobs=items(f'/actions/runs/{rid}/jobs?filter=all','jobs')
+    # Retain the successful camera artifact and retry only the failed job first.
+    if run.get('run_attempt',1)<2 and any(j['name'].startswith('capture (')
+            and j['conclusion']=='success' for j in jobs):
+        return False
     if not any(j['name'].startswith('capture (') and j['conclusion'] in ('failure','timed_out')
                and any(s['name']=='Record Mineclonia and verify this layout'
                        and s.get('conclusion') in ('failure','timed_out') for s in j['steps'])

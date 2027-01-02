@@ -58,6 +58,20 @@ def chunks(edl, limit=750):
             first=end
 
 
+def blank_ranges(pixels):
+    """Find empty loading frames, never discard low-motion but visible gameplay."""
+    import itertools
+    flags=pixels.std(axis=(1,2))<6
+    ranges=[]
+    start=0
+    for blank,group in itertools.groupby(flags):
+        end=start+sum(1 for _ in group)
+        if blank:
+            ranges.append((start,end))
+        start=end
+    return ranges
+
+
 def render(root,dest):
     plan,ranges,db=inspect(root)
     short=plan.get('portrait',False)
@@ -66,7 +80,6 @@ def render(root,dest):
     settle(root,plan,edl)
     dest=dest.resolve()
     dest.parent.mkdir(exist_ok=True,parents=True)
-    (root/'cuts.json').write_text(json.dumps(edl,indent=1))
     with tempfile.TemporaryDirectory(dir=root) as tmp:
         tmp=Path(tmp).resolve()
         def segment(pair):
@@ -95,8 +108,32 @@ def render(root,dest):
                     # Keep the back row of the starter foundation clear.
                     top=836 if shot['n']<=2 and plan['kind']=='chalet' else 42
                     filters+=f"[base];[base][{1 if clear else 2}:v]overlay=x=46:y={top}:repeatlast=1,format=yuv420p"
-            ff(*inputs,'-filter_complex_threads',1,'-filter_complex',filters,
-               '-frames:v',shot['frames'],'-c:v','libx264','-preset','veryfast','-threads',2,'-crf',18,'-r',25,'-an',tmp/f'{idx}.mp4')
+            def encode_clip(chain,count):
+                ff(*inputs,'-filter_complex_threads',1,'-filter_complex',chain,
+                   '-frames:v',count,'-c:v','libx264','-preset','veryfast','-threads',2,'-crf',18,'-r',25,'-an',tmp/f'{idx}.mp4')
+            encode_clip(filters,shot['frames'])
+            if short and plan.get('continuous'):
+                from quality import frames as decode
+                samples=decode(tmp/f'{idx}.mp4',True,fps=25)
+                if len(samples)!=shot['frames']:
+                    raise ValueError('Incomplete portrait clip '+shot['key'])
+                gaps=blank_ranges(samples)
+                if gaps:
+                    removed=sum(b-a for a,b in gaps)
+                    keep=shot['frames']-removed
+                    if keep<14 or removed>min(25,shot['frames']*.35):
+                        raise ValueError('Unusable portrait view '+shot['key']+' '+str(gaps))
+                    print('Cut empty frames from',shot['key'],gaps,flush=True)
+                    # Encode again from raw gameplay, never from the compressed preview.
+                    expr='+'.join(f'between(n,{a},{b-1})' for a,b in gaps)
+                    encode_clip(filters+f",select='not({expr})',setpts=N/(25*TB)",keep)
+                    def retime(t):
+                        frame=t*25
+                        elapsed=sum(max(0,min(frame,b)-a) for a,b in gaps)
+                        return round(min(keep-1,frame-elapsed)/25,3)
+                    if 'hits' in shot:
+                        shot['hits']=[retime(t) for t in shot['hits']]
+                    shot.update(frames=keep,removed_blank_frames=gaps)
             return f"file '{idx}.mp4'\n"
         pieces=list(chunks(edl))
         if sum(s['frames'] for s in pieces)!=sum(s['frames'] for s in edl):
@@ -115,6 +152,7 @@ def render(root,dest):
             results={idx:pool.submit(encode,(idx,shot)) for idx,shot in order}
             cuts=[results[i].result() for i in range(len(pieces))]
         (tmp/'list').write_text(''.join(cuts))
+        (root/'cuts.json').write_text(json.dumps(edl,indent=1))
         soundtrack(tmp/'track.wav',plan,edl,short)
         # Native chapter navigation for viewers who want to repeat a construction step.
         chapters(tmp,plan,edl)

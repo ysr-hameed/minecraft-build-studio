@@ -32,7 +32,7 @@ def shifted(cam,slide,factor):
     return dict(cam,**{k:[u+v*factor for u,v in zip(cam[k],slide)] for k in ('eye','target')})
 
 
-def working_views(row,tall):
+def working_views(row,tall,occupied=()):
     """Track the active face in stable runs. Cut only at a handoff, never mid-swing."""
     from route import camera, fits
     from itertools import groupby
@@ -71,6 +71,18 @@ def working_views(row,tall):
             while cam['fov']<94 and not fits(cam,points,tall):cam['fov']+=2
             if not fits(cam,points,tall):raise ValueError('Cannot frame active row')
             if max(map(abs,cam['eye']))>78:cam=w['cam']
+            if tall:
+                # Keep the near plane out of previously built walls and roofs.
+                def clear(view):
+                    x,y,z=view['eye']
+                    return all((round(x+dx),round(y+dy),round(z+dz)) not in occupied
+                               for dx in (-.6,0,.6) for dy in (-.6,0,.6) for dz in (-.6,0,.6))
+                if not clear(cam):
+                    for pitch in (35,48,62,74):
+                        alt=dict(camera(points,180-angle,pitch,True),fov=70)
+                        if clear(alt) and fits(alt,points,True):
+                            cam=alt
+                            break
             if b-a>=3 and (cam['eye'][0]!=cam['target'][0] or cam['eye'][2]!=cam['target'][2]):
                 # A short, constant-distance lateral track. Check the builder
                 # and every target at both extremes of the camera move.
@@ -78,6 +90,8 @@ def working_views(row,tall):
                 scale=sqrt(x*x+y*y+z*z)/sqrt(x*x+z*z)*min(.045 if tall else .075,.006*(b-a))
                 for factor in (1,.7,.4):
                     slide=[z*scale*factor,0,-x*scale*factor]
+                    if tall and not all(clear(shifted(cam,slide,d/4)) for d in range(-4,5)):
+                        continue
                     if all(fits(shifted(cam,slide,d),points,tall) for d in (-1,1)):
                         cam=dict(cam,slide=slide,count=b-a)
                         break
@@ -180,7 +194,7 @@ def continuous(plan):
             seconds=round(seconds,3),level=max(q[1] for q in row['blocks']))
         if grid is not None:row['work']['min_z']=grid
         if not compact:
-            row['work']['angles']=working_views(row,tall)
+            row['work']['angles']=working_views(row,tall,done)
         if not tall:
             row['seconds']=3.2
     if len(done)!=count:raise ValueError('Duplicate destination')

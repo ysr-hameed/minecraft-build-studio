@@ -202,6 +202,12 @@ class RecoveryRouting(unittest.TestCase):
             {'ref':'main','inputs':{'build':'daily','publish_date':self.day}})
         for change in [dict(slot='extra'),dict(replaces={}),dict(status='ready'),dict(status='published')]:
             self.assertFalse(recovery.failed_capture(row | change, day))
+        jobs.append(dict(name='capture (landscape, 0)',conclusion='success',steps=[]))
+        self.assertFalse(recovery.failed_capture(row, day))
+        self.api.return_value['run_attempt']=2
+        self.assertTrue(recovery.failed_capture(row, day))
+        self.assertFalse(recovery.failed_capture(row | dict(replaces={'run_id':'2'},camera_revision=3), day))
+        jobs.pop()
         jobs.append(dict(name='package',conclusion='success'))
         self.assertFalse(recovery.failed_capture(row, day))
         jobs.pop()
