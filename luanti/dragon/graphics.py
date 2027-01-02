@@ -222,7 +222,7 @@ def cue_track(shot, folder, idx):
             # The instruction appears at the start, leaving only the material afterwards.
             img=Image.new('RGBA',(860,202))
             d=ImageDraw.Draw(img)
-            opening=cue['frame']<175
+            opening=cue.get('lesson_frame',cue['frame'])<175
             title=f"{shot['n']:02}   {shot['title']}"
             item=name(cue['item'])
             count=f"{cue['through']:,} / {cue['total']:,}"

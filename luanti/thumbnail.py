@@ -437,9 +437,19 @@ def natural_cover(frame, style, bounds):
     face=size.crop((76,40,244,148))
     detail=statistics.pstdev(face.tobytes())
     exposure=statistics.mean(face.tobytes())
-    score=detail*.34-abs(exposure-122)*.40+18*(bottom-top)/h
+    # Rank the projected build at phone size, not texture in the scenery.
+    box=(max(0,int((left-x)*320/w)),max(0,int((top-y)*180/h)),
+         min(320,math.ceil((right-x)*320/w)),min(180,math.ceil((bottom-y)*180/h)))
+    subject=size.crop(box)
+    values=subject.tobytes()
+    clipped=sum(v<12 or v>244 for v in values)/max(1,len(values))
+    edges=subject.filter(ImageFilter.FIND_EDGES)
+    edge=statistics.mean(edges.crop((1,1,edges.width-1,edges.height-1)).tobytes()) if min(edges.size)>2 else 0
+    # Reward a legible silhouette and visible midtones without rewarding noisy foliage.
+    fill=math.sqrt(max(0,(right-left)*(bottom-top)/(w*h)))
+    score=detail*.34-abs(exposure-122)*.40+18*(bottom-top)/h+12*fill+min(edge,32)*.35-40*clipped
     return img,dict(crop=list(area),subject_height_fraction=round((bottom-top)/h,3),
-                    phone_exposure=round(exposure,1),phone_contrast=round(detail,1)),score
+                    subject_clipping=round(clipped,3),subject_edges=round(edge,1),phone_exposure=round(exposure,1),phone_contrast=round(detail,1)),score
 
 
 def generate(movie, doc, edit, dest):

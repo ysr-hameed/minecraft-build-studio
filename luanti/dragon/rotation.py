@@ -57,6 +57,8 @@ def choose(day,archive,signals,skip=(),catalog=None,*,production=False):
     weights=signals.get('momentum',{})
     used={row.get('composition') for row in history}
     names={row.get('headline','').casefold() for row in history}
+    failed={r['replaces']['kind'] for r in history[-daily.COOLDOWN:] if r.get('replaces',{}).get('kind')}
+    skip=set(skip)|failed
     blocked=set(skip)|set(recent[-daily.COOLDOWN:])
     def validate(scene):
         if scene.composition in used or scene.title.casefold() in names:
@@ -89,8 +91,10 @@ def choose(day,archive,signals,skip=(),catalog=None,*,production=False):
         if home and 'chalet' not in recent and 'chalet' not in blocked and home>=max(weights.values())*.5:
             from chalet import chalet
             return validate(chalet())
-    if production and not any(k in daily.CATEGORY and k not in blocked and v>0
-                              for k,v in scores.items()):
+    # Prefer useful builds over another sculpture when audience signals are weak.
+    sculpture_last=bool(history and 'sculpture' in history[-1].get('composition','').split('+'))
+    if production and (sculpture_last or not any(k in daily.CATEGORY and k not in blocked and v>0
+                              for k,v in scores.items())):
         from courtyards import site,DESIGNS,ALIASES
         available=[k for k in DESIGNS if k not in blocked and k not in recent]
         rng.shuffle(available)
@@ -137,8 +141,24 @@ def choose(day,archive,signals,skip=(),catalog=None,*,production=False):
         for k in originals[:3]:
             for _ in range(8 if production else 1):
                 seed=rng.randrange(10**8)
-                try:return validate(extend(design(k,seed),seed))
+                try:
+                    scene=validate(extend(design(k,seed),seed))
                 except ValueError:continue
+                if production and len(scene.blocks)>6000:
+                    # Keep the high-interest topic. Compare two additional seeded
+                    # designs for fewer real-time actions, never skip a placement.
+                    def runtime(candidate):
+                        from sequence import continuous
+                        p=program(candidate,False)
+                        continuous(p)
+                        return sum(r['work']['seconds'] for r in p['shots'])
+                    choices=[scene]
+                    for _ in range(2):
+                        alt=rng.randrange(10**8)
+                        try:choices.append(validate(extend(design(k,alt),alt)))
+                        except ValueError:continue
+                    return min(choices,key=runtime)
+                return scene
 
     if production:
         from courtyards import site,DESIGNS

@@ -39,6 +39,25 @@ def framing(shot,short):
         return f"trim=end_frame={shot['frames']},reverse,"
     return ''
 
+def chunks(edl, limit=750):
+    """Partition long real-time lessons at cue boundaries. Keep the master EDL intact."""
+    for shot in edl:
+        cues=shot.get('cues')
+        if not cues or shot.get('speed',1)!=1 or shot['frames']<=limit:
+            yield shot
+            continue
+        first=0
+        for end in range(1,len(cues)+1):
+            start=cues[first]['frame']
+            stop=shot['frames'] if end==len(cues) else cues[end]['frame']
+            if end<len(cues) and (stop-start<limit or shot['frames']-stop<125):
+                continue
+            yield dict(shot,start=round(shot['start']+start/25,3),frames=stop-start,
+                       cues=[dict(c,lesson_frame=c['frame'],frame=c['frame']-start)
+                             for c in cues[first:end]])
+            first=end
+
+
 def render(root,dest):
     plan,ranges,db=inspect(root)
     short=plan.get('portrait',False)
@@ -53,9 +72,12 @@ def render(root,dest):
         def segment(pair):
             idx,shot=pair
             png=tmp/f'{idx}.png'
-            card(shot,plan,short,png,db)
+            # Daily footage has no full-screen overlay except on reading pages.
+            clear=(short or plan.get('continuous')) and not shot.get('page')
+            if not clear:
+                card(shot,plan,short,png,db)
             d=shot['frames']/25
-            inputs=['-threads',2,'-ss',shot.get('start',0),'-i',root/'raw.mkv','-i',png]
+            inputs=['-threads',2,'-ss',shot.get('start',0),'-i',root/'raw.mkv'] + ([] if clear else ['-i',png])
             if shot.get('page'):
                 # Generate a timed reading bar below the static grid. Leave
                 # the page fully visible on every frame for pausing.
@@ -66,15 +88,32 @@ def render(root,dest):
             else:
                 filters=("[0:v]"+framing(shot,short)+"setpts=PTS-STARTPTS,setsar=1,eq=contrast=1.045:saturation=1.035:gamma=1.045,unsharp=3:3:.18:3:3:0,pad=ceil(iw/2)*2:ceil(ih/2)*2[v];"
                     "[1:v]format=rgba[g];[v][g]overlay=x='-22*pow(max(0,1-t/0.28),3)':y=0:format=auto,format=yuv420p")
+                if clear:
+                    filters=filters.split('[v];',1)[0]+',format=yuv420p'
                 if shot.get('cues'):
                     inputs+=['-f','concat','-safe','0','-i',cue_track(shot,tmp,idx)]
                     # Keep the back row of the starter foundation clear.
                     top=836 if shot['n']<=2 and plan['kind']=='chalet' else 42
-                    filters+=f"[base];[base][2:v]overlay=x=46:y={top}:repeatlast=1,format=yuv420p"
+                    filters+=f"[base];[base][{1 if clear else 2}:v]overlay=x=46:y={top}:repeatlast=1,format=yuv420p"
             ff(*inputs,'-filter_complex_threads',1,'-filter_complex',filters,
                '-frames:v',shot['frames'],'-c:v','libx264','-preset','veryfast','-threads',2,'-crf',18,'-r',25,'-an',tmp/f'{idx}.mp4')
             return f"file '{idx}.mp4'\n"
-        with ThreadPoolExecutor(max_workers=2) as pool:cuts=list(pool.map(segment,enumerate(edl)))
+        pieces=list(chunks(edl))
+        if sum(s['frames'] for s in pieces)!=sum(s['frames'] for s in edl):
+            raise ValueError('Chunk frame count mismatch')
+        def encode(pair):
+            try:
+                return segment(pair)
+            except sp.CalledProcessError:
+                print('Retrying only failed clip',pair[0],flush=True)
+                return segment(pair)
+        # Start expensive pieces first and concatenate in original timeline order.
+        order=sorted(enumerate(pieces),key=lambda p:-p[1]['frames'])
+        workers=max(1,min(4,len(os.sched_getaffinity(0))//2)) if hasattr(os,'sched_getaffinity') else 2
+        print('Encoding',len(pieces),'clips with',workers,'workers',flush=True)
+        with ThreadPoolExecutor(max_workers=workers) as pool:
+            results={idx:pool.submit(encode,(idx,shot)) for idx,shot in order}
+            cuts=[results[i].result() for i in range(len(pieces))]
         (tmp/'list').write_text(''.join(cuts))
         soundtrack(tmp/'track.wav',plan,edl,short)
         # Native chapter navigation for viewers who want to repeat a construction step.

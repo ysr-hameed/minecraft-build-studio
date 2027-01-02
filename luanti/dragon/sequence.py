@@ -52,7 +52,7 @@ def working_views(row,tall):
     for side,part in groupby(w['groups'],section):
         groups=list(part)
         # Avoid rapid cuts. Film the two ends of an eave from opposite sides.
-        pieces=1 if tall else max(1,round(len(groups)/32))
+        pieces=max(1,round(len(groups)/(42 if tall else 32)))
         for j in range(pieces):
             a,b=(len(groups)*i//pieces for i in (j,j+1))
             points=[row['blocks'][i-1][:3] for g in groups[a:b] for i in g]
@@ -71,14 +71,14 @@ def working_views(row,tall):
             while cam['fov']<94 and not fits(cam,points,tall):cam['fov']+=2
             if not fits(cam,points,tall):raise ValueError('Cannot frame active row')
             if max(map(abs,cam['eye']))>78:cam=w['cam']
-            if not tall:
+            if b-a>=3 and (cam['eye'][0]!=cam['target'][0] or cam['eye'][2]!=cam['target'][2]):
                 # A short, constant-distance lateral track. Check the builder
                 # and every target at both extremes of the camera move.
                 x,y,z=[u-v for u,v in zip(cam['target'],cam['eye'])]
-                scale=sqrt(x*x+y*y+z*z)/sqrt(x*x+z*z)*min(.075,.006*(b-a))
+                scale=sqrt(x*x+y*y+z*z)/sqrt(x*x+z*z)*min(.045 if tall else .075,.006*(b-a))
                 for factor in (1,.7,.4):
                     slide=[z*scale*factor,0,-x*scale*factor]
-                    if all(fits(shifted(cam,slide,d),points,False) for d in (-1,1)):
+                    if all(fits(shifted(cam,slide,d),points,tall) for d in (-1,1)):
                         cam=dict(cam,slide=slide,count=b-a)
                         break
             views[str(start+a+1)]=cam
