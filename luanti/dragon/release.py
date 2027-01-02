@@ -93,7 +93,10 @@ def plan():
         raise ValueError('Inconsistent daily reservation dates')
     if slot == 'extra':
         novelty.require_published_daily(archive, day.isoformat())
-    if (day.isoformat(),slot) in dates:
+    previous = next((r for r in archive['builds'] if r['date']==day.isoformat()
+                     and r.get('slot','daily')==slot), None)
+    import recovery
+    if previous and not recovery.failed_capture(previous, day):
         daily.skip('Today already has a recording. Keep its original run.')
         return
     if slot=='extra' and not any(r['kind']=='chalet' for r in archive['builds']):
@@ -104,9 +107,11 @@ def plan():
         construction_review(scene)
         novelty.check(rotation.signature(scene),archive)
     else:
-        scene = select(day, archive, os.getenv('DAILY_RESEARCH') == 'on')
+        scene = select(day, archive, not previous and os.getenv('DAILY_RESEARCH') == 'on')
     os.environ.pop('COARENA_API_KEY',None)
     prepare(scene, day, PAIR, os.environ['GITHUB_RUN_ID'], os.environ['GITHUB_SHA'], slot)
+    if previous:
+        write(PAIR/'replace.json', previous)
     with open(os.environ['GITHUB_OUTPUT'], 'a') as out:
         print('ready=true', 'engine=mineclonia', 'parts=1',
               'matrix='+json.dumps({'layout': list(LAYOUTS), 'part': [0]}),
@@ -143,7 +148,25 @@ def reserve():
     doc = validated(PAIR)
     if doc['daily'].get('slot','daily') != release_slot():
         raise ValueError('Plan belongs to a different release slot')
-    novelty.reserve(doc, os.environ['HISTORY_TOKEN'])
+    token = os.environ['HISTORY_TOKEN']
+    replacement = PAIR/'replace.json'
+    if not replacement.exists():
+        return novelty.reserve(doc, token)
+    import recovery
+    previous = read(replacement)
+    if release_slot()!='daily' or not recovery.failed_capture(previous, today()):
+        raise ValueError('Previous capture no longer eligible for replacement')
+    def swap(data):
+        # Compare the full row on every optimistic write, including conflict retries.
+        if previous not in data['builds']:
+            raise ValueError('Reservation changed during recovery')
+        entry = novelty.signature(doc)
+        novelty.check(entry, data)
+        entry.update(date=previous['date'], status='planned', run_id=os.environ['GITHUB_RUN_ID'],
+                     replaces={k:previous[k] for k in ('run_id','kind','fingerprint')})
+        data['builds'][data['builds'].index(previous)] = entry
+        return data
+    novelty.save(token, swap)
 
 
 def verify_take(root, layout, doc):
