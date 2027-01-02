@@ -18,7 +18,7 @@ def api(path,method='GET',payload=None):
         raise ValueError('Unexpected recovery endpoint')
     req=Request('https://api.github.com/repos/'+REPO+path,method=method,
         data=json.dumps(payload or {}).encode() if method=='POST' else None,
-        headers={'Authorization':'Bearer '+os.environ['GH_TOKEN'],
+        headers={'Authorization':'Bearer '+(os.getenv('GH_TOKEN') or os.environ['HISTORY_TOKEN']),
                  'Accept':'application/vnd.github+json','Content-Type':'application/json',
                  'User-Agent':'BlockSaaz-recovery','X-GitHub-Api-Version':'2022-11-28'})
     with build_opener(NoRedirect).open(req,timeout=30) as response:
@@ -59,6 +59,34 @@ def decision(run,jobs,artifacts,today,history):
     if any(str(r['run_id'])==str(run['id']) for r in history['builds']) and any(j['name']=='plan' and j.get('conclusion') in ('failure','timed_out') for j in jobs):
         return False,'Plan reserved before failure; preserve the original take for review'
     return True,'Retry failed jobs on the original commit and run'
+
+
+def failed_capture(row, day):
+    """Allow one replacement only if the original could never reach upload."""
+    if (row.get('slot','daily')!='daily' or row['date']!=day.isoformat()
+        or row['status']!='planned' or 'replaces' in row or 'files' in row):
+        return False
+    rid=int(row['run_id'])
+    run=api(f'/actions/runs/{rid}')
+    if (run['id']!=rid or run['status']!='completed'
+        or run['conclusion'] not in ('failure','timed_out')
+        or run['head_branch']!='main' or run['path']!='.github/workflows/juniper.yml'
+        or run['event'] not in ('push','schedule','workflow_dispatch')
+        or run['repository']['full_name']!=REPO):
+        return False
+    jobs=items(f'/actions/runs/{rid}/jobs?filter=all','jobs')
+    if not any(j['name'].startswith('capture (') and j['conclusion'] in ('failure','timed_out')
+               and any(s['name']=='Record Mineclonia and verify this layout'
+                       and s.get('conclusion') in ('failure','timed_out') for s in j['steps'])
+               for j in jobs):
+        return False
+    if any(j.get('conclusion')!='skipped' and j['name']!='plan'
+           and not j['name'].startswith('capture (') for j in jobs):
+        return False
+    if any(a['name'].startswith('blocksaaz-') for a in items(f'/actions/runs/{rid}/artifacts','artifacts')):
+        return False
+    return not any(items(f'/actions/artifacts?name=blocksaaz-{day.isoformat()}-{kind}','artifacts')
+                   for kind in ('youtube_tutorial','youtube_short','instagram_reel'))
 
 
 def recover_missing(now):
@@ -123,6 +151,11 @@ def main():
         artifacts=items(f'/actions/runs/{int(run_id)}/artifacts','artifacts')
         retry,reason=decision(run,jobs,artifacts,now.date(),archive)
         print(run_id,reason)
+        if today and failed_capture(today[0],now.date()):
+            api('/actions/workflows/juniper.yml/dispatches','POST',
+                {'ref':'main','inputs':{'build':'daily','publish_date':now.date().isoformat()}})
+            print('Requested alternate design after failed capture',run_id)
+            return
         if retry:
             # No blind network retries: a timed-out POST may already be accepted.
             api(f'/actions/runs/{int(run_id)}/rerun-failed-jobs','POST')
