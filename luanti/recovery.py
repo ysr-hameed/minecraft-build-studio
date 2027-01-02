@@ -64,7 +64,7 @@ def decision(run,jobs,artifacts,today,history):
 def failed_capture(row, day):
     """Allow one replacement only if the original could never reach upload."""
     if (row.get('slot','daily')!='daily' or row['date']!=day.isoformat()
-        or row['status']!='planned' or 'replaces' in row or 'files' in row):
+        or row.get('status')!='planned' or not str(row.get('run_id','')).isdigit() or 'replaces' in row or 'files' in row):
         return False
     rid=int(row['run_id'])
     run=api(f'/actions/runs/{rid}')
