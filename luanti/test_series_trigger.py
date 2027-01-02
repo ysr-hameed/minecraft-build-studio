@@ -213,3 +213,28 @@ class RecoveryRouting(unittest.TestCase):
         jobs.pop()
         claims.append(dict(name='blocksaaz-'+self.day+'-youtube_short'))
         self.assertFalse(recovery.failed_capture(row, day))
+
+
+class RecoveryNetwork(unittest.TestCase):
+    def test_only_transient_reads_retry(self):
+        import recovery
+        from http.client import RemoteDisconnected
+        from unittest.mock import MagicMock
+        with patch.dict(os.environ, GH_TOKEN='test'), patch.object(recovery, 'build_opener') as opener, \
+                patch.object(recovery.time, 'sleep') as sleep:
+            request=opener.return_value.open
+            reply=MagicMock()
+            reply.__enter__.return_value.read.return_value=b'{"total_count": 0}'
+            request.side_effect=[RemoteDisconnected(), reply]
+            self.assertEqual(recovery.api('/actions/artifacts'),{'total_count':0})
+            self.assertEqual(request.call_count,2)
+            sleep.assert_called_once_with(2)
+            request.reset_mock()
+            request.side_effect=RemoteDisconnected()
+            with self.assertRaises(RemoteDisconnected):
+                recovery.api('/actions/workflows/juniper.yml/dispatches','POST')
+            self.assertEqual(request.call_count,1)
+            request.reset_mock()
+            with self.assertRaises(RemoteDisconnected):
+                recovery.api('/actions/artifacts')
+            self.assertEqual(request.call_count,3)

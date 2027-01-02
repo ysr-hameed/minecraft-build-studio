@@ -2,6 +2,9 @@
 import datetime as dt
 import json
 import os
+import time
+from http.client import RemoteDisconnected, IncompleteRead
+from urllib.error import HTTPError, URLError
 from pathlib import Path
 from urllib.request import Request, build_opener, HTTPRedirectHandler
 
@@ -21,9 +24,21 @@ def api(path,method='GET',payload=None):
         headers={'Authorization':'Bearer '+(os.getenv('GH_TOKEN') or os.environ['HISTORY_TOKEN']),
                  'Accept':'application/vnd.github+json','Content-Type':'application/json',
                  'User-Agent':'BlockSaaz-recovery','X-GitHub-Api-Version':'2022-11-28'})
-    with build_opener(NoRedirect).open(req,timeout=30) as response:
-        raw=response.read(4000000)
-        return json.loads(raw) if raw else {}
+    # Read failures are safe to retry. A dropped dispatch or rerun reply
+    # can already represent an accepted action, so send each POST only once.
+    for attempt in range(3):
+        try:
+            with build_opener(NoRedirect).open(req,timeout=30) as response:
+                raw=response.read(4000000)
+                return json.loads(raw) if raw else {}
+        except HTTPError as error:
+            if method!='GET' or attempt==2 or error.code not in (502,503,504):
+                raise
+            error.close()
+        except (RemoteDisconnected, IncompleteRead, ConnectionError, TimeoutError, URLError):
+            if method!='GET' or attempt==2:
+                raise
+        time.sleep(2**(attempt+1))
 
 
 def items(path,key):
