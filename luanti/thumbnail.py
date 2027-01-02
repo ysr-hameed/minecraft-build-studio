@@ -359,9 +359,33 @@ def grade(frame):
     return frame.filter(ImageFilter.UnsharpMask(radius=1.1,percent=62,threshold=4))
 
 
-def compose(frame, title, style, bounds=None, mask=None):
+def daylight_grade(frame):
+    """Lift timber and masonry in shade. Roll off the sky and emissive highlights."""
+    image=frame.convert('RGB')
+    sample=image.resize(PHONE).convert('L').crop((64,32,256,148))
+    mean=statistics.mean(sample.tobytes())
+    gain=max(.64,min(.96,math.log(148/255)/math.log(min(244,max(18,mean))/255)))
+    curve=[round(255*(i/255)**gain) for i in range(256)]
+    image=image.point(curve*3)
+    image=ImageEnhance.Color(image).enhance(1.24)
+    return image.filter(ImageFilter.UnsharpMask(radius=9,percent=23,threshold=5)).filter(
+        ImageFilter.UnsharpMask(radius=1,percent=48,threshold=4))
+
+
+def signature(image,body):
+    # Keep the mark away from the platform duration badge and the entrance.
+    zones=[(26,640),(26,552),(26,460)]
+    x,y=min(zones,key=lambda p:body.crop((p[0]//4,p[1]//4,(p[0]+246)//4,(p[1]+64)//4)).histogram()[255]) if body else zones[0]
+    plate=Image.new('RGBA',(242,64))
+    ImageDraw.Draw(plate).rounded_rectangle((0,0,241,63),radius=15,fill=(9,18,31,217))
+    lockup(plate,10,6,'white')
+    image.paste(plate,(x,y),plate)
+    return [x,y,x+242,y+64]
+
+
+def compose(frame, title, style, bounds=None, mask=None, branded=False):
     crop,body,right,box,factor,fill,compact = layout(title,style,bounds,mask)
-    image = grade(frame.crop(crop).resize(SIZE,Image.Resampling.LANCZOS))
+    image = (daylight_grade if branded else grade)(frame.crop(crop).resize(SIZE,Image.Resampling.LANCZOS))
     x,y,r,b = box
     detail = clutter(image,box)
     # Favour daylight when equally clear takes have different lighting.
@@ -373,7 +397,8 @@ def compose(frame, title, style, bounds=None, mask=None):
     if path:
         draw_arrow(image,path)
     image.paste(text,(x,y),text)
-    return image,dict(text_size=round(cap*factor),phone_text_size=round(cap*factor/4,1),
+    mark=signature(image,body) if branded else None
+    return image,dict(watermark=mark,text_size=round(cap*factor),phone_text_size=round(cap*factor/4,1),
                       text_region_detail=round(detail,3),daylight=round(daylight,3),text_box=list(box),crop=list(crop),
                       subject_height_fraction=round(fill,3),lines=[title] if compact else title_lines(title),
                       typeface='Barlow Condensed',corner='center' if compact else ('right' if right else 'left'),
@@ -486,10 +511,18 @@ def generate(movie, doc, edit, dest):
                     image,metrics,phone=natural_cover(frames[source['second']],style,bounds[source['second']][0])
                     score=round(phone+source['score']*.4+(6 if source['label']=='Preview' else 0),3)
                 else:
-                    image, metrics = compose(frames[source['second']], title, style, *bounds[source['second']])
+                    image, metrics = compose(frames[source['second']], title, style, *bounds[source['second']],branded=doc.get('branded',False))
                     score = round(source['score'] - metrics['text_region_detail']*.28
                                   + min(metrics['phone_text_size'], 26)*.45 + metrics['subject_height_fraction']*26
                                   + 4*metrics['daylight'] + (9 if metrics['arrow_tip'] else 0) + (3 if style=='impact' else 0), 3)
+                if doc.get('branded'):
+                    face=image.resize(PHONE).convert('L').crop((86,44,234,151))
+                    values=face.tobytes()
+                    level=statistics.mean(values)
+                    loss=sum(v<14 or v>246 for v in values)/len(values)
+                    metrics.update(phone_exposure=round(level,1),brand='BlockSaaz')
+                    score=round(score+min(statistics.pstdev(values),55)*.22
+                                -abs(148-level)*.47-loss*46+(12 if source['label']=='Preview' else 0),3)
                 ranked.append((score, source, image, metrics))
             # Prefer different real camera views where their score remains competitive.
             ranked.sort(key=lambda row: row[0], reverse=True)

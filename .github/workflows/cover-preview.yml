@@ -1,0 +1,41 @@
+name: Review landmark covers
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['luanti/dragon/**', 'luanti/thumbnail.py', '.github/workflows/cover-preview.yml']
+permissions:
+  contents: read
+jobs:
+  covers:
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[review-covers]'))
+    runs-on: ubuntu-24.04
+    container: debian:trixie
+    timeout-minutes: 12
+    env:
+      LAYOUT: landscape
+      PAIR_DIR: pair
+      LP_NUM_THREADS: 3
+      LIBGL_ALWAYS_SOFTWARE: '1'
+    steps:
+      - run: |
+          apt-get update -qq
+          apt-get install -y --no-install-recommends ca-certificates curl git luanti xvfb xauth x11-xkb-utils fonts-dejavu-core libgl1-mesa-dri ffmpeg nodejs python3-numpy python3-pil
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Render finished buildings and check real material names
+        working-directory: luanti/dragon
+        run: |
+          set -eu
+          python3 cover_preview.py plan
+          sh install.sh
+          xvfb-run -a -s "-screen 0 1920x1080x24" python3 -u capture.py
+          python3 cover_preview.py review
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: Landmark-covers
+          path: luanti/dragon/review/
+          retention-days: 7
+          if-no-files-found: error
+          overwrite: true

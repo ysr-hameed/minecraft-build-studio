@@ -111,8 +111,13 @@ local function shoot()
     end
     take(1)
 end
+local function daylight()
+    core.set_timeofday(.445)
+    player:set_lighting({shadows={intensity=.34,tint={r=48,g=59,b=78}},
+        bloom={intensity=.14,strength_factor=1.4,radius=1.8},saturation=1.09})
+end
 local function gallery()
-    core.set_timeofday(.37)
+    daylight()
     inventory()
     mark("READY")
     local function showcase(entry,x)
@@ -281,7 +286,7 @@ local function stage()
             else mark("MISSING "..b[4].." "..node.name) end
         end end
         mark("BUILT "..total)
-        if plan.compact then core.set_timeofday(.792) end
+        daylight()
         if plan.flows and #plan.flows>0 then
             local running=core.find_nodes_in_area(V(-7,0,-24),V(7,22,-4),{"mcl_core:lava_flowing"})
             mark("FLOWING "..#running)
@@ -346,6 +351,7 @@ local function stage()
         for _,row in ipairs(plan.shots) do for _,b in ipairs(row.blocks) do
             if (core.registered_nodes[resolve(b[4])].light_source or 0)>=12 then lit=true end
         end end
+        player:set_lighting({shadows={intensity=.48,tint={r=26,g=38,b=65}},saturation=1.05})
         core.set_timeofday(plan.compact and .815 or (lit and .757 or .312))
     end,3.2)
     camera(V(0,20,-33),V(0,11,0))
